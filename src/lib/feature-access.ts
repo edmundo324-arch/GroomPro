@@ -13,6 +13,7 @@ export async function isFeatureEnabled(tenantId: string, featureCode: string) {
   if (featureCode === customerContactFeature) {
     if (!subscription) return true;
     if (subscription.status !== 'active') return false;
+    if(row?.enabled&&Number.isInteger((row.config as any)?.monthlyAddon?.cents))return true;
     return !!await db.planFeature.findUnique({
       where: { planCode_featureCode: { planCode: subscription.plan, featureCode } },
     });

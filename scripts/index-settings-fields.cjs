@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 const components = path.resolve(__dirname, '../src/components');
-const files = new Map(), visited = new Set(), fields = {};
+const files = new Map(), visited = new Set(), fields = {}, routes = {};
 function source(file) {
   if (!files.has(file)) files.set(file, ts.createSourceFile(file, fs.readFileSync(file,'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
   return files.get(file);
@@ -17,7 +17,7 @@ function scanComponent(file, name, route) {
   if (declaration?.body) walk(declaration.body, file, route);
 }
 function childComponent(file, name, route) {
-  if (!/^[A-Z]/.test(name) || /Window$|Dialog$|Editor$/.test(name)) return;
+  if (!/^[A-Z]/.test(name)) return;
   const ast = source(file);
   for (const statement of ast.statements) {
     if (!ts.isImportDeclaration(statement)) continue;
@@ -34,7 +34,9 @@ function walk(node,file,route) {
     const prop = name => node.properties.find(p => ts.isPropertyAssignment(p) && p.name.getText() === name)?.initializer;
     const id = prop('id'), content = prop('content');
     if (id && ts.isStringLiteral(id) && content && prop('label')) {
-      walk(content,file,[...route,id.text]);
+      const branch=[...route,id.text];
+      if(ts.isStringLiteral(prop('label')))routes[branch.join('/')]=prop('label').text;
+      walk(content,file,branch);
       return;
     }
   }
@@ -61,3 +63,8 @@ const destination=path.resolve(components,'../lib/settings-field-labels.json');
 if(process.argv.includes('--check')){
   if(fs.readFileSync(destination,'utf8')!==output)throw Error('Refresh Settings search labels with node scripts/index-settings-fields.cjs');
 }else fs.writeFileSync(destination,output);
+
+const routeFile=path.resolve(components,'../lib/settings-section-labels.json');
+const routeText=JSON.stringify(Object.fromEntries(Object.entries(routes).sort()),null,2)+'\n';
+if(process.argv.includes('--check')){if(fs.readFileSync(routeFile,'utf8')!==routeText)throw Error('Refresh Settings search section labels.');}
+else fs.writeFileSync(routeFile,routeText);

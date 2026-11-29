@@ -30,8 +30,8 @@ function ModuleLabel({name}:{name:string}){
  return <>{icon&&<svg className="gp-module-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={icon}/></svg>}{name}</>;
 }
 
-export function AppNavigation<T extends string>({modules,active,onSelect,onCalendarView,onRequests,role}:{
- role?:string;modules:T[];active:T;onSelect:(value:T)=>void;onCalendarView?:(view:'Day'|'Week'|'Map')=>void;onRequests?:()=>void
+export function AppNavigation<T extends string>({modules,active,onSelect,onCalendarView,onRequests,role,featureCatalog}:{
+ featureCatalog?:{code?:string;name?:string}[];role?:string;modules:T[];active:T;onSelect:(value:T)=>void;onCalendarView?:(view:'Day'|'Week'|'Map')=>void;onRequests?:()=>void
 }){
  const [clockOpen,setClockOpen]=useState(false);
  const [open,setOpen]=useState(false);
@@ -84,7 +84,7 @@ export function AppNavigation<T extends string>({modules,active,onSelect,onCalen
     aria-expanded={open} aria-controls="groompro-module-menu" onClick={()=>setOpen(value=>!value)}>⋯</button>}
   </nav>
   {clockOpen&&<QuickClock locationId={scope?.split(':')[1]} onClose={()=>setClockOpen(false)}/>}
-  <RecoverWindows/><NavigationTools items={items} order={order} onOrder={reorder} onSelect={value=>{if(modules.includes(value as T))onSelect(value as T)}} role={role}/>
+  <RecoverWindows/><NavigationTools featureCatalog={featureCatalog} items={items} order={order} onOrder={reorder} onSelect={value=>{if(modules.includes(value as T))onSelect(value as T)}} role={role}/>
   <nav id="groompro-module-menu" aria-label="More GroomPro modules" className="gp-header-overflow" hidden={!open||!overflow.length}>
    {overflow.map(item=><button type="button" key={item.key} className={'gp-module'+(item.current?' active':'')}
     aria-current={item.current?'page':undefined} onClick={()=>run(item.select)}><ModuleLabel name={item.label}/></button>)}

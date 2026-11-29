@@ -1,3 +1,4 @@
+import sectionLabels from './settings-section-labels.json';
 import formFields from './settings-field-labels.json';
 import {moduleFields} from './module-field-index';
 export type SettingsSearchEntry = {
@@ -81,6 +82,9 @@ const sections: Record<string, [label: string, description: string, keywords: st
 const businessOnly = new Set(['ticket-layout', 'schedule-editor', 'profiles', 'booking', 'calendar-preferences', 'business-hours-rule', 'whiteboard', 'authorization', 'billing']);
 const importPath = ['data', 'imports'];
 const ticketPath = ['workflow', 'ticket-layout'];
+for(const [path,title] of Object.entries(sectionLabels)){
+ if(!sections[path])sections[path]=[title,'Open '+title+' settings.',title];
+}
 export const settingsSearchEntries: SettingsSearchEntry[] = [
   {path:['communications','pickup'], title:'Ready for Pickup Reminder Interval', description:'Choose a timed reminder or wait until another appointment is marked ready.', keywords:'ready for pick-up pickup notices popup pop up frequency snooze repeat notification minutes', access:'manager', anchor:'pickup-reminder-interval', aliases:['ready for pickup','ready for pick up'], steps:['Ready for Pickup Reminder Interval']},
  {path:['payroll'],title:'Payroll Setup',description:'Choose individual employee pay methods or one shared method. Payroll payments and tax filings are not connected.',keywords:'payroll hourly commission salary whichever higher employee pay method business common shared',access:'manager',anchor:'payroll-setup',steps:['Payroll Setup']},
@@ -200,6 +204,7 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
     access: 'admin', anchor: 'prepared-data-scope',
     steps: [preparedImportLabels.heading, preparedImportLabels.scope + ' → ' + preparedImportLabels.addresses, preparedImportLabels.check, preparedImportLabels.load],
   },
+  {path:['administration','subscription'],title:'Monthly add-ons',description:'Add an individual module to your current subscription or review its monthly price.',keywords:'per module pricing individual modules add ons recurring subscription monthly charges add campaign builder',access:'admin',anchor:'monthly-addons'},
   ...Object.entries(sections).map(([key, [title, description, keywords]]): SettingsSearchEntry => {
     const path = key.split('/');
     const access = key === 'workflow/care-instructions' || key === 'payroll' ? 'manager' : key === 'data/123pet' ? 'platform' : key === 'data/imports' ? 'manager' : businessOnly.has(path[1]) && path[0] === 'workflow' ? 'admin' : undefined;
@@ -221,13 +226,14 @@ const fieldEntries=[
  ...moduleFields.filter(f=>f.settingsPath&&sections[f.settingsPath.join('/')]).map(f=>indexedField(f.settingsPath!,f.name)),
  ...Object.entries(formFields).filter(([path])=>sections[path]).flatMap(([path,names])=>names.map(name=>indexedField(path.split('/'),name)))
 ];
-export function findSettings(query: string, role?: string, mounted:SettingsSearchEntry[]=[]) {
+export function findSettings(query: string, role?: string, mounted:SettingsSearchEntry[]=[], catalog:{code?:string;name?:string}[]=[]) {
   const normalized = terms(query);
   if (!normalized) return [];
   const platform = role === 'PLATFORM_OWNER' || role === 'DEVELOPER';
   const admin = platform || role === 'ADMIN';
   const unique=new Map<string,SettingsSearchEntry>();
-  for(const entry of [...fieldEntries,...mounted,...settingsSearchEntries]){
+  const capabilities:SettingsSearchEntry[]=catalog.flatMap(f=>f.code&&f.name?[{path:['administration','access'],title:f.name,description:'Review business access to '+f.name+'.',keywords:'feature module capability '+f.code,anchor:'feature-'+f.code,access:'admin'}]:[]);
+  for(const entry of [...fieldEntries,...mounted,...settingsSearchEntries,...capabilities]){
     const key=entry.path.join('/')+'|'+entry.title;
     if(!unique.get(key)?.anchor)unique.set(key,entry);
   }

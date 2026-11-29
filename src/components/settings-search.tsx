@@ -22,7 +22,7 @@ export function mountedSettingsFields():SettingsSearchEntry[]{
   return path.length&&title&&title.length<=100?[{path,title,field:title,description:'',keywords:title,steps:[title]}]:[];
  });
 }
-export function SettingsSearch({role,children}:{role?:string;children:React.ReactNode}) {
+export function SettingsSearch({role,children,featureCatalog}:{featureCatalog?:{code?:string;name?:string}[];role?:string;children:React.ReactNode}) {
   const [query,setQuery]=useState('');
   const [open,setOpen]=useState(false);
   const [destination,setDestination]=useState<SettingsSearchEntry|null>(null);
@@ -58,7 +58,7 @@ export function SettingsSearch({role,children}:{role?:string;children:React.Reac
   },[destination]);
   const input=useRef<HTMLInputElement>(null);
   const results=useRef<HTMLUListElement>(null);
-  const matches=open&&query.trim()?findSettings(query,role,mountedSettingsFields()):[];
+  const matches=open&&query.trim()?findSettings(query,role,mountedSettingsFields(),featureCatalog):[];
   const show=open&&!!query.trim();
   function go(entry:SettingsSearchEntry) {
     setOpen(false);

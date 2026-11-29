@@ -58,3 +58,12 @@ test('the visual campaign editor requires its own active plan entitlement',async
  f.subscriptions.a.status='cancelled';
  assert.equal(await f.access.isFeatureEnabled('a','VISUAL_CAMPAIGNS'),false);
 });
+
+test('an individually subscribed module is available on a lower active plan until removed',async()=>{
+ const f=fixture();const key='b:VISUAL_CAMPAIGNS';
+ f.overrides[key]={enabled:true,config:{monthlyAddon:{cents:1500}}};
+ assert.equal(await f.access.isFeatureEnabled('b','VISUAL_CAMPAIGNS'),true);
+ f.subscriptions.b.status='cancelled';assert.equal(await f.access.isFeatureEnabled('b','VISUAL_CAMPAIGNS'),false);
+ f.subscriptions.b.status='active';delete f.overrides[key].config.monthlyAddon;
+ assert.equal(await f.access.isFeatureEnabled('b','VISUAL_CAMPAIGNS'),false);
+});

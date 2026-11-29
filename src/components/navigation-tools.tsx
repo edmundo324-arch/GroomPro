@@ -8,7 +8,7 @@ import {createPortal} from 'react-dom';
 import {useEffect,useState} from 'react';
 import {FloatingEditorWindow,usePreferenceScope} from './floating-editor-window';
 import {findFields,type FieldGuide} from '../lib/field-guide';
-export function NavigationTools({items,order,onOrder,onSelect,role}:{items:{key:string;label:string;select:()=>void}[];order:string[];onOrder:(value:string[])=>void;onSelect:(module:string)=>void;role?:string}){
+export function NavigationTools({items,order,onOrder,onSelect,role,featureCatalog}:{items:{key:string;label:string;select:()=>void}[];order:string[];onOrder:(value:string[])=>void;onSelect:(module:string)=>void;role?:string;featureCatalog?:{code?:string;name?:string}[]}){
  const [front,setFront]=useState(true);
  const scope=usePreferenceScope(),[menu,setMenu]=useState<{x:number;y:number}|null>(null),[mode,setMode]=useState(''),[query,setQuery]=useState(''),[message,setMessage]=useState('');
  useEffect(()=>{setMode('');setTarget(null);setQuery('');try{setQuery(sessionStorage.getItem('groompro:find:'+scope)||'')}catch{}},[scope]);
@@ -43,7 +43,7 @@ export function NavigationTools({items,order,onOrder,onSelect,role}:{items:{key:
  const [target,setTarget]=useState<{module:string;name:string;guide?:FieldGuide}|null>(null);
  useEffect(()=>{if(!target)return;let finished=false;const reveal=()=>{if(finished)return;if(target.guide){const customerId=context();if(customerId){finished=true;openCustomerField(customerId,target.guide);setTarget(null);}return;}const found=discoverFields().find(f=>f.element.closest<HTMLElement>('[data-module-name]')?.dataset.moduleName===target.module&&visibleModule(f.element,target.module)&&[f.name,...f.aliases].some(n=>n.toLowerCase()===target.name.toLowerCase())&&!f.element.closest('.gp-whiteboard'));if(found){finished=true;revealField(found.element);setMessage(target.module+' → '+target.name);setTarget(null);}};const observer=new MutationObserver(reveal);observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','style','class']});reveal();return()=>observer.disconnect()},[target]);
  const fields=findFields(query),matches=items.filter(i=>i.key!=='Settings'&&query.trim()&&i.label.toLowerCase().includes(query.toLowerCase().trim()));
- const settingMatches=items.some(item=>item.key==='Settings')&&mode==='Search'&&query.trim()?findSettings(query,role,mountedSettingsFields()):[];
+ const settingMatches=items.some(item=>item.key==='Settings')&&mode==='Search'&&query.trim()?findSettings(query,role,mountedSettingsFields(),featureCatalog):[];
  function openSetting(pickupSetting:ReturnType<typeof findSettings>[number]){
   if(!pickupSetting)return;
   sessionStorage.setItem('groompro:settings-destination',JSON.stringify(pickupSetting));
