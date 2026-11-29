@@ -1,5 +1,5 @@
 /* Settings navigation and actions stay outside independently scrolling tasks. */
-.gp-settings-workspace{display:flex;flex-direction:column;min-width:0;min-height:0;height:calc(100dvh - var(--gp-topbar-height,64px) - 48px)}
+.gp-settings-workspace{isolation:isolate;display:flex;flex-direction:column;min-width:0;min-height:0;height:calc(100dvh - var(--gp-topbar-height,64px) - 48px)}
 .gp-settings-workspace>.gp-calendar-head{flex:none;margin-bottom:8px}
 .gp-settings-workspace>.gp-form-success{flex:none;margin:4px 0}
 .gp-settings-sections{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;height:100%}
@@ -86,7 +86,7 @@
 .gp-settings-finder-results small{color:#495d71}
 .gp-settings-finder-results>p,.gp-settings-finder-message{margin:0;padding:6px 8px}
 .gp-settings-section-tabs>button>.gp-settings-tab-icon{margin-inline-end:5px}
-.gp-settings-search-target{outline:2px solid #3b78dc;outline-offset:-2px}
+.gp-settings-search-target{outline:3px solid var(--gp-search-highlight,#ffff00)!important;outline-offset:2px;background-color:color-mix(in srgb,var(--gp-search-highlight,#ffff00) 35%,white)!important}
 @media(pointer:coarse){.gp-settings-finder-input>input,.gp-settings-finder-results button{min-height:44px}}
 .gp-platform-task{border-top:1px solid #dce1e5;padding:12px 0;margin-top:8px}
 .gp-platform-task>h3,.gp-platform-task>p{margin:0 0 8px}
@@ -106,3 +106,9 @@
 .gp-subscription-plan-editor > label:has(input:not([type="checkbox"])), .gp-subscription-plan-editor > label:has(select) { display: grid; grid-template-columns: minmax(120px,160px) minmax(0,1fr); max-width: 650px; }
 .gp-subscription-plan-editor input:not([type="checkbox"]), .gp-subscription-plan-editor select { min-width: 0; width: 100%; padding: 8px; box-sizing: border-box; }
 @media(max-width:480px) { .gp-subscription-plan-editor > label:has(input:not([type="checkbox"])), .gp-subscription-plan-editor > label:has(select) { grid-template-columns: 1fr; } }
+
+/* Give the fields the scroll area while the section heading and menu stay in view. */
+.gp-settings-section-panel:is([data-settings-panel=communications],[data-settings-panel=rewards]){overflow:hidden}
+.gp-settings-section-panel:is([data-settings-panel=communications],[data-settings-panel=rewards])>.gp-settings-card{box-sizing:border-box;display:flex;flex-direction:column;height:100%;min-height:0;margin:0}
+.gp-settings-section-panel>.gp-settings-card>.gp-settings-sections{height:auto;min-height:0}
+.gp-settings-section-panel{overscroll-behavior-y:auto}

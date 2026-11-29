@@ -1,3 +1,5 @@
+import formFields from './settings-field-labels.json';
+import {moduleFields} from './module-field-index';
 export type SettingsSearchEntry = {
   path: string[];
   title: string;
@@ -6,6 +8,7 @@ export type SettingsSearchEntry = {
   access?: 'admin' | 'manager' | 'platform' | 'owner';
   aliases?: string[];
   anchor?: string;
+  field?: string;
   steps?: string[];
 };
 
@@ -205,17 +208,30 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
 ];
 
 export function settingsBreadcrumb(entry: SettingsSearchEntry) {
-  return ['Settings', ...entry.path.map((_, index) => sections[entry.path.slice(0, index + 1).join('/')][0]), ...(entry.steps || [])].join(' → ');
+  return ['Settings', ...entry.path.map((_, index) => sections[entry.path.slice(0, index + 1).join('/')]?.[0]||entry.path[index]), ...(entry.steps || [])].join(' → ');
 }
 
 const terms = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-export function findSettings(query: string, role?: string) {
+function indexedField(path:string[],title:string):SettingsSearchEntry {
+ const restricted=settingsSearchEntries.find(entry=>!entry.anchor&&entry.path.join('/')===path.join('/')&&entry.access);
+ return {path,title,field:title,description:'',keywords:title,steps:[title],access:restricted?.access};
+}
+const fieldEntries=[
+ ...moduleFields.filter(f=>f.settingsPath&&sections[f.settingsPath.join('/')]).map(f=>indexedField(f.settingsPath!,f.name)),
+ ...Object.entries(formFields).filter(([path])=>sections[path]).flatMap(([path,names])=>names.map(name=>indexedField(path.split('/'),name)))
+];
+export function findSettings(query: string, role?: string, mounted:SettingsSearchEntry[]=[]) {
   const normalized = terms(query);
   if (!normalized) return [];
   const platform = role === 'PLATFORM_OWNER' || role === 'DEVELOPER';
   const admin = platform || role === 'ADMIN';
-  return settingsSearchEntries.flatMap(entry => {
+  const unique=new Map<string,SettingsSearchEntry>();
+  for(const entry of [...fieldEntries,...mounted,...settingsSearchEntries]){
+    const key=entry.path.join('/')+'|'+entry.title;
+    if(!unique.get(key)?.anchor)unique.set(key,entry);
+  }
+  return [...unique.values()].flatMap(entry => {
     if (role && entry.access && !(entry.access === 'owner' ? role === 'PLATFORM_OWNER' : entry.access === 'platform' ? platform : admin || entry.access === 'manager' && role === 'MANAGER')) return [];
     const title = terms(entry.title), keywords = terms(entry.keywords);
     const haystack = [title, keywords, terms(entry.description), terms(settingsBreadcrumb(entry))].join(' ');
@@ -223,5 +239,5 @@ export function findSettings(query: string, role?: string) {
     const exactShortcut=entry.aliases?.includes(normalized);
     const score = (exactShortcut ? 20 : 0) + (title === normalized ? 8 : 0) + (title.includes(normalized) ? 4 : 0) + (keywords.includes(normalized) ? 2 : 0) + entry.path.length;
     return [{ entry, score }];
-  }).sort((a, b) => b.score - a.score).slice(0, 7).map(({ entry }) => entry);
+  }).sort((a, b) => b.score - a.score).map(({ entry }) => entry);
 }

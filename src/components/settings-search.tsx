@@ -2,6 +2,7 @@
 
 import {helpfulError} from '../lib/human-communication';
 import {createContext,useEffect,useId,useRef,useState} from 'react';
+import {fieldLabel} from '../lib/field-discovery';
 import {findSettings,settingsBreadcrumb,type SettingsSearchEntry} from '../lib/settings-search';
 
 export const SettingsBranch = createContext<string[]>([]);
@@ -10,12 +11,42 @@ export const SettingsDestination = createContext<{
   done: () => void;
 } | null>(null);
 
+export function mountedSettingsFields():SettingsSearchEntry[]{
+ if(typeof document==='undefined')return [];
+ const root=document.querySelector('.gp-settings-workspace');
+ if(!root)return [];
+ return Array.from(root.querySelectorAll<HTMLElement>('label,legend,h3,h4,input[aria-label],select[aria-label],textarea[aria-label]')).flatMap(element=>{
+  const path:string[]=[];
+  for(let panel=element.closest<HTMLElement>('[data-settings-panel]');panel;panel=panel.parentElement?.closest<HTMLElement>('[data-settings-panel]')||null)path.unshift(panel.dataset.settingsPanel!);
+  const title=fieldLabel(element);
+  return path.length&&title&&title.length<=100?[{path,title,field:title,description:'',keywords:title,steps:[title]}]:[];
+ });
+}
 export function SettingsSearch({role,children}:{role?:string;children:React.ReactNode}) {
   const [query,setQuery]=useState('');
   const [open,setOpen]=useState(false);
   const [destination,setDestination]=useState<SettingsSearchEntry|null>(null);
   const [message,setMessage]=useState('');
   useEffect(()=>{const apply=(entry:SettingsSearchEntry)=>{setDestination(entry);sessionStorage.removeItem('groompro:settings-destination')};try{const entry=sessionStorage.getItem('groompro:settings-destination');if(entry)apply(JSON.parse(entry))}catch{}const find=(event:Event)=>apply((event as CustomEvent).detail);window.addEventListener('groompro:find-setting',find);return()=>window.removeEventListener('groompro:find-setting',find)},[]);
+  useEffect(()=>{
+    const workspace=input.current?.closest<HTMLElement>('.gp-settings-workspace');
+    if(!workspace)return;
+    const wheel=(event:WheelEvent)=>{
+      if(event.ctrlKey||event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)||!event.deltaY)return;
+      const origin=event.target as HTMLElement;
+      if(origin.closest('.gp-settings-finder-results,textarea,select,[role="dialog"]'))return;
+      for(let node:HTMLElement|null=origin;node&&node!==workspace;node=node.parentElement){
+        if(/auto|scroll/.test(getComputedStyle(node).overflowY)&&node.scrollHeight>node.clientHeight+1)return;
+      }
+      const panels=[...workspace.querySelectorAll<HTMLElement>('[data-settings-panel],[data-settings-scroll]')];
+      const scroller=panels.reverse().find(el=>el.clientHeight&&el.scrollHeight>el.clientHeight+1&&/auto|scroll/.test(getComputedStyle(el).overflowY));
+      if(!scroller)return;
+      const top=scroller.scrollTop;
+      scroller.scrollTop+=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?scroller.clientHeight:1);
+      if(scroller.scrollTop!==top)event.preventDefault();
+    };
+    workspace.addEventListener('wheel',wheel,{passive:false});return()=>workspace.removeEventListener('wheel',wheel);
+  },[]);
   const id=useId();
   useEffect(()=>{
     if(!destination)return;
@@ -27,7 +58,7 @@ export function SettingsSearch({role,children}:{role?:string;children:React.Reac
   },[destination]);
   const input=useRef<HTMLInputElement>(null);
   const results=useRef<HTMLUListElement>(null);
-  const matches=open?findSettings(query,role):[];
+  const matches=open&&query.trim()?findSettings(query,role,mountedSettingsFields()):[];
   const show=open&&!!query.trim();
   function go(entry:SettingsSearchEntry) {
     setOpen(false);
@@ -48,7 +79,7 @@ export function SettingsSearch({role,children}:{role?:string;children:React.Reac
           onChange={event=>{setQuery(event.target.value);setMessage("");setOpen(true)}}/>
       </div>
       {message&&<p className="gp-settings-finder-message" role="status">{helpfulError(message)}</p>}{show&&<div className="gp-settings-finder-results" id={id}>
-        {matches.length?<ul ref={results}>{matches.map(entry=><li key={entry.title}>
+        {matches.length?<ul ref={results}>{matches.map(entry=><li key={settingsBreadcrumb(entry)}>
           <button type="button" onClick={()=>go(entry)}>
             <strong>{entry.title}</strong>
             <small>{settingsBreadcrumb(entry)}</small>

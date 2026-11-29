@@ -111,3 +111,12 @@ test('campaign wording offers named details and only shows Location for a multi-
  for(const label of ['Business Name','Customer Full Name','Customer First Name','Dog Names','Appointment Date','Appointment Time','Location'])assert.ok(multiple.includes('>'+label+'</button>'));
  assert.ok(!render(false).includes('>Location</button>'));
 });
+
+test('search works before a settings panel has been opened and the field catalog follows the forms',()=>{
+ const {execFileSync}=require('node:child_process');
+ execFileSync(process.execPath,['scripts/index-settings-fields.cjs','--check']);
+ const {findSettings}=require('../src/lib/settings-search.ts');
+ for(const [query,title] of [['are you on','Are you on your way?'],['no-show','No-show and cancellation fee reminder']]){
+  assert.ok(findSettings(query,'ADMIN').some(entry=>entry.field===title&&entry.path.join('/')==='communications/automatic'));
+ }
+});

@@ -58,7 +58,7 @@ export default function Home(){
  const[calendarShortcut,setCalendarShortcut]=useState<{view:'Day'|'Week'|'Map'}>();
  const[requestsOnly,setRequestsOnly]=useState(false);
  const[posPanel,setPosPanel]=useState("Items");
- const navigationRef=useRef<{key?:number;active:string}>({active:"Calendar"});const ticketSequence=useRef(0),openTicketRef=useRef<(id?:string,date?:Date,customerId?:string)=>void>(()=>{});const[openTickets,setOpenTickets]=useState<{ticketId?:string;date:Date;customerId?:string;employeeId?:string;key:number}[]>([]);
+ const navigationRef=useRef<{key?:number;active:string}>({active:"Calendar"});const ticketSequence=useRef(0),openTicketRef=useRef<(id?:string,date?:Date,customerId?:string,employeeId?:string,fromHistory?:boolean)=>void>(()=>{});const[openTickets,setOpenTickets]=useState<{ticketId?:string;date:Date;customerId?:string;employeeId?:string;key:number}[]>([]);
  const[posTicket,setPosTicket]=useState<{ticketId?:string;date:Date;customerId?:string;employeeId?:string;key:number}|null>(null);
  const[calendarRevision,setCalendarRevision]=useState(0);
  const[scheduledCalendarDate,setScheduledCalendarDate]=useState<string>();
@@ -76,9 +76,20 @@ export default function Home(){
    return true;
   };
   try{if(!navigator.onLine&&await resumeOffline())return;const r=await fetch("/api/setup/context",{cache:"no-store"});const d=await r.json();if(!r.ok&&d.code==='BUSINESS_HOST_ROUTING'){if(!cancelled)setContextError(d.error||"Open the correct business address.");return;}if(!r.ok)throw new Error(d.error||"Business setup could not be checked.");if(d.setupRequired){window.location.replace("/setup");return}if(cancelled)return;setBusiness(d.tenant||null);setContextReady(true);fetch("/api/employee/session").then(r=>r.ok?r.json():{employee:null}).then(d=>signedIn(d.employee||null)).catch(()=>{});fetch("/api/features").then(r=>r.ok?r.json():{features:[]}).then(d=>{setFeatures(d.features||[])}).catch(()=>{});}catch(e){if(!await resumeOffline()&&!cancelled)setContextError(e instanceof Error?e.message:"Business setup could not be checked.")}}initialize();return()=>{cancelled=true}},[]);
- const openTicket=(id?:string,date=new Date(),customerId?:string,employeeId?:string)=>{setCustomer(null);const existing=id?openTickets.find(t=>t.ticketId===id):undefined;const next=existing||{ticketId:id,date,customerId,employeeId,key:++ticketSequence.current};if(!existing)setOpenTickets(t=>[...t,next]);setPosTicket(next)};const newForCustomer=(id:string)=>openTicket(undefined,new Date(),id);
+ const [posInFront,setPosInFront]=useState(false);
+ useEffect(()=>{
+  const activate=(event:PointerEvent)=>{
+   const target=event.target;
+   if(!(target instanceof Element))return;
+   if(target.closest('[data-pos-window-group]'))setPosInFront(true);
+   else if(target.closest('.gp-customer-profile-head,.gp-pet-window,.gp-editor-window'))setPosInFront(false);
+  };
+  document.addEventListener('pointerdown',activate,true);
+  return()=>document.removeEventListener('pointerdown',activate,true);
+ },[]);
+ const openTicket=(id?:string,date=new Date(),customerId?:string,employeeId?:string,fromHistory=false)=>{setPosInFront(fromHistory);if(!fromHistory)setCustomer(null);const existing=id?openTickets.find(t=>t.ticketId===id):undefined;const next=existing||{ticketId:id,date,customerId,employeeId,key:++ticketSequence.current};if(!existing)setOpenTickets(t=>[...t,next]);setPosTicket(next)};const newForCustomer=(id:string)=>openTicket(undefined,new Date(),id);
  openTicketRef.current=openTicket;
- useEffect(()=>{const handler=(event:Event)=>{const d=(event as CustomEvent).detail||{};openTicketRef.current(d.ticketId,new Date(),d.customerId)};window.addEventListener("groompro:open-ticket",handler);return()=>window.removeEventListener("groompro:open-ticket",handler)},[]);
+ useEffect(()=>{const handler=(event:Event)=>{const d=(event as CustomEvent).detail||{};openTicketRef.current(d.ticketId,new Date(),d.customerId,undefined,d.fromPetHistory===true)};window.addEventListener("groompro:open-ticket",handler);return()=>window.removeEventListener("groompro:open-ticket",handler)},[]);
  useEffect(()=>{window.dispatchEvent(new CustomEvent('groompro:ticket-window-active',{detail:{active:!!posTicket}}))},[posTicket]);
  const closeTicket=()=>{setPosTicket(null)};
  const signedIn=useCallback((next:Employee|null)=>{setEmployee(next);if(!next){void stopOfflineAccess();return;}const key=`${next.id}:${next.role}`;if(employeeScopeRef.current!=='anonymous'&&employeeScopeRef.current!==key){clearEmployeeReads();setOpenTickets([]);setPosTicket(null);setCustomer(null);setCreateCustomer(false);setEmployeeScope(key)}employeeScopeRef.current=key},[]);
@@ -120,7 +131,7 @@ export default function Home(){
  {m==='Master Administration'&&canAdminister&&<MasterAdministration employeeRole={employee?.role} onOpenWorkspace={()=>setActive('Calendar')}/>}
  {(m==="Pets"||m==="Messaging"||m==="Inventory"||m==="Reports")&&<ModuleWorkspace module={m} onOpenCustomer={id=>setCustomer(id)} onNewTicket={()=>openTicket()}/>}
  </ModuleView>)} </main>{guideVisited&&<div hidden={!guideOpen} style={guideOpen?{display:"contents"}:{display:"none"}}><TestingGuide onClose={()=>setGuideOpen(false)}/></div>}<ActionPin onSignedIn={signedIn}/>
- {openTickets.map(editor=><div key={editor.key} hidden={posTicket?.key!==editor.key} style={posTicket?.key===editor.key?{display:'contents'}:{display:'none'}}><PosTicketWindow preferredPanel={posPanel} onPanelChange={setPosPanel} active={posTicket?.key===editor.key} ticketId={editor.ticketId} date={editor.date} initialEmployeeId={editor.employeeId} initialCustomerId={editor.customerId} onClose={()=>{setPosTicket(current=>current?.key===editor.key?null:current)}} onScheduled={date=>{if(navigationRef.current.key===editor.key&&navigationRef.current.active!=="Calendar"){setActive("Calendar")}}} onSaved={id=>{window.dispatchEvent(new CustomEvent('groompro:ticket-changed',{detail:{ticketId:id}}));setOpenTickets(all=>all.map(t=>t.key===editor.key?{...t,ticketId:id}:t));setCalendarRevision(v=>v+1)}}/></div>)} {createCustomer&&<CustomerCreateWindow onClose={()=>setCreateCustomer(false)}/>}{customer&&<CustomerProfile customerId={customer} onClose={()=>setCustomer(null)} onNewAppointment={newForCustomer} onCreateTicket={newForCustomer}/>}
- {findCustomer&&<CustomerProfile key={findCustomer.request} customerId={findCustomer.customerId} initialDestination={findCustomer.entry} onClose={()=>setFindCustomer(null)}/>}
+ {openTickets.map(editor=><div data-pos-window-group="" key={editor.key} hidden={posTicket?.key!==editor.key} style={posTicket?.key===editor.key?(posInFront?{position:'relative',zIndex:80}:{display:'contents'}):{display:'none'}}><PosTicketWindow preferredPanel={posPanel} onPanelChange={setPosPanel} active={posTicket?.key===editor.key} ticketId={editor.ticketId} date={editor.date} initialEmployeeId={editor.employeeId} initialCustomerId={editor.customerId} onClose={()=>{setPosTicket(current=>current?.key===editor.key?null:current)}} onScheduled={date=>{if(navigationRef.current.key===editor.key&&navigationRef.current.active!=="Calendar"){setActive("Calendar")}}} onSaved={id=>{window.dispatchEvent(new CustomEvent('groompro:ticket-changed',{detail:{ticketId:id}}));setOpenTickets(all=>all.map(t=>t.key===editor.key?{...t,ticketId:id}:t));setCalendarRevision(v=>v+1)}}/></div>)} {createCustomer&&<CustomerCreateWindow onClose={()=>setCreateCustomer(false)}/>}{customer&&<CustomerProfile customerId={customer} onClose={()=>setCustomer(null)} onNewAppointment={newForCustomer} onCreateTicket={newForCustomer}/>}
+ {findCustomer&&<CustomerProfile key={findCustomer.request} customerId={findCustomer.customerId} initialPetId={findCustomer.petId} initialDestination={findCustomer.entry} onClose={()=>setFindCustomer(null)}/>}
  </div></WindowLayoutScope></HelpfulHints></VisualLayoutProvider>;
 }

@@ -3,6 +3,7 @@ import {useContext,useId,useLayoutEffect,useRef,useState} from 'react';
 import {usePreferenceScope} from './floating-editor-window';
 import {RetainedSection,useModuleVisible} from './module-view';
 import {settingsPlace,settingsPlaceKey,SettingsPlace} from '../lib/settings-place';
+import {fieldLabel} from '../lib/field-discovery';
 import {SettingsBranch,SettingsDestination,SettingsTabIcon} from './settings-search';
 type Section={id:string;label:string;content:React.ReactNode};
 export function SettingsSections({id,label,sections,initial}:{id:string;label:string;sections:Section[];initial?:string}){
@@ -53,13 +54,15 @@ export function SettingsSections({id,label,sections,initial}:{id:string;label:st
    const reveal=()=>{
     if(revealed)return;
     const anchor=destination.entry.anchor;
-    const target=anchor?panel.querySelector<HTMLElement>('[data-settings-target="'+anchor+'"]'):panel;
+    const field=destination.entry.field;
+    const target=field?Array.from(panel.querySelectorAll<HTMLElement>('label,legend,h3,h4,input[aria-label],select[aria-label],textarea[aria-label]')).find(el=>fieldLabel(el).toLowerCase()===field.toLowerCase()):anchor?panel.querySelector<HTMLElement>('[data-settings-target="'+anchor+'"]'):panel;
     if(!target)return;
     revealed=true;
     observer?.disconnect();
     panel.dispatchEvent(new Event('groompro:settings-reveal'));
     for(let details=target.closest('details');details&&panel.contains(details);details=details.parentElement?.closest('details')||null)details.open=true;
-    target.focus({preventScroll:true});
+    const control=target.matches('label')?(target as HTMLLabelElement).control:null;
+    (control||target).focus({preventScroll:true});
     target.scrollIntoView({block:'nearest',inline:'nearest'});
     target.classList.add('gp-settings-search-target');
     setTimeout(()=>target.classList.remove('gp-settings-search-target'),2200);

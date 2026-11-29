@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {employeeFetch} from '../lib/employee-fetch';
 import './help-popup.css';
 import {sideHintPlacement,hintTargets,targetsBox} from '../lib/hint-placement';
-import {hintHighlightColor,defaultHintHighlightColor} from '../lib/hint-appearance';
+import {hintHighlightColor,defaultHintHighlightColor,searchHighlightColor} from '../lib/hint-appearance';
 import {FieldHints} from './field-hints';
 import type {PublicHintSettings} from '../lib/public-hint-settings';
 const Hints=createContext(true);
@@ -16,7 +16,7 @@ export function CustomerHelpfulHints({children,settings}:{children:ReactNode;set
 export function HelpfulHints({children,excluded=false}:{children:ReactNode;excluded?:boolean}){
  const [enabled,setEnabled]=useState(true),[color,setColor]=useState(defaultHintHighlightColor);
  useEffect(()=>{const root=document.documentElement,old=root.style.getPropertyValue('--gp-hint-highlight');root.style.setProperty('--gp-hint-highlight',color);return()=>{if(old)root.style.setProperty('--gp-hint-highlight',old);else root.style.removeProperty('--gp-hint-highlight')}},[color]);
- useEffect(()=>{let live=true;const refresh=()=>employeeFetch('/api/helpful-hints').then(r=>r.ok?r.json():null).then(d=>{if(live&&d){setEnabled(d.enabled!==false);setColor(hintHighlightColor(d.highlightColor))}}).catch(()=>{});void refresh();window.addEventListener('groompro:appearance-changed',refresh);return()=>{live=false;window.removeEventListener('groompro:appearance-changed',refresh)}},[]);
+ useEffect(()=>{let live=true;const refresh=()=>employeeFetch('/api/helpful-hints').then(r=>r.ok?r.json():null).then(d=>{if(live&&d){document.documentElement.style.setProperty('--gp-search-highlight',searchHighlightColor(d.searchHighlightColor));setEnabled(d.enabled!==false);setColor(hintHighlightColor(d.highlightColor))}}).catch(()=>{});void refresh();window.addEventListener('groompro:appearance-changed',refresh);return()=>{live=false;document.documentElement.style.removeProperty('--gp-search-highlight');window.removeEventListener('groompro:appearance-changed',refresh)}},[]);
  return <Hints.Provider value={!excluded&&enabled}>{children}<FieldHints enabled={!excluded&&enabled}/></Hints.Provider>;
 }
 export function HelpPopup({label,children}:{label:string;children:ReactNode}){
