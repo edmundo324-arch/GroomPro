@@ -26,3 +26,15 @@ test('the shortest drive honors both endpoints and directed road distances', () 
 test('an unreachable appointment does not receive a made-up route number', () => {
   assert.throws(() => shortestDrivingOrder([[0, 1, 1], [1, 0, Infinity], [1, 1, 0]]), /could not reach/);
 });
+
+test('a shop round trip includes the drive back when choosing the first stop', async t => {
+  const distances = [[1, 4, 0], [0, 8, 1], [1, 0, 9]];
+  t.mock.method(global, 'fetch', async (_url, options) => {
+    const { origins, destinations } = JSON.parse(options.body);
+    assert.deepEqual(origins.map(point => point.waypoint.address), ['Shop', 'A', 'B']);
+    assert.deepEqual(destinations.map(point => point.waypoint.address), ['A', 'B', 'Shop']);
+    return { ok: true, json: async () => distances.flatMap((row, originIndex) =>
+      row.map((distanceMeters, destinationIndex) => ({ originIndex, destinationIndex, distanceMeters, condition: 'ROUTE_EXISTS' }))) };
+  });
+  assert.deepEqual(await compiled.orderDrivingStops('Shop', 'Shop', ['A', 'B'], 'test'), ['B', 'A']);
+});

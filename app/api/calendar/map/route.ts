@@ -24,6 +24,7 @@ function dateValue(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(+date) && date.toISOString().slice(0, 10) === value ? date : null;
 }
 const routeKey = (location: string, employee: string) => 'MAP_ROUTE:' + location + ':' + employee;
+const locationRouteKey = (location: string) => 'MAP_ROUTE_DEFAULT:' + location;
 const headers = { 'Cache-Control': 'no-store' };
 
 async function mapAppointments(request: NextRequest) {
@@ -95,12 +96,17 @@ async function mapAppointments(request: NextRequest) {
       customer: [c.firstName, c.lastName].filter(Boolean).join(' '), pets: group.map(visit => visit.name), address: address(c), appearance:appointmentStyle(full,appearance),appointment:appointmentSummaryTicket(full,timezone),
     }));
   }).sort((a, b) => +a.scheduledStart - +b.scheduledStart);
-  const setting = await db.tenantSetting.findUnique({ where: { tenantId_settingKey: { tenantId, settingKey: routeKey(locationId, id) } } });
-  const saved = setting?.value as { origin?: string; destination?: string } | undefined;
+  const driverKey = routeKey(locationId, id);
+  const sharedKey = locationRouteKey(locationId);
+  const addressRows = await db.tenantSetting.findMany({ where: { tenantId, settingKey: { in: [driverKey, sharedKey] } } });
+  const readAddresses = (key: string) => addressRows.find(row => row.settingKey === key)?.value as { origin: string; destination: string } | undefined;
+  const locationAddresses = readAddresses(sharedKey) || { origin: '', destination: '' };
+  const driverAddresses = readAddresses(driverKey);
+  const effective = driverAddresses || locationAddresses;
   const shop = address(location);
-  const origin = saved?.origin || shop;
-  const destination = saved?.destination || shop;
-  const optimize = Boolean(origin && destination && (origin !== shop || destination !== shop));
+  const origin = effective.origin || shop;
+  const destination = effective.destination || shop;
+  const optimize = Boolean(origin && destination);
   const routesKey = process.env.GROOMPRO_GOOGLE_ROUTES_KEY;
   if (params.get('route') === '1') {
     if (date !== through) return NextResponse.json({ error: 'Select one day to calculate its driving route.' }, { status: 400, headers });
@@ -113,7 +119,7 @@ async function mapAppointments(request: NextRequest) {
       return NextResponse.json({ error: (error as Error).message }, { status: 502, headers });
     }
   }
-  return NextResponse.json({ appointments, timezone, all, canSeeAll, shop, origin, destination, optimize,
+  return NextResponse.json({ appointments, timezone, all, canSeeAll, shop, origin, destination, optimize, locationAddresses, driverAddresses,
     embedKey: process.env.GROOMPRO_GOOGLE_MAPS_EMBED_KEY || '', routesConfigured: Boolean(routesKey),
   }, { headers });
 }
@@ -127,10 +133,17 @@ async function saveAddresses(request: NextRequest) {
   const locationId = await requestLocation(request, tenantId);
   if (!locationId) return NextResponse.json({ error: 'Choose a location.' }, { status: 400 });
   const input = await request.json().catch(() => null);
-  if (!input || ![input.origin, input.destination].every(value => typeof value === 'string' && value.length <= 240 && !/[|\r\n]/.test(value))) {
+  if (input?.scope === 'location' && !allowedAll.includes(session.user.role)) {
+    return NextResponse.json({ error: 'Ask a manager to change the route for this location.' }, { status: 403 });
+  }
+  if (input?.scope === 'driver' && input.inherit === true) {
+    await db.tenantSetting.deleteMany({ where: { tenantId, settingKey: routeKey(locationId, id) } });
+    return NextResponse.json({ saved: true }, { headers });
+  }
+  if (!input || ![undefined, 'driver', 'location'].includes(input.scope) || ![input.origin, input.destination].every(value => typeof value === 'string' && value.length <= 240 && !/[|\r\n]/.test(value))) {
     return NextResponse.json({ error: 'Enter a single-line starting and ending address.' }, { status: 400 });
   }
-  const key = { tenantId, settingKey: routeKey(locationId, id) };
+  const key = { tenantId, settingKey: input.scope === 'location' ? locationRouteKey(locationId) : routeKey(locationId, id) };
   const value = { origin: input.origin.trim(), destination: input.destination.trim() };
   await db.tenantSetting.upsert({ where: { tenantId_settingKey: key }, create: { ...key, value }, update: { value } });
   return NextResponse.json({ saved: true }, { headers });

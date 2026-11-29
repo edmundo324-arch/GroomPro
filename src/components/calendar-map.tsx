@@ -9,7 +9,8 @@ import {CalendarHover} from './calendar-hover';
 import {useAppointmentPreview} from './use-appointment-preview';
 
 type Stop = { appointment?:any;appearance?: React.CSSProperties; id: string; day: string; orderNumber: number; scheduledStart: string; customer: string; pets: string[]; address: string };
-type MapData = { appointments: Stop[]; timezone: string; all: boolean; canSeeAll: boolean; shop: string; origin: string; destination: string; optimize: boolean; embedKey: string; routesConfigured: boolean };
+type RouteAddresses = { origin: string; destination: string };
+type MapData = { locationAddresses: RouteAddresses; driverAddresses?: RouteAddresses; appointments: Stop[]; timezone: string; all: boolean; canSeeAll: boolean; shop: string; origin: string; destination: string; optimize: boolean; embedKey: string; routesConfigured: boolean };
 const dayLabel = (day: string) => new Date(day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
 function directions(points: string[]) {
@@ -37,7 +38,8 @@ export function CalendarMap({ date, throughDate = date, onOpen }: { date: string
   const [data, setData] = useState<MapData>();
   const [error, setError] = useState(''), [loading, setLoading] = useState(true);
   const [order, setOrder] = useState<string[]>(), [routeError, setRouteError] = useState(''), [section, setSection] = useState(0);
-  const [addresses, setAddresses] = useState<{origin: string; destination: string}>();
+  const [addresses, setAddresses] = useState<RouteAddresses>();
+  const [editingLocation, setEditingLocation] = useState(false);
   const [saving, setSaving] = useState(false), [addressError, setAddressError] = useState('');
   const [presentation,setPresentation]=useState<any>();
   const preview=useAppointmentPreview(presentation);
@@ -84,11 +86,11 @@ export function CalendarMap({ date, throughDate = date, onOpen }: { date: string
     return () => controller.abort();
   }, [day, stopKey, stopCount, loading, data?.all, data?.optimize, data?.routesConfigured, data?.origin, data?.destination]);
 
-  async function saveAddresses(next: { origin: string; destination: string }) {
+  async function saveAddresses(next: RouteAddresses | { inherit: true }) {
     setSaving(true);
     setAddressError('');
     try {
-      const response = await employeeFetch('/api/calendar/map', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) });
+      const response = await employeeFetch('/api/calendar/map', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...next, scope: editingLocation ? 'location' : 'driver' }) });
       if (!response.ok) throw Error((await response.json()).error || 'Route addresses could not save.');
       setAddresses(undefined);
       reload(value => value + 1);
@@ -117,12 +119,14 @@ export function CalendarMap({ date, throughDate = date, onOpen }: { date: string
       <div className="gp-map-controls">
         <span><strong>Start</strong> {data.origin || 'Shop address missing'}</span>
         <span><strong>End</strong> {data.destination || 'Shop address missing'}</span>
-        <button type="button" className="gp-btn" aria-expanded={!!addresses} onClick={() => { setAddressError(''); setAddresses(addresses ? undefined : { origin: data.origin, destination: data.destination }); }}>Edit route addresses</button>
+        <button type="button" className="gp-btn" aria-expanded={!!addresses && !editingLocation} onClick={() => { setAddressError(''); setEditingLocation(false); setAddresses(addresses && !editingLocation ? undefined : data.driverAddresses || data.locationAddresses); }}>Edit my route addresses</button>
+        {data.canSeeAll && <button type="button" className="gp-btn" aria-expanded={!!addresses && editingLocation} onClick={() => { setAddressError(''); setEditingLocation(true); setAddresses(addresses && editingLocation ? undefined : data.locationAddresses); }}>Location route defaults</button>}
       </div>
       {addresses && <form className="gp-map-addresses" onSubmit={event => { event.preventDefault(); void saveAddresses(addresses); }}>
+        <p>{editingLocation ? 'These addresses apply to drivers who use the location defaults.' : 'These addresses apply to your route.'} Leave an address blank to use the shop.</p>
         <label>Starting address<input value={addresses.origin} maxLength={240} placeholder={data.shop || 'Shop address'} onChange={event => setAddresses({ ...addresses, origin: event.target.value })}/></label>
         <label>Ending address<input value={addresses.destination} maxLength={240} placeholder={data.shop || 'Shop address'} onChange={event => setAddresses({ ...addresses, destination: event.target.value })}/></label>
-        <div className="gp-actions"><button type="submit" className="gp-btn primary" disabled={saving}>Save addresses</button><button type="button" className="gp-btn" disabled={saving} onClick={() => void saveAddresses({ origin: '', destination: '' })}>Use shop for both</button><button type="button" className="gp-btn" onClick={() => setAddresses(undefined)}>Cancel</button></div>
+        <div className="gp-actions"><button type="submit" className="gp-btn primary" disabled={saving}>Save addresses</button><button type="button" className="gp-btn" disabled={saving} onClick={() => void saveAddresses({ origin: '', destination: '' })}>Use shop for both</button>{!editingLocation && data.driverAddresses && <button type="button" className="gp-btn" disabled={saving} onClick={() => void saveAddresses({ inherit: true })}>Use location defaults</button>}<button type="button" className="gp-btn" onClick={() => setAddresses(undefined)}>Cancel</button></div>
         {addressError && <p role="alert">{addressError}</p>}
       </form>}
       {days.length > 1 && <label className="gp-map-day">Map date <select value={day} onChange={event => setDay(event.target.value)}>{days.map(value => <option key={value} value={value}>{dayLabel(value)}</option>)}</select></label>}
