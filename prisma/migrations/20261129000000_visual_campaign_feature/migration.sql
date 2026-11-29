@@ -1,0 +1,1 @@
+INSERT IGNORE INTO FeatureModule (id, code, name, description, active, createdAt, updatedAt) VALUES (UUID(), 'VISUAL_CAMPAIGNS', 'Email & Text Campaign Builder', 'Design and run visual text and email campaigns.', true, NOW(), NOW());

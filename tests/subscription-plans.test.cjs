@@ -3,3 +3,12 @@ function fixture(role='PLATFORM_OWNER'){const plans=[],writes=[],links=[],audits
 test('highest plan includes care workflow and does not remove another plan’s features',async()=>{const f=fixture();assert.equal((await f.save({highest:true})).status,200);assert.ok(f.links.some(l=>l.featureCode==='SEVEN_STAGE_GROOMING'));assert.deepEqual(f.writes[0],{where:{planCode:'TOP'}});assert.equal(f.writes[1].update.value.code,'TOP');assert.equal(f.audits.length,1);});
 test('developers may include care in another plan without replacing the highest plan',async()=>{const f=fixture('DEVELOPER');assert.equal((await f.save({highest:false,features:['SEVEN_STAGE_GROOMING']})).status,200);assert.equal(f.writes.length,1);assert.equal(f.links[0].featureCode,'SEVEN_STAGE_GROOMING');});
 test('tenant admins cannot edit global subscription plans',async()=>{const f=fixture('ADMIN');assert.equal((await f.save({highest:true})).status,403);assert.equal(f.plans.length,0);});
+
+test('four starter plans build on the essentials and the visual campaign editor can be removed independently',async()=>{
+ const {starterPlans}=require('../src/lib/subscription-tiers.ts');assert.equal(starterPlans.length,4);
+ for(let i=1;i<4;i++){assert.ok(starterPlans[i].monthlyCents>starterPlans[i-1].monthlyCents);assert.ok(starterPlans[i-1].features.every(code=>starterPlans[i].features.includes(code)));}
+ assert.deepEqual(starterPlans.map(p=>p.features.includes('VISUAL_CAMPAIGNS')),[false,false,true,true]);
+ const f=fixture('DEVELOPER');assert.equal((await f.save({features:['VISUAL_CAMPAIGNS']})).status,400);
+ assert.equal((await f.save({features:['MESSAGING','VISUAL_CAMPAIGNS']})).status,200);
+ assert.equal((await f.save({features:['MESSAGING']})).status,200);
+});

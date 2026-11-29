@@ -8,6 +8,7 @@ export {customerContactFeature};
 export async function isFeatureEnabled(tenantId: string, featureCode: string) {
   const row = await db.tenantFeature.findUnique({ where: { tenantId_featureCode: { tenantId, featureCode } } });
   if(row?.enabled===false)return false;
+  if(featureCode==='VISUAL_CAMPAIGNS')return entitled(tenantId,featureCode);
   const subscription=await db.subscription.findUnique({where:{tenantId}});
   if (featureCode === customerContactFeature) {
     if (!subscription) return true;

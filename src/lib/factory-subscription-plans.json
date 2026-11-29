@@ -1,0 +1,76 @@
+[
+  {
+    "code": "GP_ESSENTIALS",
+    "name": "Essentials",
+    "monthlyCents": 4999,
+    "features": [
+      "CALENDAR",
+      "CUSTOMERS",
+      "PETS",
+      "TICKETS",
+      "SETTINGS"
+    ],
+    "highest": false
+  },
+  {
+    "code": "GP_SALON",
+    "name": "Salon",
+    "monthlyCents": 8999,
+    "features": [
+      "CALENDAR",
+      "CUSTOMERS",
+      "PETS",
+      "TICKETS",
+      "SETTINGS",
+      "WHITEBOARD",
+      "ONLINE_BOOKING",
+      "MESSAGING",
+      "CUSTOMER_TEXT_CALL"
+    ],
+    "highest": false
+  },
+  {
+    "code": "GP_GROWTH",
+    "name": "Growth",
+    "monthlyCents": 12999,
+    "features": [
+      "CALENDAR",
+      "CUSTOMERS",
+      "PETS",
+      "TICKETS",
+      "SETTINGS",
+      "WHITEBOARD",
+      "ONLINE_BOOKING",
+      "MESSAGING",
+      "CUSTOMER_TEXT_CALL",
+      "VISUAL_CAMPAIGNS",
+      "REPORTS",
+      "INVENTORY"
+    ],
+    "highest": false
+  },
+  {
+    "code": "GP_COMPLETE",
+    "name": "Complete",
+    "monthlyCents": 15999,
+    "features": [
+      "CALENDAR",
+      "CUSTOMERS",
+      "PETS",
+      "TICKETS",
+      "SETTINGS",
+      "WHITEBOARD",
+      "ONLINE_BOOKING",
+      "MESSAGING",
+      "CUSTOMER_TEXT_CALL",
+      "VISUAL_CAMPAIGNS",
+      "REPORTS",
+      "INVENTORY",
+      "SEVEN_STAGE_GROOMING",
+      "DAYCARE",
+      "BOARDING",
+      "STARTER_PACKAGES"
+    ],
+    "highest": true
+  }
+]

@@ -12,7 +12,7 @@ function load(file, deps) {
 }
 function fixture() {
   const subscriptions = {a:{plan:'TOP',status:'active'},b:{plan:'BASIC',status:'active'}};
-  const plans = {TOP:['REPORTS','SEVEN_STAGE_GROOMING'],BASIC:['REPORTS']};
+  const plans = {TOP:['REPORTS','SEVEN_STAGE_GROOMING','VISUAL_CAMPAIGNS'],BASIC:['REPORTS']};
   const overrides = {};
   const db = {
     tenantFeature:{findUnique:async({where:{tenantId_featureCode:k}})=>overrides[k.tenantId+':'+k.featureCode]||null},
@@ -48,4 +48,13 @@ test('feature access does not give employees another tenant’s role permissions
  assert.equal(await f.access.hasRolePermission('a','FRONT','REPORTS'),false);
  assert.equal(await f.access.hasRolePermission('b','PLATFORM_OWNER','REPORTS'),true);
  assert.equal(await f.access.hasRolePermission('b','DEVELOPER','REPORTS'),true);
+});
+
+test('the visual campaign editor requires its own active plan entitlement',async()=>{
+ const f=fixture();
+ assert.equal(await f.access.isFeatureEnabled('unassigned','VISUAL_CAMPAIGNS'),false);
+ assert.equal(await f.access.isFeatureEnabled('b','VISUAL_CAMPAIGNS'),false);
+ assert.equal(await f.access.isFeatureEnabled('a','VISUAL_CAMPAIGNS'),true);
+ f.subscriptions.a.status='cancelled';
+ assert.equal(await f.access.isFeatureEnabled('a','VISUAL_CAMPAIGNS'),false);
 });

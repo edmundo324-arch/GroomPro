@@ -120,7 +120,13 @@ async function main() {
       const corrected=await require('./correct-online-acceptance.cjs').correctOnlineAcceptance(db);
       if(corrected)console.log(`GroomPro: corrected ${corrected} upcoming online bookings to Accepted; recorded customer confirmations retained.`);
       await db.$transaction(registerCustomerContactFeature);
-      await db.featureModule.createMany({skipDuplicates:true,data:[{code:'SEVEN_STAGE_GROOMING',name:'Seven-stage grooming workflow',description:'Track each dog’s care stages and actual stage times separately from booked services and employee pay.'}]});
+      await db.featureModule.createMany({skipDuplicates:true,data:[{code:'VISUAL_CAMPAIGNS',name:'Email & Text Campaign Builder',description:'Design and run visual campaigns using the business’s text and email templates.'},{code:'SEVEN_STAGE_GROOMING',name:'Seven-stage grooming workflow',description:'Track each dog’s care stages and actual stage times separately from booked services and employee pay.'}]});
+      await db.$transaction(async tx=>{
+        for(const plan of require('../src/lib/factory-subscription-plans.json')){
+          const inserted=await tx.subscriptionPlan.createMany({skipDuplicates:true,data:[{code:plan.code,name:plan.name,monthlyCents:plan.monthlyCents}]});
+          if(inserted.count)await tx.planFeature.createMany({skipDuplicates:true,data:plan.features.map(featureCode=>({planCode:plan.code,featureCode}))});
+        }
+      });
       const { addresses, phones, reenabled } = await applyDemoContacts(db);
       if (addresses || phones || reenabled) console.log(`GroomPro demo contacts: ${addresses} addresses completed, ${phones} phones added, ${reenabled} phones re-enabled.`);
     }

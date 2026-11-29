@@ -1,3 +1,4 @@
+import {readLibrary,campaignDeliveries,deliveryId,recordCampaignAttempt} from './visual-campaign-delivery';
 import {pickupDelayElapsed} from './appointment-lifecycle-messages';
 import {offerConversationPaused,standardRebookingRule} from './customer-conversations';
 import {ruleMessageAttempt} from './custom-rule-retry';
@@ -36,6 +37,7 @@ export async function runAppointmentMessages(cursor:MessageCursor|null=null,targ
  if(!settings.policy.enabled){await status(tenantId,'Automatic appointment messages are turned off.',now);return {cursor:nextTenant};}
  if(!settings.policy.publicOrigin){await status(tenantId,'Save the customer website address in these settings before GroomPro can send appointment links.',now);return {cursor:nextTenant};}
  if(!target&&!cursor?.ticketId)await runAppointmentDetailsReplies(db,tenant);
+ const library=await isFeatureEnabled(tenantId,'VISUAL_CAMPAIGNS')?await readLibrary(db,tenantId):{revision:0,campaigns:[]};
  const customMessages=await hasCustomLifecycleMessages(db,tenantId);
  const rebookingCandidates=settings.policy.rebookingEnabled||customMessages?await rebookingCandidateIds(db,tenantId,cursor?.ticketId||''):[];
  const tickets=await db.ticket.findMany({where:{tenantId,...(target?{id:target.ticketId}:{}),...(cursor?.ticketId?{id:{gt:cursor.ticketId}}:{}),OR:[...(target?[{id:target.ticketId}]:[]),...(customMessages?[{status:{in:['READY','CANCELLED','CLOSED'] as any}}]:[]),{scheduledStart:{gt:now},status:{in:['OPEN','CONFIRMED']},bookingDecision:{notIn:['REQUESTED','PENDING']}},{status:'READY',pickupAt:{gte:new Date(settings.lifecycleActiveSince||settings.activeSince!)}},{status:'CANCELLED',updatedAt:{gte:new Date(settings.lifecycleActiveSince||settings.activeSince!)}},{id:{in:rebookingCandidates.map((r:any)=>r.id)},status:'CLOSED'},...(settings.policy.reportCardMode==='AUTO'&&settings.reportCardActiveSince?[{status:'CLOSED' as const,closedAt:{gte:new Date(settings.reportCardActiveSince)}}]:[]),...(settings.policy.reviewEnabled&&settings.policy.reviewLink&&settings.reviewActiveSince?[{status:'CLOSED' as const,closedAt:{gte:new Date(settings.reviewActiveSince)}}]:[])]},select:{id:true},orderBy:{id:'asc'},take:100});
@@ -60,10 +62,14 @@ export async function runAppointmentMessages(cursor:MessageCursor|null=null,targ
     if((plan.kind==='REBOOKING'||override?.action.marketing)&&await offerConversationPaused(db,tenantId,ticket.customerId,override?.rule.id||standardRebookingRule))continue;
     const late=!!target&&plan.kind==='CONFIRMATION'&&+plan.at>=+messageDate;
     const defaultBody=late?renderAppointmentMessage(current.policy.lateConfirmationText,values):override?'':renderAppointmentMessage(lifecycle?.text||(plan.kind==='CONFIRMATION'?current.policy.confirmationText+'\n'+current.policy.feeReminder:current.policy.reminderText),values),defaultSubject=lifecycle?.subject||(plan.kind==='CONFIRMATION'?'Appointment confirmation request':'Appointment reminder');
-    const customValues={firstName:values.firstName,location:values.location,customerName:values.customer,petName:override?.targetPetNames||values.pets,businessName:values.business,appointmentDate:values.appointmentDate,appointmentTime:values.appointmentTime,portalLink:values.portalLink,reviewLink:values.reviewLink,balanceDue:new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(ticket.customer.balanceCents||0)/100)},body=late?defaultBody:override?renderCustomRuleText(override.action.body,customValues):defaultBody,subject=override?renderCustomRuleText(override.action.title,customValues):defaultSubject;
+    const customValues={firstName:values.firstName,location:values.location,customerName:values.customer,petName:override?.targetPetNames||values.pets,businessName:values.business,appointmentDate:values.appointmentDate,appointmentTime:values.appointmentTime,portalLink:values.portalLink,reviewLink:values.reviewLink,balanceDue:new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(ticket.customer.balanceCents||0)/100)},originalBody=late?defaultBody:override?renderCustomRuleText(override.action.body,customValues):defaultBody,subject=override?renderCustomRuleText(override.action.title,customValues):defaultSubject;
     const requestedChannels=plan.kind==='CONFIRMATION'&&state?.newRequestAt&&+plan.at===+new Date(state.newRequestAt)&&Array.isArray(state.newRequestChannels)?state.newRequestChannels:null;
-    for(const channel of override?.action.channels||requestedChannels||current.policy.channels){
-     const baseId=appointmentMessageId(tenantId,ticket.id,messageDate,plan.kind,plan.at,channel),id=override?await ruleMessageAttempt(db,tenantId,baseId,ticket.customerId,override.rule):baseId;if(!id)continue;
+    const channels=override?.action.channels||requestedChannels||current.policy.channels;
+    const deliveries=override||requestedChannels&&!late?channels.map((channel:'SMS'|'EMAIL')=>({channel,campaign:null})):await campaignDeliveries(db,library,tenantId,ticket.customerId,late?'LATE':plan.kind,channels,plan.at,new Date(),current.policy);
+    for(const {channel,campaign} of deliveries){
+     if(requestedChannels&&!requestedChannels.includes(channel))continue;
+     const body=campaign?renderAppointmentMessage(campaign.body,values):originalBody;
+     const baseId=appointmentMessageId(tenantId,ticket.id,messageDate,plan.kind,plan.at,channel),id=override?await ruleMessageAttempt(db,tenantId,baseId,ticket.customerId,override.rule):deliveryId(baseId,campaign);if(!id)continue;
      if(await db.communication.findFirst({where:{id,tenantId,customerId:ticket.customerId,ticketId:ticket.id}}))continue;
      // A preceding provider call may take time: recheck cancellation, confirmation and policy before the next send.
      const fresh=await db.ticket.findFirst({where:{id:ticket.id,tenantId},select:{id:true,tenantId:true,customerId:true,scheduledStart:true,status:true,bookingDecision:true,checkedInAt:true,pickupAt:true,pickupCompletedAt:true,closedAt:true}}),latest=await readAppointmentMessageSettings(tenantId),latestRows=await db.tenantSetting.findMany({where:{tenantId,settingKey:{in:[attendanceKey(ticket.id),'PORTAL_CANCELLATION:'+ticket.id,'PICKUP_TEXT_CANCELLED:'+ticket.id]}}});
@@ -79,6 +85,8 @@ export async function runAppointmentMessages(cursor:MessageCursor|null=null,targ
       const settingKey=attendanceReplyKey(id),value={ticketId:ticket.id,customerId:ticket.customerId,scheduledStart:messageDate.toISOString(),kind:plan.kind,source:requestedChannels?'Manual':'Automatic'};
       await db.tenantSetting.upsert({where:{tenantId_settingKey:{tenantId,settingKey}},create:{tenantId,settingKey,value},update:{}});
      }
+     if(campaign&&(!await isFeatureEnabled(tenantId,'VISUAL_CAMPAIGNS')||(await readLibrary(db,tenantId)).revision!==library.revision))continue;
+     await recordCampaignAttempt(db,tenantId,ticket.customerId,campaign,id);
      let result;
      if(channel==='SMS'){
       if(plan.kind==='PICKUP'&&(latestRows.find(r=>r.settingKey==='PICKUP_TEXT_CANCELLED:'+ticket.id)?.value as any)?.readyAt===fresh.pickupAt?.toISOString())continue;
@@ -87,7 +95,7 @@ export async function runAppointmentMessages(cursor:MessageCursor|null=null,targ
       if(!(await configFor(tenantId))||!await isFeatureEnabled(tenantId,customerContactFeature)){problem='Texting setup or texting subscription needs attention.';continue;}
       const phone=ticket.customer.phones[0];if(!phone){problem='Some appointments have no customer number with texting enabled. Review their profiles.';continue;}
       const digits=normalizePhone(phone.number),to=phone.number.trim().startsWith('+')?'+'+phone.number.replace(/\D/g,''):digits.length===10?'+1'+digits:'+'+digits;
-      if((plan.kind==='REBOOKING'||override?.action.marketing)&&!(await reserveMarketingMessage(db,tenantId,ticket.customerId,appointmentMessageId(tenantId,ticket.id,messageDate,plan.kind,plan.at,'MARKETING'))).allowed)continue;
+      if((plan.kind==='REBOOKING'||override?.action.marketing||campaign?.marketing)&&!(await reserveMarketingMessage(db,tenantId,ticket.customerId,appointmentMessageId(tenantId,ticket.id,messageDate,plan.kind,plan.at,campaign?'MARKETING:'+campaign.id:'MARKETING'))).allowed)continue;
       if(override&&!await claimRuleMessage(db,tenantId,override.rule,override.eventId))continue;
       if(override)await rememberRuleDelivery(db,tenantId,override.rule,override.eventId,id,ticket.customerId,channel);
       else if(plan.kind==='REBOOKING')await rememberRuleDelivery(db,tenantId,{id:standardRebookingRule,revision:current.revision},ticket.id,id,ticket.customerId,channel);
@@ -95,7 +103,7 @@ export async function runAppointmentMessages(cursor:MessageCursor|null=null,targ
      }else{
       if(ticket.customer.appointmentEmail===false||ticket.customer.invalidEmail)continue;
       if(!(await customerEmailConfig(tenantId))||!ticket.customer.email){problem='Email setup or a customer email address needs attention.';continue;}
-      if((plan.kind==='REBOOKING'||override?.action.marketing)&&!(await reserveMarketingMessage(db,tenantId,ticket.customerId,appointmentMessageId(tenantId,ticket.id,messageDate,plan.kind,plan.at,'MARKETING'))).allowed)continue;
+      if((plan.kind==='REBOOKING'||override?.action.marketing||campaign?.marketing)&&!(await reserveMarketingMessage(db,tenantId,ticket.customerId,appointmentMessageId(tenantId,ticket.id,messageDate,plan.kind,plan.at,campaign?'MARKETING:'+campaign.id:'MARKETING'))).allowed)continue;
       if(override&&!await claimRuleMessage(db,tenantId,override.rule,override.eventId))continue;
       if(override)await rememberRuleDelivery(db,tenantId,override.rule,override.eventId,id,ticket.customerId,channel);
       else if(plan.kind==='REBOOKING')await rememberRuleDelivery(db,tenantId,{id:standardRebookingRule,revision:current.revision},ticket.id,id,ticket.customerId,channel);
