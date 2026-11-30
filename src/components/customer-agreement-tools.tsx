@@ -151,7 +151,7 @@ export function CustomerAgreementTools({customerId}:{customerId?:string}){
  return <div className="gp-intake-tools">
   {chooseLocation&&<AgreementLocation value={locationId} onChange={setLocationId}/>}
   <div className="gp-intake-actions">
-   {(!customerId||context?.canConfigure)&&<button ref={settingsButton} type="button" className="gp-btn" onClick={()=>void openSettings()} disabled={busy} aria-expanded={setup}>Agreement Settings</button>}
+   {(!customerId||context?.canConfigure)&&<button data-search-action="customer-agreements" ref={settingsButton} type="button" className="gp-btn" onClick={()=>void openSettings()} disabled={busy} aria-expanded={setup}>Agreement Settings</button>}
    {available.includes('link')&&<button type="button" className="gp-btn" disabled={busy} onClick={()=>void prepare('link')}>Create Link</button>}
    {available.includes('tablet')&&<button type="button" className="gp-btn" disabled={busy} onClick={()=>void prepare('tablet')}>Open Tablet</button>}
   </div>

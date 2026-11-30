@@ -1,6 +1,7 @@
 "use client";
 import {downloadReportHistory,type ReportHistory} from './offline-report-history';
 import {offlineReport,offlineShopComparison} from './offline-report';
+import { tipTeam,dogTipTeams } from './ticket-tips';
 import { offlineAttendanceChoice, offlineRecordId, offlineAction, offlineRecordVersion, offlineScopeKey, offlineTargetKey, type OfflineCommand, type OfflineScope } from './offline-actions';
 import { reportHistoryInfoKey, reportHistoryKey, saveDeviceSnapshot, deviceSnapshotTime, deviceRead, deviceUpdate, emptyOutbox, outboxKey, snapshotKey, type OfflineOutbox } from './offline-device-store';
 import { findRecord, offlineReadRecords, projectOffline, type OfflineRecords } from './offline-records';
@@ -302,6 +303,14 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
           }
         } catch { /* A valid prepared employee can still work while offline. */ }
       }
+      if(!offline && url.pathname==='/api/tickets/tips' && queue?.pending.length){
+        const ticketId=JSON.parse(raw||'{}').ticketId;
+        if(ticketId && pendingReportTickets(await projected(active)).some(t=>t.id===ticketId)){
+          await syncOffline();
+          if(pendingReportTickets(await projected(active)).some(t=>t.id===ticketId))
+            return json({error:'This ticket is still saving. Check the sync status, then save the tip again.'},409);
+        }
+      }
       const supported = !init?.body || typeof init.body === 'string';
       let allowed = false;
       try { allowed = supported && Boolean(offlineAction(url, method, JSON.parse(raw || '{}'))); } catch {}
@@ -352,7 +361,7 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
   }
   if (offline) return localRead();
   try {
-    if (!onlineHistory && !url.pathname.startsWith('/api/employee/')) {
+    if (!onlineHistory && !['/api/whiteboard','/api/tickets/tips'].includes(url.pathname) && !url.pathname.startsWith('/api/employee/')) {
       const device = await activeDevice();
       const queue = device && await deviceRead<OfflineOutbox>(outboxKey(device.scope));
       if (queue?.pending.length && device) {
@@ -361,6 +370,37 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
       }
     }
     const response = await fetch(input, init);
+    if(response.ok && (url.pathname==='/api/whiteboard' || url.pathname==='/api/tickets/tips' && url.searchParams.has('ticketId'))){
+      const device=await activeDevice();
+      const queue=device && await deviceRead<OfflineOutbox>(outboxKey(device.scope));
+      if(device && queue?.pending.length){
+        const revision=identityRevision;
+        const state=await projected(device);
+        if(revision!==identityRevision || url.searchParams.has("locationId") && url.searchParams.get("locationId")!==device.scope.locationId)return response;
+        const pending=pendingReportTickets(state);
+        if(pending.length && state){
+          const result=await response.clone().json();
+          if(url.pathname==='/api/whiteboard'){
+            const staff=new Map<string,any>(result.employees.map((e:any)=>[e.id,e]));
+            result.tickets=result.tickets.map((row:any)=>{
+              const local=pending.find(t=>t.id===row.id);
+              if(!local)return row;
+              return {...row,status:local.status,checkedInAt:local.checkedInAt,arrivalPriority:local.arrivalPriority??local.localArrivalOrder,pets:local.pets,
+                lines:local.lines.map((line:any)=>({...line,pet:local.pets.find((p:any)=>p.petId===line.petId)?.pet||line.pet,assignedUser:staff.get(line.assignedUserId)||null}))};
+            });
+            return json(result);
+          }
+          const local=pending.find(t=>t.id===url.searchParams.get('ticketId'));
+          if(local){
+            const team=tipTeam(local.lines,local.plannedAssignments||[]);
+            const ids=new Set([...team.map(t=>t.userId),...result.allocation.shares.map((s:any)=>s.userId)]);
+            const staff=state.snapshot.lookups['/api/employees']?.employees||[];
+            const employees=[...new Map([...staff,...result.employees].map((e:any)=>[e.id,e])).values()].filter(e=>ids.has(e.id));
+            return json({...result,employees,team,workedUserIds:team.map(t=>t.userId),dogs:dogTipTeams(local.lines,local.plannedAssignments||[])});
+          }
+        }
+      }
+    }
     if(response.ok&&url.pathname==='/api/reports'){
       const device=await activeDevice();const revision=identityRevision;
       if(device){const value=await response.clone().json();if(revision===identityRevision)await deviceUpdate<OfflineRecords>(snapshotKey(device.scope),state=>state&&({...state,lookups:{...state.lookups,[url.pathname+url.search]:{...value,offlineSavedAt:new Date().toISOString()}}})).catch(()=>{});}

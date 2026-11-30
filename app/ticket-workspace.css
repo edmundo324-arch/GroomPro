@@ -488,7 +488,10 @@
 .gp-pet-actions>fieldset{flex:0 1 22em;min-width:0}
 .gp-pet-actions .gp-pos-item-tools input{width:100%;min-width:0}
 .gp-pos-desktop .gp-ticket-workbar.gp-pet-actions>.gp-pos-promotions,
-.gp-pos-phone .gp-ticket-workbar.gp-pet-actions>.gp-pos-promotions{flex:0 0 auto}
+.gp-pos-phone .gp-ticket-workbar.gp-pet-actions>.gp-pos-promotions{flex:1 1 auto;min-width:0}
+.gp-pet-actions .gp-pos-promotions>button{flex:none}
+.gp-pet-actions .gp-pos-promotions-choices{display:flex;min-width:0;overflow-x:auto;gap:4px}
+.gp-pet-actions .gp-pos-promotions-choices button[aria-pressed=true]{background:#d8eada;font-weight:700}
 
 .gp-pos-compact-header .gp-ticket-confirmation-request{padding:0!important;background:white}
 .gp-pos-body .gp-flat-items tr[data-line-band="0"]:not([data-selected=true])>td{background:#eef5fb}
@@ -496,3 +499,11 @@
 .gp-pos-desktop .gp-flat-items tbody[data-dog-items] td{padding:1px 5px}
 .gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-inline-value-text,
 .gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-btn{min-height:22px;padding-block:1px}
+
+.gp-pos-compact-header .gp-ticket-control-row:empty{display:none}
+
+.gp-day-grid>:is(.gp-day-heading,.gp-day-corner){height:auto;min-height:28px;padding:3px;align-content:center}
+.gp-day-grid>.gp-day-heading strong{display:block;overflow-wrap:anywhere;line-height:1.15}
+
+.gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-pos-component-row>td{padding:.5px 3px}
+.gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-pos-component-row :is(.gp-inline-value-text,.gp-btn){padding-block:.5px;min-height:1.35em;line-height:1.35}

@@ -131,6 +131,12 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
     access: 'admin', anchor: 'calendar-coverage-ranges', steps: ['Calendar coverage ranges'],
   },
   {
+    path: ticketPath, title: 'Open ticket visibility',
+    description: 'Choose when an open POS ticket follows you between modules.',
+    keywords: 'Follow Calendar Tickets Keep Ticket in View hide show POS Map Day Week list grid',
+    access: 'admin', anchor: 'open-ticket-visibility', steps: ['Open ticket visibility'],
+  },
+  {
     path: ticketPath, title: 'Calendar heading and New POS Ticket button',
     description: 'Show or hide the Calendar heading and New POS Ticket button.',
     keywords: 'new appointment button create POS ticket show hide calendar header',

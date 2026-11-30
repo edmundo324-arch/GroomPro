@@ -1,5 +1,6 @@
 // Reviewed field destinations; contains no customer data.
-export const moduleFields:{module:string;name:string;path:string;settingsPath?:string[];aliases?:string[]}[]=[
+export const moduleFields:{module:string;name:string;path:string;action?:string;settingsPath?:string[];aliases?:string[]}[]=[
+ {module:"Customers",name:"Agreement Settings",path:"Customers → Agreement Settings",aliases:["Customer agreements","Customer agreement forms"],action:"customer-agreements"},
  {module:"Messaging",name:"Message Templates",path:"Messaging → Message Templates",aliases:["Choose a Template","Insert Saved Message","Saved Messages","Create Email Template","Edit Email Template","Create Text Template","Edit Text Template","SMS Templates"]},
  {module:"Schedule",name:"Task assignee filter",path:"Schedule → Staff tasks → Task assignee filter"},
  {module:"Schedule",name:"Allow any employee to assign tasks",path:"Schedule → Staff tasks → Allow any employee to assign tasks"},

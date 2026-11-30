@@ -1,8 +1,8 @@
 require('./load-ts.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
-function harness(){
+function harness(overrides={}){
  const cells=[],effects=[],deps=[];let index=0,dirty=false,tree,closed=0,saved=0,linked=0,posts=[];
- const data={tipCents:0,status:'OPEN',allocation:{revision:0,shares:[]},employees:[{id:'g',firstName:'Solo',lastName:'Groomer'}],workedUserIds:['g'],team:[{userId:'g',roles:['GROOM']}],rolePercentages:{}};
+ const data={tipCents:0,status:'OPEN',allocation:{revision:0,shares:[]},employees:[{id:'g',firstName:'Solo',lastName:'Groomer'}],workedUserIds:['g'],team:[{userId:'g',roles:['GROOM']}],rolePercentages:{},...overrides};
  const react={useState:initial=>{const i=index++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return [cells[i],v=>{const next=typeof v==='function'?v(cells[i]):v;if(next!==cells[i]){cells[i]=next;dirty=true}}]},useRef:v=>{const i=index++;return cells[i]||(cells[i]={current:v})},useEffect:(fn,values)=>{const i=index++;if(!deps[i]||values.some((v,j)=>v!==deps[i][j])){deps[i]=values;effects.push(fn)}}};
  function CurrencyInput(){}function FloatingEditorWindow(){}
  const api={};new Function('require','exports',ts.transpileModule(fs.readFileSync('src/components/ticket-tips.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(id=>{
@@ -19,3 +19,19 @@ function harness(){
 }
 test('single worker gets full tip, amount edits link to POS, and Save Tip records and closes',async()=>{const f=harness();await f.settle();let share=f.find(n=>n.type===f.CurrencyInput&&n.props['aria-label']==='Tip for Solo Groomer');assert.equal(share.props.value,'4000');const amount=f.find(n=>n.type===f.CurrencyInput&&!n.props['aria-label']);amount.props.onValueChange('6000');await f.settle();assert.equal(f.linked,6000);share=f.find(n=>n.type===f.CurrencyInput&&n.props['aria-label']);assert.equal(share.props.value,'6000');f.find(n=>n.type==='button'&&n.props.children==='Save Tip').props.onClick();await f.settle();assert.equal(f.posts[0].tipCents,6000);assert.deepEqual(f.posts[0].shares,[{userId:'g',amountCents:6000}]);assert.equal(f.saved,6000);assert.equal(f.closed,1)});
 test('changing the quick POS amount updates an already open Split Tip window',async()=>{const f=harness();await f.settle();f.props.initialTipCents=7000;f.find(n=>n.type===f.CurrencyInput&&!n.props['aria-label']).props.onValueChange('5000');await f.settle();assert.equal(f.find(n=>n.type===f.CurrencyInput&&!n.props['aria-label']).props.value,7000)});
+
+test('ticket 620 includes both dogs’ six distinct workers and assigns the full $100',async()=>{
+ const {tipTeam}=require('../src/lib/ticket-tips.ts');
+ const workers=['Edmundo Saenz','ZaglaM','Abby','Hailey Puly','Kandance Krueger','Anton Johnson'];
+ const employees=workers.map(name=>{const [firstName,lastName='']=name.split(' ');return {id:name,firstName,lastName}});
+ const lines=[['Astro','PREP',0],['Astro','BATH',1],['Oreo','PREP',2],['Oreo','BATH',3],['Oreo','GROOM',4]]
+  .map(([petId,role,index])=>({petId,role,assignedUserId:workers[index],lineType:'SERVICE'}));
+ const team=tipTeam(lines,[{petId:'Astro',userId:workers[5]},{petId:'Oreo',userId:workers[4]}]);
+ const f=harness({employees,team,workedUserIds:team.map(worker=>worker.userId)});
+ f.props.initialTipCents=10000;await f.settle();
+ for(const name of workers)assert.ok(f.find(n=>n.type===f.CurrencyInput&&n.props['aria-label']==='Tip for '+name),name);
+ f.find(n=>n.type==='button'&&n.props.children==='Equal Split').props.onClick();await f.settle();
+ f.find(n=>n.type==='button'&&n.props.children==='Save Tip').props.onClick();await f.settle();
+ assert.deepEqual(f.posts[0].shares.map(row=>row.userId).sort(),[...workers].sort());
+ assert.equal(f.posts[0].shares.reduce((sum,row)=>sum+row.amountCents,0),10000);
+});

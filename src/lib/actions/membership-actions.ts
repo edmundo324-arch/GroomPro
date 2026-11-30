@@ -39,8 +39,10 @@ export async function POST(request: NextRequest) {
     const customer=await db.customer.findFirst({where:{id:customerId,tenantId},select:{id:true}}); const pet=await db.pet.findFirst({where:{id:petId,customerId,tenantId}}); if(!customer||!pet)return NextResponse.json({error:"Customer or dog could not be found."},{status:404});
     if(planSnapshot){const eligibility=groomingEligibility(pet,planSnapshot,await loadBreeds(db,tenantId));if(eligibility.status!=='eligible')throw Error(eligibility.reason);}
     const options=await workflowSettings(tenantId);const cadence=b.billingCadence==='WEEKLY'?'WEEKLY':'MONTHLY';const day=Number(b.billingDay);if(!(cadence==='WEEKLY'?(options.vipBillingWeekdays||[]):options.vipBillingDays).includes(day))throw Error('Choose a billing day supported by this business.');const billingDays=[day],id=randomUUID();let enrollmentTicketId=String(b.ticketId||'');const locationId=await requestLocation(request,tenantId);if(!locationId)throw Error('Location required.');const location=await db.location.findFirst({where:{id:locationId,tenantId},select:{timezone:true}});if(!location)throw Error('Location not found.');const firstBilling=nextMembershipBilling(new Date(),billingDays,location.timezone||'America/Chicago',cadence);
-    await db.$transaction(async tx=>{
-    await tx.$queryRaw`SELECT id FROM Pet WHERE id=${petId} AND tenantId=${tenantId} FOR UPDATE`;
+    const activationLine=await db.$transaction(async tx=>{
+    const [assessment]=await tx.$queryRaw<{careFlags:unknown}[]>`SELECT careFlags FROM Pet WHERE id=${petId} AND tenantId=${tenantId} FOR UPDATE`;
+    const flags=typeof assessment?.careFlags==="string"?JSON.parse(assessment.careFlags):assessment?.careFlags;
+    if((flags as {vipDoNotOffer?:boolean})?.vipDoNotOffer)throw Error("This dog is marked Not Eligible in the pet profile.");
     const duplicate=await tx.$queryRaw<any[]>`SELECT id FROM Membership WHERE tenantId=${tenantId} AND petId=${petId} AND status IN ('ACTIVE','PAUSED','PAUSE_REQUESTED','CANCELLATION_REQUESTED') LIMIT 1`;if(duplicate.length)throw new Error("This dog already has a current membership. Manage it below.");
     const agreementId=typeof b.signedAgreementId==='string'?b.signedAgreementId:'';
     if(agreementId){
@@ -56,14 +58,15 @@ export async function POST(request: NextRequest) {
     if(enrollmentTicketId){await tx.$queryRaw`SELECT id FROM Ticket WHERE id=${enrollmentTicketId} AND tenantId=${tenantId} FOR UPDATE`;const ticket=await tx.ticket.findFirst({where:{id:enrollmentTicketId,tenantId,customerId,status:{notIn:['CLOSED','CANCELLED','NO_SHOW']}}});if(!ticket)throw Error('Choose an open POS ticket for this customer.');}
     else{await tx.$queryRaw`SELECT id FROM Tenant WHERE id=${tenantId} FOR UPDATE`;const draft=b.draftId?await tx.posDraft.findFirst({where:{id:String(b.draftId),tenantId,locationId,promotedAt:null}}):null;if(b.draftId&&!draft)throw Error('Draft not found.');const number=draft?.orderNumber||await nextTicketNumber(tx,tenantId);const ticket=await tx.ticket.create({data:{...(draft?{id:draft.id,createdAt:draft.createdAt}:{}),tenantId,locationId,customerId,orderNumber:number,status:'OPEN',pets:{create:{petId}}}});enrollmentTicketId=ticket.id;if(draft)await tx.posDraft.update({where:{id:draft.id},data:{promotedAt:new Date()}});}
     await tx.ticketPet.upsert({where:{ticketId_petId:{ticketId:enrollmentTicketId,petId}},create:{ticketId:enrollmentTicketId,petId},update:{}});
-    await tx.ticketLine.create({data:{ticketId:enrollmentTicketId,petId,lineType:'SERVICE',role:'ADD_ON',description:name+' — VIP activation',quantity:1,unitPriceCents:100,totalCents:100,durationMin:0,assignedUserId:session.user.id,assignedAt:new Date(),sourceKey:'MEMBERSHIP_START:'+id}});
+    const fee=await tx.ticketLine.create({data:{ticketId:enrollmentTicketId,petId,lineType:'SERVICE',role:'ADD_ON',description:name+' — VIP activation',quantity:1,unitPriceCents:100,totalCents:100,durationMin:0,assignedUserId:session.user.id,assignedAt:new Date(),sourceKey:'MEMBERSHIP_START:'+id}});
     await tx.pet.update({where:{id:petId},data:{vipEligible:false}});
     await tx.$executeRaw`INSERT INTO MembershipPayment (id,tenantId,membershipId,amountCents,taxCents,paymentType,status,scheduledFor) VALUES (${randomUUID()},${tenantId},${id},${recurringPriceCents},0,'CARD_ON_FILE','PENDING',${firstBilling})`;
     await tx.tenantSetting.create({data:{tenantId,settingKey:'MEMBERSHIP_BILLING:'+id,value:{cadence,days:billingDays,timezone:location.timezone||'America/Chicago',monthEndPolicy:'LAST_DAY'}}});
     if(planSnapshot)await tx.tenantSetting.create({data:{tenantId,settingKey:"MEMBERSHIP_PLAN:"+id,value:{...planSnapshot,planId:String(b.planId)}}});
+    return fee;
     });
     await writeAudit({tenantId,actorUserId:session.user.id,entityType:"MEMBERSHIP",entityId:id,customerId,action:"MEMBERSHIP_STARTED",summary:`Started ${name} for ${pet.name}.`,details:{petId,recurringPriceCents,firstBilling:firstBilling.toISOString(),billingDays,billingCadence:cadence}});
-    return NextResponse.json({ticketId:enrollmentTicketId,membershipId:id,benefitsActiveImmediately:true,startFeeCents:100,firstBillingAt:firstBilling.toISOString(),billingCadence:cadence,billingDays},{status:201});
+    return NextResponse.json({ticketId:enrollmentTicketId,activationLine,membershipId:id,benefitsActiveImmediately:true,startFeeCents:100,firstBillingAt:firstBilling.toISOString(),billingCadence:cadence,billingDays},{status:201});
   }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Unable to start membership."},{status:400});}
 }
 

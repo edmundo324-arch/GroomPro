@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {requestEmployeePin} from '../lib/employee-fetch';
 import {useFittingTabs} from './fitting-tabs';
 import {NavigationTools} from './navigation-tools';
+import {restoreAppWindow} from '../lib/app-window';
 import {usePreferenceScope} from './floating-editor-window';
 import {QuickClock} from './quick-clock';
 import {RecoverWindows} from './window-recovery';
@@ -37,6 +38,8 @@ export function AppNavigation<T extends string>({modules,active,onSelect,onCalen
  const [open,setOpen]=useState(false);
  const scope=usePreferenceScope(),[order,setOrder]=useState<string[]>([]);
 
+ const tenantScope=scope?.split(':')[0]||'';
+ useEffect(()=>restoreAppWindow(tenantScope),[tenantScope]);
  useEffect(()=>{const read=()=>{try{const saved=JSON.parse(localStorage.getItem('groompro:menu-order:'+scope)||'[]');setOrder(Array.isArray(saved)?saved.filter(v=>typeof v==='string'):[])}catch{setOrder([])}};read();window.addEventListener('groompro:menu-order-changed',read);return()=>window.removeEventListener('groompro:menu-order-changed',read)},[scope]);
  async function reorder(next:string[]){
   try{let targetScope=scope;if(!targetScope){if(!await requestEmployeePin())return;const [context,session]=await Promise.all([fetch('/api/ui-context',{cache:'no-store'}).then(r=>r.ok?r.json():null),fetch('/api/employee/session',{cache:'no-store'}).then(r=>r.ok?r.json():null)]);if(!context?.tenantId||!session?.employee?.id)throw Error('Sign-in could not be completed. Your menu order was not changed.');targetScope=context.tenantId+':'+(context.locationId||'')+':'+session.employee.id;}localStorage.setItem('groompro:menu-order:'+targetScope,JSON.stringify(next));window.dispatchEvent(new Event('groompro:menu-order-changed'));}catch(e){window.dispatchEvent(new CustomEvent('groompro:save-error',{detail:{message:e instanceof Error?e.message:'Your browser could not save the menu order. Allow site storage and try again.'}}))}
@@ -84,7 +87,7 @@ export function AppNavigation<T extends string>({modules,active,onSelect,onCalen
     aria-expanded={open} aria-controls="groompro-module-menu" onClick={()=>setOpen(value=>!value)}>⋯</button>}
   </nav>
   {clockOpen&&<QuickClock locationId={scope?.split(':')[1]} onClose={()=>setClockOpen(false)}/>}
-  <RecoverWindows/><NavigationTools featureCatalog={featureCatalog} items={items} order={order} onOrder={reorder} onSelect={value=>{if(modules.includes(value as T))onSelect(value as T)}} role={role}/>
+  <RecoverWindows/><NavigationTools visibleKeys={visibleKeys} featureCatalog={featureCatalog} items={items} order={order} onOrder={reorder} onSelect={value=>{if(modules.includes(value as T))onSelect(value as T)}} role={role}/>
   <nav id="groompro-module-menu" aria-label="More GroomPro modules" className="gp-header-overflow" hidden={!open||!overflow.length}>
    {overflow.map(item=><button type="button" key={item.key} className={'gp-module'+(item.current?' active':'')}
     aria-current={item.current?'page':undefined} onClick={()=>run(item.select)}><ModuleLabel name={item.label}/></button>)}

@@ -1,3 +1,5 @@
+import {boardAssignmentRoles} from './whiteboard-roles';
+import {startedPackage,rememberWork,restoreWork} from './package-work';
 import {pickupContactMethods} from './pickup-call';
 import {ticketSettledCents} from './ticket-settlement';
 import {changeTask} from './staff-tasks';
@@ -295,6 +297,7 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
       const line = ticket.lines.find((value: any) => value.id === lineId);
       if (!line) throw Error('This line is missing from the device.');
       Object.assign(line, body);
+      if('assignedUserId' in body)line.assignedUser=state.lookups['/api/employees']?.employees?.find((e:any)=>e.id===body.assignedUserId)||null;
       line.totalCents = Math.max(0, line.quantity * line.unitPriceCents - line.discountCents);
       ticketSummary(state, ticket);
       return { line };
@@ -309,7 +312,14 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
   } else if (path === '/api/tickets/package') {
     const removed = ticket.lines.filter((line: any) => line.petId === body.petId && line.packageId === body.packageId);
     if (Boolean(removed.length) === body.present) return { changed: false };
-    const lines = !body.present ? [] : catalogLines(state, { ...body, type: 'PACKAGE', id: body.packageId }, id, ticket.lines.length);
+    const key=JSON.stringify([body.petId,body.packageId]);
+    const history=ticket.removedPackageWork ||= {};
+    if(!body.present){
+      if(startedPackage(ticket.checkedInAt,removed)&&!body.confirmStarted)throw Error('Service has started. Confirm removal on the ticket.');
+      history[key]=rememberWork(removed);
+    }
+    let lines = !body.present ? [] : catalogLines(state, { ...body, type: 'PACKAGE', id: body.packageId }, id, ticket.lines.length);
+    if(body.present && history[key]){lines=restoreWork(lines,history[key]);delete history[key]}
     ticket.lines = [...ticket.lines.filter((line: any) => !removed.includes(line)), ...lines];
     ticketSummary(state, ticket);
     bookingNotes(state, ticket, now);
@@ -346,6 +356,11 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
       ticket.plannedAssignments = [...previous.filter((plan: any) => plan.petId !== body.petId), { petId: body.petId, userId: body.employeeId },
         ...previous.filter((plan: any) => plan.petId === body.petId && plan.packageKey).map((plan: any) => ({ ...plan, userId: body.employeeId }))];
     }
+  } else if (path === '/api/whiteboard' && body.action==='ASSIGN') {
+    const roles=boardAssignmentRoles(body.lineRole,state.lookups['/api/workflow-settings']?.settings||{});
+    const lines=ticket.lines.filter((l:any)=>l.petId===body.petId && roles.includes(l.role) && (roles.length>1||!body.lineId||l.id===body.lineId));
+    if(!lines.length)throw Error('Open the ticket again to refresh this service.');
+    for(const l of lines){l.assignedUserId=body.userId||null;l.assignedUser=state.lookups['/api/employees']?.employees?.find((e:any)=>e.id===body.userId)||null;l.assignedAt=body.userId?now:null}
   } else if (path === '/api/whiteboard') { ticket.arrivalPriority = body.value; ticket.localArrivalOrder = null; ticket.arrivalPriorityPending = false; }
   else if (path === '/api/tickets/presentation') ticket.presentationServiceType = body.serviceType;
   else if (path === '/api/tickets/planned-packages') {

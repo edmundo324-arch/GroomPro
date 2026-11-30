@@ -19,7 +19,7 @@ import {visibleModules,FeatureSetting} from "../src/lib/module-navigation";
 import {useEffect,useState,useRef,useCallback} from "react";
 import {StaffAvailabilitySettings} from "../src/components/staff-availability-settings";
 import {CatalogWorkspace} from "../src/components/catalog-workspace";
-import {requestEmployeePin,clearEmployeeReads} from "../src/lib/employee-fetch";
+import {employeeFetch,requestEmployeePin,clearEmployeeReads} from "../src/lib/employee-fetch";
 import {WindowLayoutScope} from '../src/components/floating-editor-window';
 import {ActionPin} from "../src/components/action-pin";
 import {CalendarWorkspace} from "../src/components/calendar-workspace";
@@ -87,15 +87,31 @@ export default function Home(){
   document.addEventListener('pointerdown',activate,true);
   return()=>document.removeEventListener('pointerdown',activate,true);
  },[]);
- const openTicket=(id?:string,date=new Date(),customerId?:string,employeeId?:string,fromHistory=false)=>{setPosInFront(fromHistory);if(!fromHistory)setCustomer(null);const existing=id?openTickets.find(t=>t.ticketId===id):undefined;const next=existing||{ticketId:id,date,customerId,employeeId,key:++ticketSequence.current};if(!existing)setOpenTickets(t=>[...t,next]);setPosTicket(next)};const newForCustomer=(id:string)=>openTicket(undefined,new Date(),id);
+ const [followCalendarTickets,setFollowCalendarTickets]=useState(true);
+ const [openedFrom,setOpenedFrom]=useState<Module|null>(null);
+ useEffect(()=>{
+  let current=true,request=0;
+  async function read(){
+   const version=++request;
+   try{const r=await employeeFetch('/api/workflow-settings');if(!r.ok)return;
+    const data=await r.json();if(current&&version===request)setFollowCalendarTickets(data.settings?.posLayout?.followCalendarTickets!==false);
+   }catch{}
+  }
+  setFollowCalendarTickets(true);if(scope)void read();
+  window.addEventListener('groompro:appearance-changed',read);
+  return()=>{current=false;window.removeEventListener('groompro:appearance-changed',read)};
+ },[scope,employee?.id]);
+ useEffect(()=>{setOpenedFrom(module=>module===active?module:null)},[active]);
+ const visibleTicket=(!followCalendarTickets||active==='Calendar'||active==='Tickets'||openedFrom===active)?posTicket:null;
+ const openTicket=(id?:string,date=new Date(),customerId?:string,employeeId?:string,fromHistory=false)=>{setOpenedFrom(active);setPosInFront(fromHistory);if(!fromHistory)setCustomer(null);const existing=id?openTickets.find(t=>t.ticketId===id):undefined;const next=existing||{ticketId:id,date,customerId,employeeId,key:++ticketSequence.current};if(!existing)setOpenTickets(t=>[...t,next]);setPosTicket(next)};const newForCustomer=(id:string)=>openTicket(undefined,new Date(),id);
  openTicketRef.current=openTicket;
  useEffect(()=>{const handler=(event:Event)=>{const d=(event as CustomEvent).detail||{};openTicketRef.current(d.ticketId,new Date(),d.customerId,undefined,d.fromPetHistory===true)};window.addEventListener("groompro:open-ticket",handler);return()=>window.removeEventListener("groompro:open-ticket",handler)},[]);
- useEffect(()=>{window.dispatchEvent(new CustomEvent('groompro:ticket-window-active',{detail:{active:!!posTicket}}))},[posTicket]);
+ useEffect(()=>{window.dispatchEvent(new CustomEvent('groompro:ticket-window-active',{detail:{active:!!visibleTicket}}))},[visibleTicket]);
  const closeTicket=()=>{setPosTicket(null)};
  const signedIn=useCallback((next:Employee|null)=>{setEmployee(next);if(!next){void stopOfflineAccess();return;}const key=`${next.id}:${next.role}`;if(employeeScopeRef.current!=='anonymous'&&employeeScopeRef.current!==key){clearEmployeeReads();setOpenTickets([]);setPosTicket(null);setCustomer(null);setCreateCustomer(false);setEmployeeScope(key)}employeeScopeRef.current=key},[]);
  const expireEmployee=useCallback(()=>signedIn(null),[signedIn]);
  useEffect(()=>{let cancelled=false;const check=async()=>{try{const r=await fetch('/api/ui-context',{cache:'no-store'});if(!r.ok)return;const d=await r.json(),key=`${d.tenantId}:${d.locationId}`;if(cancelled)return;if(scopeRef.current&&scopeRef.current!==key){clearEmployeeReads();setOpenTickets([]);setPosTicket(null);setCustomer(null);setCreateCustomer(false);setScheduledCalendarDate(undefined);setWhiteboardDate(new Date());window.dispatchEvent(new Event("groompro:clear-messages"));setActive('Calendar')}scopeRef.current=key;setScope(key)}catch{}};void check();window.addEventListener('focus',check);window.addEventListener('groompro:context-changed',check);return()=>{cancelled=true;window.removeEventListener('focus',check);window.removeEventListener('groompro:context-changed',check)}},[employee?.id]);
- navigationRef.current={key:posTicket?.key,active};
+ navigationRef.current={key:visibleTicket?.key,active};
  useEffect(()=>{const refresh=()=>fetch('/api/features').then(r=>r.json()).then(d=>setFeatures(d.features||[]));window.addEventListener('groompro:features-changed',refresh);window.addEventListener('groompro:identity-changed',refresh);return()=>{window.removeEventListener('groompro:features-changed',refresh);window.removeEventListener('groompro:identity-changed',refresh)}},[]);
  useEffect(()=>{const handler=(event:Event)=>{const name=(event as CustomEvent).detail?.module;if(name==='Testing Guide'){setGuideVisited(true);setGuideOpen(true)}else if(modules.includes(name)&&name!=='Settings')setActive(name);else if(name==='Customer Profile'||name==='Pet Profile')setActive('Customers');else if(name==='Employee'||name==='Booking asset'||name?.endsWith('shift'))setActive('Schedule');else if(name==='POS Ticket')setActive('Calendar');else {const target=({'Service editor':'Services','Product editor':'Products','Package editor':'Packages','VIP editor':'VIP Memberships'} as any)[name];if(target)setActive(target)}};window.addEventListener('groompro:visual-navigate',handler);return()=>window.removeEventListener('groompro:visual-navigate',handler)},[]);
  const [returningHome,setReturningHome]=useState(false);
@@ -122,7 +138,7 @@ export default function Home(){
  {modules.filter(m=>allowed.includes(m)).map(m=><ModuleView key={`${scope}:${employeeScope}:${m}`} active={active===m} name={m}>
  {(["Services","Products","Packages","VIP Memberships"] as string[]).includes(m)&&<CatalogWorkspace kind={m==="Services"?"services":m==="Products"?"products":m==="Packages"?"packages":"plans"}/>}
 
- {m==="Calendar"&&<CalendarWorkspace activeTicketId={openTickets.find(t=>t.key===posTicket?.key)?.ticketId} employeeRole={employee?.role} viewShortcut={calendarShortcut} onWhiteboardPrepared={date=>setWhiteboardDate(new Date(date+"T12:00:00"))} requestedDate={scheduledCalendarDate} refreshKey={calendarRevision} onSlot={(date,resource)=>{if(!navigationRef.current.key)return false;window.dispatchEvent(new CustomEvent('groompro:calendar-slot',{detail:{date,resource}}));return true}} onNewTicket={(date,employeeId)=>openTicket(undefined,date,undefined,employeeId)} onOpenTicket={id=>openTicket(id)}/>}
+ {m==="Calendar"&&<CalendarWorkspace activeTicketId={openTickets.find(t=>t.key===visibleTicket?.key)?.ticketId} employeeRole={employee?.role} viewShortcut={calendarShortcut} onWhiteboardPrepared={date=>setWhiteboardDate(new Date(date+"T12:00:00"))} requestedDate={scheduledCalendarDate} refreshKey={calendarRevision} onSlot={(date,resource)=>{if(!navigationRef.current.key)return false;window.dispatchEvent(new CustomEvent('groompro:calendar-slot',{detail:{date,resource}}));return true}} onNewTicket={(date,employeeId)=>openTicket(undefined,date,undefined,employeeId)} onOpenTicket={id=>openTicket(id)}/>}
  {m==="Customers"&&<CustomersWorkspace onCreateTicket={newForCustomer}/>}
  {m==="Tickets"&&<TicketsWorkspace onOpenCustomer={id=>setCustomer(id)} requestsOnly={requestsOnly} refreshKey={calendarRevision} date={new Date()} onOpenTicket={id=>openTicket(id)} onNewTicket={()=>openTicket()}/>}
  {m==="Whiteboard"&&<section className="gp-whiteboard-host" style={{height:"calc(100vh - 140px)",minHeight:400,background:"var(--gp-secondary)"}}><Whiteboard date={whiteboardDate}/></section>}
@@ -131,7 +147,7 @@ export default function Home(){
  {m==='Master Administration'&&canAdminister&&<MasterAdministration employeeRole={employee?.role} onOpenWorkspace={()=>setActive('Calendar')}/>}
  {(m==="Pets"||m==="Messaging"||m==="Inventory"||m==="Reports")&&<ModuleWorkspace module={m} onOpenCustomer={id=>setCustomer(id)} onNewTicket={()=>openTicket()}/>}
  </ModuleView>)} </main>{guideVisited&&<div hidden={!guideOpen} style={guideOpen?{display:"contents"}:{display:"none"}}><TestingGuide onClose={()=>setGuideOpen(false)}/></div>}<ActionPin onSignedIn={signedIn}/>
- {openTickets.map(editor=><div data-pos-window-group="" key={editor.key} hidden={posTicket?.key!==editor.key} style={posTicket?.key===editor.key?(posInFront?{position:'relative',zIndex:80}:{display:'contents'}):{display:'none'}}><PosTicketWindow preferredPanel={posPanel} onPanelChange={setPosPanel} active={posTicket?.key===editor.key} ticketId={editor.ticketId} date={editor.date} initialEmployeeId={editor.employeeId} initialCustomerId={editor.customerId} onClose={()=>{setPosTicket(current=>current?.key===editor.key?null:current)}} onScheduled={date=>{if(navigationRef.current.key===editor.key&&navigationRef.current.active!=="Calendar"){setActive("Calendar")}}} onSaved={id=>{window.dispatchEvent(new CustomEvent('groompro:ticket-changed',{detail:{ticketId:id}}));setOpenTickets(all=>all.map(t=>t.key===editor.key?{...t,ticketId:id}:t));setCalendarRevision(v=>v+1)}}/></div>)} {createCustomer&&<CustomerCreateWindow onClose={()=>setCreateCustomer(false)}/>}{customer&&<CustomerProfile customerId={customer} onClose={()=>setCustomer(null)} onNewAppointment={newForCustomer} onCreateTicket={newForCustomer}/>}
+ {openTickets.map(editor=><div data-pos-window-group="" key={editor.key} hidden={visibleTicket?.key!==editor.key} style={visibleTicket?.key===editor.key?(posInFront?{position:'relative',zIndex:80}:{display:'contents'}):{display:'none'}}><PosTicketWindow messagingEnabled={allowed.includes("Messaging")} preferredPanel={posPanel} onPanelChange={setPosPanel} active={visibleTicket?.key===editor.key} ticketId={editor.ticketId} date={editor.date} initialEmployeeId={editor.employeeId} initialCustomerId={editor.customerId} onClose={()=>{setPosTicket(current=>current?.key===editor.key?null:current)}} onScheduled={date=>{if(navigationRef.current.key===editor.key&&navigationRef.current.active!=="Calendar"){setActive("Calendar")}}} onSaved={id=>{window.dispatchEvent(new CustomEvent('groompro:ticket-changed',{detail:{ticketId:id}}));setOpenTickets(all=>all.map(t=>t.key===editor.key?{...t,ticketId:id}:t));setCalendarRevision(v=>v+1)}}/></div>)} {createCustomer&&<CustomerCreateWindow onClose={()=>setCreateCustomer(false)}/>}{customer&&<CustomerProfile customerId={customer} onClose={()=>setCustomer(null)} onNewAppointment={newForCustomer} onCreateTicket={newForCustomer}/>}
  {findCustomer&&<CustomerProfile key={findCustomer.request} customerId={findCustomer.customerId} initialPetId={findCustomer.petId} initialDestination={findCustomer.entry} onClose={()=>setFindCustomer(null)}/>}
  </div></WindowLayoutScope></HelpfulHints></VisualLayoutProvider>;
 }

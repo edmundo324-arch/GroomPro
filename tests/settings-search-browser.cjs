@@ -12,7 +12,7 @@ const React=require(${JSON.stringify(react)}),{createRoot}=require(${JSON.string
 const note=h('label',null,'Are you on your way?',h('textarea'));
 const sub=h('section',{className:'gp-settings-card'},h('h2',null,'Communications'),h(SettingsSections,{id:'comm',label:'Communication settings',sections:[{id:'automatic',label:'Automatic appointment messages',content:h('div',null,h('div',{style:{height:1600}}),note,h('div',{style:{height:900}}))}]}));
 const {NavigationTools}=require(${JSON.stringify(navigation)}),{FloatingEditorWindow}=require(${JSON.stringify(floating)});
-createRoot(document.getElementById('tools')).render(h('div',{className:'gp-topbar',style:{position:'fixed',left:0,bottom:0,top:'auto',height:30,zIndex:15}},h('span',null,'Menu'),h(NavigationTools,{items:[],order:[],onOrder:()=>{},onSelect:()=>{},role:'ADMIN'})));
+createRoot(document.getElementById('tools')).render(h('div',{className:'gp-topbar',style:{position:'fixed',left:0,bottom:0,top:'auto',height:30,zIndex:15}},h('span',null,'Menu'),h(NavigationTools,{items:['Customers','Settings'].map(key=>({key,label:key,select:()=>{}})),visibleKeys:['Customers','Settings'],order:[],onOrder:()=>{},onSelect:()=>{},role:'ADMIN'})));
 window.openBuilder=()=>{let library={revision:0,campaigns:[]};window.campaignRequest=async options=>{if(options.method==='PUT')library=require(${JSON.stringify(campaignModel)}).editLibrary(library,JSON.parse(options.body));return {ok:true,json:async()=>({library,templates:{REVIEW:'Thank you, {firstName}!'},channels:['SMS'],wording:[]})}};document.getElementById('app').hidden=true;document.getElementById('edit').hidden=true;document.querySelectorAll('[role=dialog]').forEach(el=>el.hidden=true);const el=document.createElement('div');document.body.appendChild(el);createRoot(el).render(h(require(${JSON.stringify(builder)}).CampaignBuilder,{multiLocation:false}));};
 window.openPet=()=>createRoot(document.getElementById('edit')).render(h(FloatingEditorWindow,{windowKey:'pet',title:'Edit pet',initialSize:{width:500,height:420},onClose:()=>{}},h(require(${JSON.stringify(history)}).PetTicketHistory,{petId:'dog'})));
 createRoot(document.getElementById('app')).render(h('section',{className:'gp-settings-workspace'},h(SettingsSearch,{role:'ADMIN'},h(SettingsSections,{id:'settings',label:'Settings',sections:[{id:'workflow',label:'Workflow',content:'Other group'},{id:'communications',label:'Communications',content:sub}]}))));`;
@@ -49,6 +49,17 @@ async function main(){let port;for(let i=0;i<100;i++){try{port=fs.readFileSync(p
  await evaluate("[...document.querySelectorAll('[role=menuitem]')].find(b=>b.textContent==='Search').click()");
  await wait("!!document.querySelector('[aria-label=Search][role=dialog]')");
  assert.equal(await evaluate("(()=>{const el=document.querySelector('[aria-label=Search][role=dialog]'),r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+25))})()"),true);
+ const results='.gp-universal-results button';
+ const resultCount=()=>evaluate(`document.querySelectorAll('${results}').length`);
+ assert.equal(await resultCount(),0);
+ await evaluate("document.querySelector('[aria-label=Search][role=dialog] input').focus()");
+ await send('Input.insertText',{text:'customer agreements'});
+ await wait("document.querySelector('.gp-universal-results')?.textContent.includes('Customers → Agreement Settings')");
+ assert.equal(await resultCount(),1);
+ await evaluate("(()=>{const section=document.createElement('section');section.dataset.moduleName='Customers';const b=document.createElement('button');b.dataset.searchAction='customer-agreements';b.onclick=()=>window.agreementOpened=true;section.append(b);document.body.append(section);document.querySelector('.gp-universal-results button').click()})()");
+ await wait("window.agreementOpened && !!document.querySelector('[data-search-action].gp-search-highlight')");
+ await evaluate("[...document.querySelectorAll('[aria-label=Search][role=dialog] button')].find(b=>b.textContent==='Clear').click()");
+ assert.equal(await resultCount(),0);
  await wait("!!document.querySelector('button.gp-colored-ticket')");
  assert.equal(await evaluate("getComputedStyle(document.querySelector('button.gp-colored-ticket')).backgroundColor"),'rgb(0, 0, 0)');
  assert.deepEqual(await evaluate("new Promise(resolve=>{window.addEventListener('groompro:open-ticket',e=>resolve(e.detail),{once:true});document.querySelector('button.gp-colored-ticket').click()})"),{ticketId:'old',fromPetHistory:true});
@@ -60,5 +71,5 @@ async function main(){let port;for(let i=0;i<100;i++){try{port=fs.readFileSync(p
  await wait("document.querySelector('.gp-campaign-builder input[type=radio]')?.checked===true");
  await click('Activate campaign');await click('Deactivate');await click('Duplicate');await click('Save draft');
  assert.equal(await evaluate(`document.querySelector('[aria-label="Open campaign"]').options.length`),3);
- assert.equal(errors.length,0,JSON.stringify(errors)); console.log('PASS: unopened settings search opens and highlights the message, mouse wheel scrolls while the menu holds its position. Campaign Builder creates, saves, activates, deactivates and duplicates a campaign.');}
+ assert.equal(errors.length,0,JSON.stringify(errors)); console.log('PASS: blue-menu customer agreements search filters, opens its destination, and clears. Separate Settings search opens and highlights the message, mouse wheel scrolls while the menu holds its position. Campaign Builder creates, saves, activates, deactivates and duplicates a campaign.');}
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{socket?.close();chrome.kill()});

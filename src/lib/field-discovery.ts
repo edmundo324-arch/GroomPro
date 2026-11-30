@@ -54,10 +54,17 @@ export function discoverFields(){
  .filter(e=>!e.closest('.gp-whiteboard,.gp-action-pin,.gp-help-popup,.gp-nav-context,[aria-label="Search"],[aria-label="Reorder Menu"]'))
  .flatMap(e=>{const field=describeField(e);if(!field)return [];const key=field.path;if(seen.has(key))return [];seen.add(key);return [field]});
 }
+let lastReveal:{element:HTMLElement;timer:ReturnType<typeof setTimeout>}|undefined;
 export function revealField(element:HTMLElement){
  for(let parent:HTMLElement|null=element;parent;parent=parent.parentElement){
   if(parent instanceof HTMLDetailsElement)parent.open=true;
   if(parent.hidden&&parent.getAttribute('aria-labelledby'))document.getElementById(parent.getAttribute('aria-labelledby')!)?.click();
  }
- requestAnimationFrame(()=>{element.scrollIntoView({block:'nearest'});element.classList.add('gp-search-highlight');setTimeout(()=>element.classList.remove('gp-search-highlight'),5000)});
+ requestAnimationFrame(()=>{
+  if(!element.isConnected)return;
+  if(lastReveal){clearTimeout(lastReveal.timer);lastReveal.element.classList.remove('gp-search-highlight')}
+  element.scrollIntoView({block:'nearest'});
+  element.classList.add('gp-search-highlight');
+  lastReveal={element,timer:setTimeout(()=>{element.classList.remove('gp-search-highlight');lastReveal=undefined},5000)};
+ });
 }

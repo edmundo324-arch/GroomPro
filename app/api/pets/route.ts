@@ -22,6 +22,20 @@ async function save(r:NextRequest,editing:boolean){
  const sid=r.cookies.get('groompro_session')?.value;const session=sid?await getActiveEmployeeSession(tenantId,sid):null;
  if(!session)return NextResponse.json({error:'Employee PIN is required.'},{status:401});
  try{const b=await r.json();const customerId=String(b.customerId||''),name=String(b.name||'').trim(),breed=String(b.breed||'').trim(),notes=String(b.notes||'').trim();
+ if(b.vipAssessment==='DO_NOT_OFFER'&&!String(b.vipEligibilityNotes||'').trim())throw Error('Enter the reason this dog is not eligible for VIP.');
+ if(editing&&b.vipAssessmentOnly===true){
+  if(!['ASSESS','ELIGIBLE','DO_NOT_OFFER'].includes(b.vipAssessment))throw Error('Choose a VIP eligibility status.');
+  const id=String(b.id||'');
+  const pet=await db.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT id FROM Pet WHERE id=${id} AND tenantId=${tenantId} AND customerId=${customerId} FOR UPDATE`;
+   const current=await tx.pet.findFirst({where:{id,tenantId,customerId}});
+   if(!current)return null;
+   return tx.pet.update({where:{id},data:{vipEligible:b.vipAssessment==='ELIGIBLE',vipEligibilityNotes:String(b.vipEligibilityNotes||'').trim()||null,careFlags:{...(current.careFlags as Record<string,any>||{}),vipDoNotOffer:b.vipAssessment==='DO_NOT_OFFER'}}});
+  });
+  if(!pet)return NextResponse.json({error:'Dog not found for this customer.'},{status:404});
+  await writeAudit({tenantId,actorUserId:session.user.id,entityType:'PET',entityId:id,customerId,action:'EDIT',summary:'Updated VIP eligibility for '+pet.name+'.'});
+  return NextResponse.json({pet});
+ }
  if(!name||name.length>191||breed.length>191)return NextResponse.json({error:'Pet name is required. Names and breeds may contain up to 191 characters.'},{status:400});
  const owner=await db.customer.findFirst({where:{id:customerId,tenantId,active:true},select:{id:true}});if(!owner)return NextResponse.json({error:'Customer not found.'},{status:404});
  const preferredPackageId=b.preferredPackageId===undefined?undefined:String(b.preferredPackageId||'').trim()||null;
