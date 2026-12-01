@@ -1,7 +1,9 @@
 'use client';
 import {deviceFetch} from '../lib/offline-device';
-import {createContext,useContext,useEffect,useMemo,useState,type ReactNode} from 'react';
-const palette=['#e6f3e8','#e5effa','#eee8f7','#f8e8ef'];
+import {cloneElement,type ReactElement,type CSSProperties,createContext,useContext,useEffect,useMemo,useState,type ReactNode} from 'react';
+import {factoryPetAppearance,petAppearance,type PetColorArea} from '../lib/family-pet-appearance';
+const Appearance=createContext(factoryPetAppearance);
+export function usePetAppearance(){return useContext(Appearance)}
 function familyColors(){
  const slots=new Map<string,number>(),pending=new Set<string>(),loading=new Set<string>(),listeners=new Set<()=>void>();
  let timer:ReturnType<typeof setTimeout>|undefined;
@@ -28,11 +30,34 @@ function familyColors(){
 const Context=createContext<ReturnType<typeof familyColors>|null>(null);
 export function FamilyPetColors({scope,children}:{scope:string;children:ReactNode}){
  const store=useMemo(familyColors,[scope]);
- return <Context.Provider value={store}>{children}</Context.Provider>
+ const [appearance,setAppearance]=useState(factoryPetAppearance);
+ useEffect(()=>{
+  let sequence=0;
+  async function refresh(){
+   const version=++sequence;
+   try{const r=await deviceFetch('/api/workflow-settings');if(!r.ok)return;
+    const d=await r.json();if(version===sequence)setAppearance(petAppearance(d.businessSettings?.petAppearance));
+   }catch{}
+  }
+  void refresh();window.addEventListener('groompro:appearance-changed',refresh);
+  return ()=>{sequence++;window.removeEventListener('groompro:appearance-changed',refresh)};
+ },[scope]);
+ return <Appearance.Provider value={appearance}><Context.Provider value={store}>{children}</Context.Provider></Appearance.Provider>
 }
-export function PetTint({id,children}:{id?:string;children:ReactNode}){
+function usePetColor(id:string|undefined,area:PetColorArea){
+ const appearance=usePetAppearance();
+ if(!appearance.areas[area])id=undefined;
  const store=useContext(Context),[,refresh]=useState(0);
  useEffect(()=>{if(store&&id)return store.watch(id,()=>refresh(v=>v+1))},[store,id]);
  const slot=id?store?.slots.get(id):undefined;
- return <span className="gp-family-pet-tint" style={slot===undefined?undefined:{backgroundColor:palette[slot],color:'#172b3a',borderRadius:4,paddingInline:4}}>{children}</span>
+ return slot===undefined?undefined:appearance.colors[slot];
+}
+export function PetSurface({id,area,children}:{id?:string;area:PetColorArea;children:ReactElement<{style?:CSSProperties}>}){
+ const color=usePetColor(id,area);
+ return color?cloneElement(children,{style:{...children.props.style,backgroundColor:color,'--gp-family-surface':color} as CSSProperties}):children;
+}
+export function PetTint({id,area='other',children}:{id?:string;area?:PetColorArea;children:ReactNode}){
+ const color=usePetColor(id,area);
+ if(!color)return <>{children}</>;
+ return <span className="gp-family-pet-tint" style={{backgroundColor:color,color:'#172b3a',borderRadius:4,paddingInline:4}}>{children}</span>
 }

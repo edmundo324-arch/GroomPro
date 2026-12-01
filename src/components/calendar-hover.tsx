@@ -30,7 +30,7 @@ export function CalendarHover({hover,fields,labels,details,onOpen,onClose,arriva
   const usual=pet.groomingNotes||petDetails.find(d=>d.key==='pet.groomingNotes')?.value;
   return <section key={pet.id||i}>
    <div className="gp-hover-facts gp-hover-pet-identity">
-    {selected.has('pet.name')&&<strong>{labels?'Name: ':''}<PetTint id={pet.id}>{value('pet.name',pet.name)}</PetTint></strong>}
+    {selected.has('pet.name')&&<strong>{labels?'Name: ':''}<PetTint area="calendar" id={pet.id}>{value('pet.name',pet.name)}</PetTint></strong>}
     {selected.has('pet.weightLbs')&&value('pet.weightLbs',pet.weightLbs)&&<span>{labels?'Weight: ':''}{value('pet.weightLbs',pet.weightLbs)}</span>}
     {selected.has('pet.breed')&&value('pet.breed',pet.breed)&&<span>{labels?'Breed: ':''}{value('pet.breed',pet.breed)}</span>}
     {selected.has('pet.vipEligible')&&<PetVipBadge label={vip}/>}

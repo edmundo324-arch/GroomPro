@@ -12,7 +12,7 @@ import {ProfileDisplayPreferences,ProfileDisplayTable,profileScalar} from './pro
 import {petColumns,petDefaultColumns,type ProfileColumn} from '../lib/profile-display-fields';
 type OwnedPet=PetRecord&Record<string,unknown>&{customer:{id:string;firstName:string;lastName:string}};
 function petCell(pet:OwnedPet,column:ProfileColumn){
- if(column.key==='name')return <strong><PetTint id={pet.id}>{pet.name}</PetTint>{pet.active===false?' · Inactive':''}</strong>;
+ if(column.key==='name')return <strong><PetTint area="profiles" id={pet.id}>{pet.name}</PetTint>{pet.active===false?' · Inactive':''}</strong>;
  if(column.key==='customer')return [pet.customer?.firstName,pet.customer?.lastName].filter(Boolean).join(' ')||'—';
  if(column.key==='vaccinations')return Array.isArray(pet.vaccinations)?pet.vaccinations.map(v=>[v.vaccineName,v.expiresAt&&new Date(v.expiresAt).toLocaleDateString()].filter(Boolean).join(' · ')).join(', ')||'—':'—';
  return profileScalar(pet[column.key],column);

@@ -1,12 +1,13 @@
-import {PetTint} from './family-pet-color';
+import {PetTint,usePetAppearance} from './family-pet-color';
 import {Fragment} from 'react';
 import {appointmentDisplay,appointmentDetailValue} from '../lib/appointment-display';
 import './appointment-summary.css';
 
-export function AppointmentSummary({ticket,settings,hideServices=false}:{ticket:any;settings?:any;hideServices?:boolean}){
+export function AppointmentSummary({ticket,settings,hideServices=false,area="calendar"}:{area?:"calendar"|"history";ticket:any;settings?:any;hideServices?:boolean}){
+ const appearance=usePetAppearance();
  function detail(field:{key:string;value:string}){
-  if(field.key!=='pet.name'||!ticket.pets?.length)return field.value;
-  return ticket.pets.map((entry:any,i:number)=>{const pet=entry.pet||entry;return <Fragment key={entry.petId||pet.id||i}>{i?', ':''}<PetTint id={entry.petId||pet.id}>{pet.name}</PetTint></Fragment>});
+  if(!appearance.areas[area]||field.key!=='pet.name'||!ticket.pets?.length)return field.value;
+  return ticket.pets.map((entry:any,i:number)=>{const pet=entry.pet||entry;return <Fragment key={entry.petId||pet.id||i}>{i?', ':''}<PetTint area={area} id={entry.petId||pet.id}>{pet.name}</PetTint></Fragment>});
  }
  const rows=new Map<number,{key:string;value:string;bold:boolean}[]>();
  for(const field of appointmentDisplay(settings).fields){

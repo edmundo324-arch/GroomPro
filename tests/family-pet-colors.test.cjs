@@ -18,3 +18,18 @@ test('one pet resolves against the whole family and a new sibling preserves earl
  assert.deepEqual(await read(),{alfie:0,gizmo:0,harley:1,honey:2,layla:3});
  await read();assert.equal(updates,2);
 });
+
+test('business settings save the palette and independent areas, including factory defaults for older businesses',async()=>{
+ require('./load-ts.cjs');
+ require.cache[require.resolve('../src/lib/db.ts')]={exports:{db:{}}};
+ const {workflowDefaults,workflowSettings,validateWorkflow}=require('../src/lib/workflow-settings.ts');
+ const {factoryPetAppearance}=require('../src/lib/family-pet-appearance.ts');
+ const saved=validateWorkflow({...workflowDefaults,petAppearance:{colors:['#dae9fe'],areas:{history:false,items:true}}});
+ const client={tenantSetting:{findUnique:async({where})=>where.tenantId_settingKey?.tenantId==='salon'?{value:saved}:{value:{}}}};
+ const custom=(await workflowSettings('salon',client)).petAppearance;
+ assert.deepEqual(custom.colors,['#dae9fe',...factoryPetAppearance.colors.slice(1)]);
+ assert.equal(custom.areas.items,true);assert.equal(custom.areas.history,false);assert.equal(custom.areas.calendar,false);
+ const original=(await workflowSettings('older-salon',client)).petAppearance;
+ assert.deepEqual(original.areas,{tabs:true,notes:true,profiles:true,vip:true,history:true,calendar:false,items:false,other:true});
+ assert.deepEqual(original.colors,factoryPetAppearance.colors);
+});

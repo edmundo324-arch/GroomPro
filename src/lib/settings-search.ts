@@ -30,6 +30,7 @@ const sections: Record<string, [label: string, description: string, keywords: st
   'workflow/appearance': ['Appointment appearance', 'Choose, arrange and emphasize appointment details; set shared colors, borders and gradients.', 'status service colors colours contrast factory reset manufacturer colors gradient strength copy appearance border thickness arrival order number priority appointment content details fields visible hide show schedule time bold reorder line'],
   'workflow/popup': ['Popup content', 'Choose the details shown in a Calendar appointment preview and put them in order.', 'hover popup pet weight breed VIP preview arrival order priority scheduled time position bold'],
   'workflow/ticket-layout': ['POS ticket layout', 'Arrange the existing ticket controls and tabs for desktop and phone.', 'ticket tabs mobile placement'],
+  'workflow/pet-colors': ['Family pet colors','Preview and restore the family palette for each view.','pastel tint pet tabs notes VIP profile purchase history calendar appointment blocks POS line items'],
   'workflow/profiles': ['Customer / Pet profiles', 'Choose whether Show Inactive starts checked for pets.', 'inactive pets visibility Customer Permanent Notes Pet Permanent Notes Today’s Grooming Notes'],
   'workflow/booking': ['Booking rules', 'Set appointment timing and nearby appointment warnings.', 'same time add up time default appointment timing rebook scheduling warning warning days missing veterinarian'],
   'workflow/schedule-editor': ['Schedule Editor', 'Choose Month Day Year or YYYY-MM-DD for schedule editor dates.', 'schedule employee date format military ISO month day year header day off unavailable'],
@@ -79,7 +80,7 @@ const sections: Record<string, [label: string, description: string, keywords: st
   'administration/subscription': ['Subscription', 'View plans and included features. Developers and Owners can configure plans.', 'upgrade plan pricing texting calling'],
 };
 
-const businessOnly = new Set(['ticket-layout', 'schedule-editor', 'profiles', 'booking', 'calendar-preferences', 'business-hours-rule', 'whiteboard', 'authorization', 'billing']);
+const businessOnly = new Set(['ticket-layout', 'schedule-editor', 'pet-colors', 'profiles', 'booking', 'calendar-preferences', 'business-hours-rule', 'whiteboard', 'authorization', 'billing']);
 const importPath = ['data', 'imports'];
 const ticketPath = ['workflow', 'ticket-layout'];
 for(const [path,title] of Object.entries(sectionLabels)){
