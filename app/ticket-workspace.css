@@ -204,7 +204,7 @@
 /* Flat paper-like item lines; existing inputs remain directly editable. */
 .gp-flat-item-workspace{min-width:0;outline:0}
 .gp-flat-items .gp-pos-component-row>td{background:transparent;border:0;border-bottom:1px solid #e1e6eb;vertical-align:middle;padding:3px 5px}
-.gp-flat-items .gp-pos-component-row[data-selected=true]>td{background:#e9f1fa}
+.gp-flat-items .gp-pos-component-row[data-selected=true]>td{background:#f0efdb}
 .gp-flat-items input,.gp-flat-items select,.gp-flat-items .gp-btn{background:transparent!important;border:1px solid transparent!important;border-radius:0!important;box-shadow:none!important;font:inherit;min-width:0;max-width:100%;padding:3px 4px}
 .gp-flat-items input:focus,.gp-flat-items select:focus{background:#fff!important;border-color:#527eaa!important;outline:1px solid #527eaa}
 .gp-flat-items input[type=number]{width:5ch;appearance:textfield}
@@ -481,7 +481,7 @@
 .gp-pos-visit-stamps>.gp-pos-stamp-action{display:inline-flex;align-items:center;gap:2px;padding:2px;border:0;background:transparent;color:inherit;font:inherit}
 @media(max-width:599px),(orientation:landscape) and (max-height:499px){.gp-pos-phone .gp-pos-visit-stamps{display:flex;flex-basis:100%;justify-content:flex-start}}
 
-.gp-calendar-context-menu{display:flex;flex-direction:column;max-height:calc(100vh - 16px);overflow-y:auto}.gp-calendar-context-menu>.gp-btn{text-align:left;border-radius:0;border-bottom:1px solid #d6e1e8;padding:10px 14px}.gp-calendar-context-menu>.gp-btn:nth-child(odd){background:#eef5fc}.gp-calendar-context-menu>.gp-btn:nth-child(even){background:#fff9ed}.gp-calendar-context-menu>small{padding:8px 14px}
+.gp-calendar-context-menu{display:flex;flex-direction:column;max-height:calc(100vh - 16px);overflow-y:auto}.gp-calendar-context-menu>.gp-btn{text-align:left;border-radius:0;border-bottom:1px solid #d6e1e8;padding:10px 14px}.gp-calendar-context-menu>.gp-btn:nth-child(even){background:#eef5fc}.gp-calendar-context-menu>.gp-btn:nth-child(odd){background:#fff9ed}.gp-calendar-context-menu>small{padding:8px 14px}
 
 .gp-pos-desktop .gp-ticket-workbar.gp-pet-actions,
 .gp-pos-phone .gp-ticket-workbar.gp-pet-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:3px 7px}
@@ -496,14 +496,24 @@
 .gp-pos-compact-header .gp-ticket-confirmation-request{padding:0!important;background:white}
 .gp-pos-body .gp-flat-items tr[data-line-band="0"]:not([data-selected=true])>td{background:#eef5fb}
 .gp-pos-body .gp-flat-items tr[data-line-band="1"]:not([data-selected=true])>td{background:#f2f7ed}
-.gp-pos-desktop .gp-flat-items tbody[data-dog-items] td{padding:1px 5px}
+.gp-pos-desktop .gp-flat-items tbody[data-dog-items] td{height:auto;padding:.5px 5px}
 .gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-inline-value-text,
-.gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-btn{min-height:22px;padding-block:1px}
+.gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-btn{height:auto;min-height:0;padding-block:.5px}
 
 .gp-pos-compact-header .gp-ticket-control-row:empty{display:none}
 
 .gp-day-grid>:is(.gp-day-heading,.gp-day-corner){height:auto;min-height:28px;padding:3px;align-content:center}
 .gp-day-grid>.gp-day-heading strong{display:block;overflow-wrap:anywhere;line-height:1.15}
 
-.gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-pos-component-row>td{padding:.5px 3px}
-.gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-pos-component-row :is(.gp-inline-value-text,.gp-btn){padding-block:.5px;min-height:1.35em;line-height:1.35}
+.gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-pos-component-row>td{padding:.25px 3px}
+.gp-pos-desktop .gp-flat-items tbody[data-dog-items] .gp-pos-component-row :is(.gp-inline-value-text,.gp-btn){padding-block:.25px;min-height:0;height:auto;line-height:1.35}
+
+.gp-calendar-menu-close{align-self:flex-end;display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:22px;cursor:pointer}
+.gp-calendar-menu-close:hover,.gp-calendar-menu-close:focus-visible{background:#e5edf5}
+
+.gp-pos-messages{min-width:0;max-width:100%;padding:8px}
+.gp-pos-messages :is(input,select,textarea){max-width:100%;box-sizing:border-box}
+
+.gp-pos-phone .gp-flat-items .gp-pos-component-row>td{padding-block:1.5px}
+.gp-pos-phone .gp-flat-items .gp-pos-pet-heading>td,.gp-pos-phone .gp-flat-items .gp-pos-secondary-package>td{padding-block:2.5px}
+.gp-pos-phone .gp-flat-items .gp-inline-item-value>.gp-inline-value-text{padding-block:1px}

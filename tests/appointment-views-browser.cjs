@@ -43,6 +43,10 @@ async function main(){
  const closeHover=()=>evaluate(`window.dispatchEvent(new CustomEvent('groompro:ticket-window-active',{detail:{active:true}}));window.dispatchEvent(new CustomEvent('groompro:ticket-window-active',{detail:{active:false}}));`);
  const output=path.join(root,'test-results','appointment-views');fs.mkdirSync(output,{recursive:true});const screenshot=async name=>fs.writeFileSync(path.join(output,name+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
  await send('Runtime.enable');await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await send('Emulation.setTimezoneOverride',{timezoneId:'UTC'});await send('Page.navigate',{url:require('node:url').pathToFileURL(fixture).href});await wait(`!!document.querySelector('.gp-day-appointment .gp-appointment-summary')`);
+ await evaluate("document.querySelector('.gp-day-appointment').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:240,clientY:240}))");
+ const closeMenu=`document.querySelector('button[aria-label="Close Calendar menu"]')`;
+ await wait("!!"+closeMenu);await evaluate(closeMenu+".click()");await wait("!document.querySelector('.gp-calendar-context-menu')");
+ if(process.argv.includes('--close-calendar-menu')){assert.equal(errors.length,0);console.log('PASS: Calendar appointment menu closes with the upper-right button.');return}
  if(process.argv.includes('--repair-order')){
   await evaluate('window.__repairFixture=true;window.__ticket.arrivalPriority=null');
   await hover('.gp-day-appointment');

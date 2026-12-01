@@ -1,3 +1,4 @@
+import {learnGroomingPicks} from './learn-grooming-picks';
 import {importedGroomingHistory} from './import/grooming-comments';
 import {initialGroomingInstructions} from './grooming-note-defaults';
 import {defaultHours,parseHours} from './operating-hours';
@@ -34,6 +35,7 @@ export async function ensureGroomingNotes(tx:any,t:any,actorUserId?:string,draft
   const source=draft?.sourceId?(String(draft.sourceId).startsWith('imported-comment:')?importedGroomingHistory([pet],t.customerId).find(v=>v.id===draft.sourceId):await tx.groomingNote.findFirst({where:{id:draft.sourceId,tenantId:t.tenantId,petId:pet.id}})):null;
   if(draft?.sourceId&&!source)throw Error('Grooming history must belong to this pet.');
   const applied=draft?validInstructions(draft.instructions):instructions;
+ if(draft&&!source)await learnGroomingPicks(tx,t.tenantId,instructions,applied);
   await tx.groomingNote.create({data:{id:offlineCreateId()?t.id+'-note-'+pet.id:undefined,...key,customerId:t.customerId,locationId:t.locationId,appointmentAt:t.scheduledStart||null,instructions:applied,usual:!!draft?.usual,usualAt:draft?.usual?new Date():null}});
   if(actorUserId)await tx.auditEntry.create({data:{tenantId:t.tenantId,actorType:'EMPLOYEE',actorUserId,entityType:'TICKET',entityId:t.id,customerId:t.customerId,action:'GROOMING_NOTES',summary:`${pet.name}: loaded grooming instructions.`,details:{petId:pet.id,sourceTicketId:source?.ticketId||usual?.ticketId||history[0]?.ticketId||null,instructions:applied,usual:!!draft?.usual}}});
  }

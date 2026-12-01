@@ -1,3 +1,4 @@
+import {learnGroomingPicks} from '@/src/lib/learn-grooming-picks';
 import {zonedParts} from '@/src/lib/operating-hours';
 import {combinedCustomerNotes} from '@/src/lib/customer-notes';
 import {importedGroomingHistory} from '@/src/lib/import/grooming-comments';
@@ -56,6 +57,7 @@ async function handlePolicyPATCH(r:NextRequest){
  const instructions=validInstructions(source?.instructions||b.instructions),usual=b.usual===undefined?n.usual:b.usual;if(typeof usual!=='boolean')throw Error('Choose whether this is the usual haircut.');
  const changes=noteFields.filter(k=>(n.instructions as any)[k]!==instructions[k]).map(k=>({field:k,label:noteLabels[k],previous:(n.instructions as any)[k],value:instructions[k]}));
  if(usual!==n.usual)changes.push({field:'usual' as any,label:'Usual haircut',previous:n.usual,value:usual as any});
+ if(!source)await learnGroomingPicks(tx,tenantId,n.instructions,instructions);
  const record=await tx.groomingNote.update({where:{id:n.id},data:{instructions,usual,usualAt:usual?(n.usualAt||new Date()):null,revision:{increment:1}}});
  const pet=await tx.pet.findFirst({where:{id:n.petId,tenantId}});
  for(const change of changes)await tx.auditEntry.create({data:{tenantId,actorType:'EMPLOYEE',actorUserId:session.user.id,entityType:'TICKET',entityId:n.ticketId,customerId:n.customerId,action:'GROOMING_NOTES',summary:`${pet?.name||'Pet'} — ${change.label}: ${String(change.previous??'—')} → ${String(change.value??'—')}`,details:{petId:n.petId,...change,sourceTicketId:source?.ticketId||null}}});

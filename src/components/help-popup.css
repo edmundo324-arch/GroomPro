@@ -3,4 +3,4 @@
 .gp-help-popup header{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}.gp-help-popup button{background:transparent;border:0;color:inherit;cursor:pointer;font-size:20px}
 .gp-search-highlight{outline:3px solid var(--gp-search-highlight,#ffff00)!important;outline-offset:2px;background-color:color-mix(in srgb,var(--gp-search-highlight,#ffff00) 35%,white)!important}
 
-.gp-hint-target{outline:2px solid var(--gp-hint-highlight,#c18b16)!important;outline-offset:3px;background-color:color-mix(in srgb,var(--gp-hint-highlight,#c18b16) 12%,white)!important}
+.gp-hint-target{outline:2px solid color-mix(in srgb,var(--gp-hint-highlight,#c18b16) 15%,#eeeccf)!important;outline-offset:3px;background-color:color-mix(in srgb,#eeeccf 50%,white)!important}

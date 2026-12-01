@@ -1,0 +1,51 @@
+require('./load-ts.cjs');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+
+test('staff can type directly and copy all six fields from a past groom in one click',async()=>{
+ const previous={classification:'FFT',body:'#5 Body',tbf:'Round',ears:'Short',tail:'Leave long',specialNotes:'Keep lashes'};
+ const today={...previous,classification:'GR',body:'#7 Body'};
+ const pet={id:'fluffy',name:'Fluffy'};
+ const records=[{id:'current',ticketId:'booking',petId:pet.id,instructions:today,revision:0},
+  {id:'past',ticketId:'older',petId:pet.id,instructions:previous,revision:2,lockedAt:'2025-01-01'}];
+ const state=[],effects=[],writes=[];let cursor=0;
+ const react={useState(initial){const i=cursor++;if(!(i in state))state[i]=initial;
+  return [state[i],value=>{state[i]=typeof value==='function'?value(state[i]):value}]},
+  useRef(initial){const i=cursor++;return state[i]??={current:initial}},
+  useEffect(fn,deps){const i=cursor++;if(!state[i]||deps.some((d,j)=>d!==state[i][j]))effects.push(fn);state[i]=deps}};
+ let businessSettings={};
+ const employeeFetch=async(url,options)=>{
+  if(url==='/api/workflow-settings')return Response.json({businessSettings});
+  if(url.includes('kind=grooming-picks'))return Response.json({rows:require('../src/lib/grooming-picks.ts').factoryGroomingPicks});
+  if(!options)return Response.json({pets:[pet],records,customer:{},defaults:{}});
+  writes.push(JSON.parse(options.body));return Response.json({record:{revision:writes.length}});
+ };
+ const deps={'./family-pet-color':{PetTint:()=>null},'react':react,'react/jsx-runtime':require('react/jsx-runtime'),'./help-popup':{HelpPopup:()=>null},
+  '../lib/employee-fetch':{employeeFetch},'../lib/human-communication':{helpfulError:String},
+  '../lib/grooming-notes-rules':require('../src/lib/grooming-notes-rules.ts')};
+ const api={},code=ts.transpileModule(fs.readFileSync('src/components/grooming-notes.tsx','utf8'),
+  {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ const events=new EventTarget();
+ new Function('require','exports','window',code)(key=>deps[key],api,events);
+ function render(){cursor=0;const tree=api.GroomingNotes({customerId:'owner',ticketId:'booking'});effects.splice(0).forEach(fn=>fn());return tree}
+ function nodes(tree){if(!tree?.props)return [];return [tree,...[tree.props.children].flat(Infinity).flatMap(nodes)]}
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ render();await settle();
+ let elements=nodes(render());
+ assert.ok(elements.some(n=>n.props.label==='Customer'));
+ assert.ok(!elements.some(n=>n.props.label==='Fluffy'));
+ assert.equal(elements.filter(n=>n.type==='select').length,5);
+ assert.equal(elements.filter(n=>n.type==='textarea').length,5);
+ elements.find(n=>n.props['aria-label']==='Body quick picks').props.onChange({target:{value:'factory-body-0'}});await settle();
+ assert.equal(writes.shift().instructions.body,'#7 Body\n#1GC Body');
+ elements=nodes(render());
+ elements.find(n=>n.type==='textarea'&&n.props.value==='#7 Body\n#1GC Body').props.onChange({target:{value:'Hand scissor'}});
+ nodes(render()).find(n=>n.type==='textarea'&&n.props.value==='Hand scissor').props.onBlur();await settle();
+ assert.equal(writes[0].instructions.body,'Hand scissor');
+ const copy=nodes(render()).find(n=>n.props.title?.includes('current appointment'));assert.ok(!copy.props.disabled);copy.props.onClick();await settle();
+ businessSettings={showPetPermanentNotes:true,showCustomerPermanentNotes:false};
+ events.dispatchEvent(new Event('groompro:appearance-changed'));await settle();
+ const updated=nodes(render());assert.ok(updated.some(n=>n.props.label==='Fluffy'));assert.ok(!updated.some(n=>n.props.label==='Customer'));
+ assert.equal(writes.length,2);assert.equal(writes[1].id,'current');assert.equal(writes[1].sourceId,'past');
+ assert.deepEqual(writes[1].instructions,previous);
+ assert.ok(nodes(render()).some(n=>n.type==='textarea'&&n.props.value==='#5 Body'));
+});

@@ -1,6 +1,7 @@
 "use client";
 import {TestingGuide} from "../src/components/testing-guide";
 import {PickupNotices} from "../src/components/pickup-notices";
+import {FamilyPetColors} from '../src/components/family-pet-color';
 import {VisualLayoutProvider} from '../src/components/visual-layout-studio';
 import '../src/components/visual-layout-studio.css';
 import {HelpfulHints} from '../src/components/help-popup';
@@ -29,6 +30,7 @@ import {CustomerProfile} from "../src/components/customer-profile";
 import {PosTicketWindow} from "../src/components/pos-ticket-window";
 import {WaitlistNotices} from '../src/components/waitlist-notices';
 import {StaffTaskNotices} from '../src/components/staff-task-notices';
+import {FloatingEditorWindow} from '../src/components/floating-editor-window';
 import {StaffTasks} from '../src/components/staff-tasks';
 import {TicketsWorkspace} from "../src/components/tickets-workspace";
 import {Whiteboard} from "../src/components/whiteboard";
@@ -66,6 +68,7 @@ export default function Home(){
  const[whiteboardDate,setWhiteboardDate]=useState<Date>(()=>new Date());
  const[business,setBusiness]=useState<{id:string;name:string}|null>(null);
  const[contextReady,setContextReady]=useState(false),[contextError,setContextError]=useState("");
+ const [taskOwner,setTaskOwner]=useState('');
  const[active,setActive]=useState<Module>("Calendar"),[employee,setEmployee]=useState<Employee|null>(null),[customer,setCustomer]=useState<string|null>(null),[createCustomer,setCreateCustomer]=useState(false),[features,setFeatures]=useState<FeatureSetting[]>([]);
  useEffect(()=>{let cancelled=false;async function initialize(){
   const resumeOffline=async()=>{
@@ -131,10 +134,10 @@ export default function Home(){
  const allowed=[...visibleModules(WORKSPACE_MODULES,features),...(canAdminister?PLATFORM_WORKSPACE_MODULES:[])];
  useEffect(()=>{if(active==='Master Administration'&&!canAdminister)setActive('Calendar')},[active,canAdminister]);
  if(!contextReady)return <main style={{padding:32}}><h1>GroomPro Suite</h1><p>{contextError||"Opening your business…"}</p>{contextError&&<a href="/setup">Open setup</a>}</main>;
- return <VisualLayoutProvider key={scope+':'+employeeScope} scope={scope+':'+employeeScope}><HelpfulHints excluded={active==="Whiteboard"}><WindowLayoutScope scope={employee&&scope?`${scope}:${employee.id}`:''}><div data-module={active} className={`gp-shell ${active==="Whiteboard"?"gp-whiteboard-shell":""}`}><IntegrationRefresh key={employee?.id||'anonymous'} scope={scope} enabled={!!employee}/><EmployeeActivity employee={employee} scope={scope} onExpired={expireEmployee} onEmployeeChange={signedIn}/><ActionMessage/><PickupNotices scope={scope}/><header data-business-name={business?.name||brand} className="gp-topbar"><div className="gp-brand" title={business?.name||brand}>{business?.id.startsWith("pilot_")?business.name:brand}</div>{canReturnHome&&<button type="button" className="gp-module" disabled={returningHome} onClick={()=>void returnHome()}>Back to GroomPro</button>}<OfflineIndicator scope={scope} employeeId={employee?.id}/><button type="button" className="gp-switch gp-header-employee" title={employee?employeeName(employee):undefined} onClick={()=>void requestEmployeePin(employee?'SWITCH':'SIGN_IN')}>{employee&&<span className="gp-status-dot" aria-hidden="true"/>}<span>{employee?employeeName(employee):"PIN"}</span></button><AppNavigation featureCatalog={features} role={employee?.role} modules={allowed} active={active}
+ return <VisualLayoutProvider key={scope+':'+employeeScope} scope={scope+':'+employeeScope}><FamilyPetColors scope={scope}><HelpfulHints excluded={active==="Whiteboard"}><WindowLayoutScope scope={employee&&scope?`${scope}:${employee.id}`:''}><div data-module={active} className={`gp-shell ${active==="Whiteboard"?"gp-whiteboard-shell":""}`}><IntegrationRefresh key={employee?.id||'anonymous'} scope={scope} enabled={!!employee}/><EmployeeActivity employee={employee} scope={scope} onExpired={expireEmployee} onEmployeeChange={signedIn}/><ActionMessage/><PickupNotices scope={scope}/><header data-business-name={business?.name||brand} className="gp-topbar"><div className="gp-brand" title={business?.name||brand}>{business?.id.startsWith("pilot_")?business.name:brand}</div>{canReturnHome&&<button type="button" className="gp-module" disabled={returningHome} onClick={()=>void returnHome()}>Back to GroomPro</button>}<OfflineIndicator scope={scope} employeeId={employee?.id}/><button type="button" className="gp-switch gp-header-employee" title={employee?employeeName(employee):undefined} onClick={()=>void requestEmployeePin(employee?'SWITCH':'SIGN_IN')}>{employee&&<span className="gp-status-dot" aria-hidden="true"/>}<span>{employee?employeeName(employee):"PIN"}</span></button><AppNavigation featureCatalog={features} role={employee?.role} modules={allowed} active={active}
  onSelect={module=>{if(module==='Testing Guide'){setGuideVisited(true);setGuideOpen(true);return}setRequestsOnly(false);setActive(module)}}
  onCalendarView={view=>{setActive('Calendar');setCalendarShortcut({view})}}
- onRequests={()=>{setRequestsOnly(true);setActive('Tickets')}}/></header><main className="gp-main">{employee&&active!=='Whiteboard'&&allowed.includes('Tickets')&&<WaitlistNotices key={scope+':waitlist:'+employee.id} onOpen={()=>{setRequestsOnly(true);setActive('Tickets');requestAnimationFrame(()=>document.querySelector('[data-waitlist]')?.scrollIntoView({block:'start'}))}}/>}{employee&&active!=='Whiteboard'&&allowed.includes('Schedule')&&<StaffTaskNotices key={scope+':'+employee.id} employeeId={employee.id} onOpenTasks={()=>{setActive('Schedule');requestAnimationFrame(()=>document.querySelector('[data-staff-tasks]')?.scrollIntoView({block:'start'}))}}/>}
+ onRequests={()=>{setRequestsOnly(true);setActive('Tickets')}}/></header><main className="gp-main">{employee&&active!=='Whiteboard'&&allowed.includes('Tickets')&&<WaitlistNotices key={scope+':waitlist:'+employee.id} onOpen={()=>{setRequestsOnly(true);setActive('Tickets');requestAnimationFrame(()=>document.querySelector('[data-waitlist]')?.scrollIntoView({block:'start'}))}}/>}{employee&&active!=='Whiteboard'&&allowed.includes('Schedule')&&<StaffTaskNotices key={scope+':'+employee.id} employeeId={employee.id} onOpenTasks={()=>{setActive('Schedule');setTaskOwner(scope+':'+employee.id)}}/>}
  {modules.filter(m=>allowed.includes(m)).map(m=><ModuleView key={`${scope}:${employeeScope}:${m}`} active={active===m} name={m}>
  {(["Services","Products","Packages","VIP Memberships"] as string[]).includes(m)&&<CatalogWorkspace kind={m==="Services"?"services":m==="Products"?"products":m==="Packages"?"packages":"plans"}/>}
 
@@ -142,12 +145,12 @@ export default function Home(){
  {m==="Customers"&&<CustomersWorkspace onCreateTicket={newForCustomer}/>}
  {m==="Tickets"&&<TicketsWorkspace onOpenCustomer={id=>setCustomer(id)} requestsOnly={requestsOnly} refreshKey={calendarRevision} date={new Date()} onOpenTicket={id=>openTicket(id)} onNewTicket={()=>openTicket()}/>}
  {m==="Whiteboard"&&<section className="gp-whiteboard-host" style={{height:"calc(100vh - 140px)",minHeight:400,background:"var(--gp-secondary)"}}><Whiteboard date={whiteboardDate}/></section>}
- {m==="Schedule"&&<section className="gp-settings"><h1 className="gp-title">Schedule</h1><StaffAvailabilitySettings/><StaffTasks/></section>}
+ {m==="Schedule"&&<section className="gp-settings"><h1 className="gp-title">Schedule</h1><StaffAvailabilitySettings taskOpen={!!employee&&taskOwner===scope+':'+employee.id} onToggleTask={employee?()=>setTaskOwner(current=>current===scope+':'+employee.id?'':scope+':'+employee.id):undefined}/>{active==='Schedule'&&employee&&taskOwner===scope+':'+employee.id&&<FloatingEditorWindow windowKey="schedule-staff-tasks" title="Staff tasks" onClose={()=>setTaskOwner('')}><StaffTasks/></FloatingEditorWindow>}</section>}
  {m==="Settings"&&<Settings featureCatalog={features} role={employee?.role} campaignAccess={features.some(f=>(f.code||f.featureCode)==="VISUAL_CAMPAIGNS"&&f.enabled===true)&&!features.some(f=>(f.code||f.featureCode)==="MESSAGING"&&f.enabled===false)}/>}
  {m==='Master Administration'&&canAdminister&&<MasterAdministration employeeRole={employee?.role} onOpenWorkspace={()=>setActive('Calendar')}/>}
  {(m==="Pets"||m==="Messaging"||m==="Inventory"||m==="Reports")&&<ModuleWorkspace module={m} onOpenCustomer={id=>setCustomer(id)} onNewTicket={()=>openTicket()}/>}
  </ModuleView>)} </main>{guideVisited&&<div hidden={!guideOpen} style={guideOpen?{display:"contents"}:{display:"none"}}><TestingGuide onClose={()=>setGuideOpen(false)}/></div>}<ActionPin onSignedIn={signedIn}/>
  {openTickets.map(editor=><div data-pos-window-group="" key={editor.key} hidden={visibleTicket?.key!==editor.key} style={visibleTicket?.key===editor.key?(posInFront?{position:'relative',zIndex:80}:{display:'contents'}):{display:'none'}}><PosTicketWindow messagingEnabled={allowed.includes("Messaging")} preferredPanel={posPanel} onPanelChange={setPosPanel} active={visibleTicket?.key===editor.key} ticketId={editor.ticketId} date={editor.date} initialEmployeeId={editor.employeeId} initialCustomerId={editor.customerId} onClose={()=>{setPosTicket(current=>current?.key===editor.key?null:current)}} onScheduled={date=>{if(navigationRef.current.key===editor.key&&navigationRef.current.active!=="Calendar"){setActive("Calendar")}}} onSaved={id=>{window.dispatchEvent(new CustomEvent('groompro:ticket-changed',{detail:{ticketId:id}}));setOpenTickets(all=>all.map(t=>t.key===editor.key?{...t,ticketId:id}:t));setCalendarRevision(v=>v+1)}}/></div>)} {createCustomer&&<CustomerCreateWindow onClose={()=>setCreateCustomer(false)}/>}{customer&&<CustomerProfile customerId={customer} onClose={()=>setCustomer(null)} onNewAppointment={newForCustomer} onCreateTicket={newForCustomer}/>}
  {findCustomer&&<CustomerProfile key={findCustomer.request} customerId={findCustomer.customerId} initialPetId={findCustomer.petId} initialDestination={findCustomer.entry} onClose={()=>setFindCustomer(null)}/>}
- </div></WindowLayoutScope></HelpfulHints></VisualLayoutProvider>;
+ </div></WindowLayoutScope></HelpfulHints></FamilyPetColors></VisualLayoutProvider>;
 }

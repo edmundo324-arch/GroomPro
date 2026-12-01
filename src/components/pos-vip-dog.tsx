@@ -1,4 +1,5 @@
 'use client';
+import {PetTint} from './family-pet-color';
 import {useEffect,useState,type ReactNode} from 'react';
 import {employeeFetch} from '../lib/employee-fetch';
 export function PosVipDog({pet,customerId,onSaved,onProfile,children}:{pet:any;customerId:string;onSaved:(pet:any)=>void;onProfile:()=>void;children:ReactNode}){
@@ -14,7 +15,7 @@ export function PosVipDog({pet,customerId,onSaved,onProfile,children}:{pet:any;c
    onSaved(data.pet);
   }catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
- return <fieldset><legend>{pet.name}</legend><label><input type="checkbox" checked={selected} disabled={busy||changed||saved==='DO_NOT_OFFER'} onChange={e=>setSelected(e.target.checked)}/> Enroll {pet.name}</label>
+ return <fieldset><legend><PetTint id={pet.id}>{pet.name}</PetTint></legend><label><input type="checkbox" checked={selected} disabled={busy||changed||saved==='DO_NOT_OFFER'} onChange={e=>setSelected(e.target.checked)}/> Enroll {pet.name}</label>
  <label>VIP eligibility for {pet.name} <select disabled={busy} value={status} onChange={e=>setStatus(e.target.value)}><option value="ASSESS">Needs assessment</option><option value="ELIGIBLE">Eligible</option><option value="DO_NOT_OFFER">Not Eligible</option></select></label>
  {(status==='DO_NOT_OFFER'||reason)&&<label>{status==='DO_NOT_OFFER'?'Reason for Not Eligible':'VIP eligibility notes'} <input disabled={busy} value={reason} onChange={e=>setReason(e.target.value)}/></label>}
  {changed&&<button className="gp-btn" disabled={busy||status==='DO_NOT_OFFER'&&!reason.trim()} onClick={save}>Save eligibility</button>}

@@ -26,3 +26,18 @@ test('calendar invitations preserve identity and time, escape content and fold l
  assert.match(calendarInvitation({...ticket,status:'CANCELLED'},'Shop',''),/STATUS:CANCELLED/);
  assert.throws(()=>calendarInvitation({...ticket,scheduledStart:null},'Shop',''),/Schedule/);
 });
+
+test('learned picks stay in the business and a cleared library stays empty until a new phrase is saved',async()=>{
+ const {learnGroomingPicks}=require('../src/lib/learn-grooming-picks.ts');
+ const {groomingPickLibrary,factoryGroomingPicks}=require('../src/lib/grooming-picks.ts');
+ const values=new Map(),tx={$queryRaw:async()=>{},tenantSetting:{
+  findUnique:async({where})=>values.get(where.tenantId_settingKey.tenantId),
+  upsert:async({create})=>values.set(create.tenantId,{value:create.value})
+ }};
+ assert.equal(factoryGroomingPicks.length,20);
+ values.set('salon',{value:{revision:1,rows:[],groomingPicksVersion:1}});
+ await learnGroomingPicks(tx,'salon',{body:'Old'},{body:'Hand scissor'});
+ await learnGroomingPicks(tx,'salon',{}, {body:'hand scissor'});
+ assert.deepEqual(groomingPickLibrary(values.get('salon').value).rows.map(p=>p.text),['Hand scissor']);
+ assert.deepEqual(groomingPickLibrary(values.get('another')).rows,factoryGroomingPicks);
+});
