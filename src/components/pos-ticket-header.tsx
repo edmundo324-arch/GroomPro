@@ -45,8 +45,8 @@ export function PosTicketLabel({number,compact=false}:{number?:number;compact?:b
  </span>;
 }
 
-export function PosHeaderMenu({details,onDetails,onCall,onCalendar,onReceipt,onEmailReceipt,onGiftCards,onPrepaid,onVoid,onFollowUps,callPending=false}:{
- onFollowUps?:()=>void;onVoid?:()=>void;onPrepaid?:()=>void;onGiftCards?:()=>void;onEmailReceipt?:()=>void;onReceipt?:()=>void;details?:boolean;onDetails?:()=>void;onCall?:()=>void;onCalendar?:(send:boolean)=>void;callPending?:boolean
+export function PosHeaderMenu({ticketNumber,details,onDetails,onCall,onCalendar,onReceipt,onEmailReceipt,onGiftCards,onPrepaid,onVoid,onFollowUps,callPending=false}:{
+ ticketNumber?:number;onFollowUps?:()=>void;onVoid?:()=>void;onPrepaid?:()=>void;onGiftCards?:()=>void;onEmailReceipt?:()=>void;onReceipt?:()=>void;details?:boolean;onDetails?:()=>void;onCall?:()=>void;onCalendar?:(send:boolean)=>void;callPending?:boolean
 }){
  const [open,setOpen]=useState(false),root=useRef<HTMLDivElement>(null),button=useRef<HTMLButtonElement>(null);
  useEffect(()=>{
@@ -58,6 +58,7 @@ export function PosHeaderMenu({details,onDetails,onCall,onCalendar,onReceipt,onE
  return <div ref={root} className="gp-pos-header-menu" onKeyDown={e=>{if(open&&e.key==='Escape'){e.stopPropagation();setOpen(false);button.current?.focus()}}}>
   <button ref={button} type="button" className="gp-btn" aria-label="Ticket actions" title="Ticket actions" aria-expanded={open} onClick={()=>setOpen(value=>!value)}>⋯</button>
   {open&&<div className="gp-ticket-tab-menu">
+   {ticketNumber!=null&&<strong className="gp-menu-ticket-number"><PosTicketLabel number={ticketNumber}/></strong>}
    {onDetails&&<button type="button" className="gp-btn" onClick={()=>{setOpen(false);onDetails()}}>{details?'Back to ticket':'Details'}</button>}
    <button type="button" className="gp-btn" disabled={!onReceipt} onClick={()=>{setOpen(false);onReceipt?.()}}>Print / save invoice or receipt</button>
    {onFollowUps&&<button type="button" className="gp-btn" onClick={()=>{setOpen(false);onFollowUps()}}>Pending follow-ups</button>}

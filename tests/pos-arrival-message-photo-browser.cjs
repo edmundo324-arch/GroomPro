@@ -13,7 +13,7 @@ const stubs={
 for(const [file,names] of Object.entries({
  'pickup-call.tsx':['PickupCall'],'ticket-follow-ups.tsx':['TicketFollowUps'],'customer-deposit.tsx':['CustomerDeposit','ApplyCustomerCredit'],'ticket-void.tsx':['TicketVoid'],'ticket-refunds.tsx':['TicketRefunds'],'ticket-referral-rewards.tsx':['TicketReferralRewards'],'ticket-promotions.tsx':['TicketPromotions'],'grooming-progress.tsx':['GroomingProgress'],'visit-history.tsx':['VisitHistory'],'appointment-history.tsx':['AppointmentHistory'],'grooming-notes.tsx':['GroomingNotes'],'customer-identification.tsx':['CustomerIdentification'],'report-card.tsx':['ReportCard'],'ticket-prepaid.tsx':['TicketPrepaid'],'ticket-gift-cards.tsx':['TicketGiftCards'],'customer-profile.tsx':['CustomerProfile'],'catalog-workspace.tsx':['MembershipEnrollment'],'ticket-tips.tsx':['TicketTips'],'help-popup.tsx':['HelpPopup']
 }))stubs[file]=names.map(name=>'exports.'+name+'=()=>null;').join('');
-if(process.argv.includes('--confirmation'))delete stubs['pos-layout-controls.tsx'];
+if(process.argv.includes('--phone-header')||process.argv.includes('--confirmation'))delete stubs['pos-layout-controls.tsx'];
 if(process.argv.includes('--line-colors'))delete stubs['pos-items.tsx'];
 function bundle(file){
  file=path.resolve(root,file);if(modules.has(file))return file;
@@ -106,6 +106,17 @@ async function main(){
  const output=path.join(root,'test-results','pos-arrival-message-photo');fs.mkdirSync(output,{recursive:true});const screenshot=async name=>fs.writeFileSync(path.join(output,name+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
  const remount=async patch=>{const key=await evaluate(`window.__mount(${JSON.stringify(patch)})`);await wait(`document.querySelector('[data-fixture-key]')?.dataset.fixtureKey===${JSON.stringify(String(key))} && document.querySelector('[aria-label="Arrival priority"]')?.value===${JSON.stringify(String(patch.arrivalPriority??''))} && document.querySelector('[data-customer-id]')?.dataset.customerId==='maria'`)};
  await send('Runtime.enable');await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await send('Page.navigate',{url:'http://127.0.0.1:'+fixtureServer.address().port});await wait(`document.querySelector('[aria-label="Arrival priority"]')?.value==='7'`);
+ if(process.argv.includes('--phone-header')){
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
+  await wait("!!document.querySelector('.gp-pos-phone .gp-ticket-titlebar>.gp-pos-arrival')");
+  assert.equal(await evaluate("document.querySelector('.gp-pos-arrival').innerText.trim()"),'');
+  assert.equal(await evaluate(`document.querySelector('[aria-label="Arrival priority"]').value`),'7');
+  assert.equal(await evaluate("document.querySelector('.gp-ticket-titlebar').innerText.includes('#575')"),false);
+  await click('[aria-label="Ticket actions"]');await wait("document.querySelector('.gp-menu-ticket-number')?.innerText.includes('#575')");
+  const rows=await evaluate("Array.from(document.querySelectorAll('.gp-pos-stamp-action'),b=>b.getBoundingClientRect().y)");
+  assert.equal(rows.length,4);assert.ok(Math.max(...rows)-Math.min(...rows)<4);
+  console.log('PASS: phone arrival number, ticket actions menu and single-row visit controls.');return;
+ }
  if(process.argv.includes('--line-colors')){
   await wait(`document.querySelectorAll('tbody[data-dog-items] tr[data-line-band]').length===6`);
   const bands=await evaluate(`Array.from(document.querySelectorAll('tbody[data-dog-items]'),group=>Array.from(group.querySelectorAll('[data-line-band]'),row=>[row.dataset.lineBand,getComputedStyle(row.cells[0]).backgroundColor]))`);

@@ -525,3 +525,19 @@
 .gp-pet-palette label,.gp-pet-area-options label{display:inline-flex;align-items:center;gap:.4rem}
 .gp-pet-preview>div{padding:.5rem .8rem;border:1px solid #ccdae4;border-radius:4px}
 .gp-pet-preview:is([data-view="notes"],[data-view="profiles"],[data-view="vip"],[data-view="items"]){flex-direction:column}
+
+.gp-pos-phone>.gp-ticket-titlebar {
+ display:grid;
+ grid-template-columns:1fr auto 1fr;
+ grid-template-areas:"customer arrival actions" "visit visit visit";
+ align-items:center;
+}
+.gp-pos-phone>.gp-ticket-titlebar>.gp-pos-customer-title {grid-area:customer}
+.gp-pos-phone>.gp-ticket-titlebar>.gp-pos-arrival {grid-area:arrival;display:flex;align-items:center}
+.gp-pos-phone>.gp-ticket-titlebar>.gp-pos-window-actions {grid-area:actions;justify-self:end}
+.gp-pos-phone>.gp-ticket-titlebar>.gp-pos-visit-stamps {
+ grid-area:visit;display:flex;justify-content:space-between;flex-wrap:nowrap;
+ gap:2px;overflow-x:auto;min-width:0;
+}
+.gp-pos-phone .gp-pos-stamp-action {flex:none;min-height:40px;white-space:nowrap}
+.gp-menu-ticket-number {display:block;padding:6px 10px}
