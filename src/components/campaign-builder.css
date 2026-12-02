@@ -5,3 +5,10 @@
 .gp-campaign-builder .gp-campaign-choices select{width:100%;min-width:0;margin:0}
 .gp-campaign-or{align-self:center;font-weight:600}
 @media(max-width:540px){.gp-campaign-choices{grid-template-columns:1fr}.gp-campaign-or{justify-self:center}}
+
+.campaign-check-fields,.campaign-action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem .8rem}
+.campaign-action-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gp-campaign-builder fieldset{min-inline-size:0}
+.gp-campaign-builder .campaign-check-fields label{display:grid;gap:.2rem;min-width:0;margin:0}
+.gp-campaign-builder .campaign-check-fields :is(select,input){box-sizing:border-box;width:100%;min-width:0;margin:0}
+@media(max-width:600px){.campaign-check-fields,.campaign-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
