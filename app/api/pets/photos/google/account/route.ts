@@ -8,7 +8,7 @@ const cookie='gp_google_photos_state';
 const sessionKey=(r:NextRequest)=>createHash('sha256').update(r.cookies.get('groompro_session')?.value||'').digest('hex');
 async function handle(r:NextRequest) {
   const session=await platformSession(r);
-  if(!session)return NextResponse.json({error:'Sign in to GroomPro first.'},{status:401});
+  if(!session)return NextResponse.json({error:'Sign in to PoodleMeIn first.'},{status:401});
   const tenant=session.tenantId,manager=canConnect(session.user.role);
   const callback=r.method==='GET'&&r.nextUrl.searchParams.has('state');
   try {

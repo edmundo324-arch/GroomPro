@@ -16,7 +16,7 @@ async function actor(request:NextRequest){
 async function employeeAccess(client:any,tenantId:string,userId:string,role:string){
  const employee=await client.user.findFirst({where:{tenantId,id:userId},select:{id:true,role:true}});
  if(!employee)throw Object.assign(Error('Employee not found.'),{status:404});
- if(!canManageRole(role,employee.role)||(!isPlatformRole(role)&&await platformRestriction(tenantId,userId)))throw Object.assign(Error('This account is managed by GroomPro support.'),{status:403});
+ if(!canManageRole(role,employee.role)||(!isPlatformRole(role)&&await platformRestriction(tenantId,userId)))throw Object.assign(Error('This account is managed by PoodleMeIn support.'),{status:403});
 }
 const failure=(error:unknown)=>NextResponse.json({error:error instanceof Error?error.message:'Payroll settings could not be saved.'},{status:(error as {status?:number})?.status||400});
 const reply=(context:any)=>NextResponse.json({...context,preparationNotice:payrollPreparationNotice},{headers:{'Cache-Control':'no-store'}});

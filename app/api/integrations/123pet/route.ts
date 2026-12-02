@@ -41,7 +41,7 @@ async function handle(r:NextRequest){
    if(b.action==='PREPARE_DEMO')return prepareDemoSnapshot(tx,config,actor.user.id);
    if(b.action==='INITIAL_SOURCE'){
     if(config.revoked||config.writeEnabled)throw Error('Disable writes before changing the initial source.');
-    if(!['123PET','GROOMPRO_DEMO'].includes(b.source)||b.source==='GROOMPRO_DEMO'&&config.environment!=='TEST')throw Error('GroomPro-first setup requires a Test connection.');
+    if(!['123PET','GROOMPRO_DEMO'].includes(b.source)||b.source==='GROOMPRO_DEMO'&&config.environment!=='TEST')throw Error('PoodleMeIn-first setup requires a Test connection.');
     config.initialSource=b.source;config.readEnabled=b.source==='123PET';
    }
    else if(b.action==='LINK')return linkReviewedRecord(tx,tenantId,id,String(b.recordId||''),String(b.targetId||''),actor.user.id);

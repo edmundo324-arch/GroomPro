@@ -1,5 +1,5 @@
 export function emailDeliveryMessage(status:string){switch(status){
- case 'RECORDED':return 'This email is recorded in GroomPro; no delivery result is available.';
+ case 'RECORDED':return 'This email is recorded in PoodleMeIn; no delivery result is available.';
  case 'NOT_CONFIGURED':return 'This email was saved but not sent. Ask the business owner to finish setting up email delivery.';
  case 'SENDING':return 'The send request is still being checked. Review its delivery result before sending another copy.';
  case 'DELIVERED':return 'The customer’s email server accepted this message. This does not confirm that the customer read it.';

@@ -74,7 +74,7 @@ export function AppNavigation<T extends string>({modules,active,onSelect,onCalen
  const run=(select:()=>void)=>{select();setOpen(false)};
  const overflow=items.filter(item=>!visibleKeys.includes(item.key));
  return <div ref={root} className="gp-app-navigation">
-  <nav ref={row} className="gp-header-menu gp-fitting-tabs" aria-label="GroomPro shortcuts">
+  <nav ref={row} className="gp-header-menu gp-fitting-tabs" aria-label="PoodleMeIn shortcuts">
    <div ref={measureRow} className="gp-tab-measure" aria-hidden="true">
     {items.map(item=><button type="button" tabIndex={-1} key={item.key} data-tab-width={item.key} className="gp-module"><ModuleLabel name={item.label}/></button>)}
     <button type="button" tabIndex={-1} data-more-width className="gp-module gp-header-more">⋯</button>
@@ -88,7 +88,7 @@ export function AppNavigation<T extends string>({modules,active,onSelect,onCalen
   </nav>
   {clockOpen&&<QuickClock locationId={scope?.split(':')[1]} onClose={()=>setClockOpen(false)}/>}
   <RecoverWindows/><NavigationTools visibleKeys={visibleKeys} featureCatalog={featureCatalog} items={items} order={order} onOrder={reorder} onSelect={value=>{if(modules.includes(value as T))onSelect(value as T)}} role={role}/>
-  <nav id="groompro-module-menu" aria-label="More GroomPro modules" className="gp-header-overflow" hidden={!open||!overflow.length}>
+  <nav id="groompro-module-menu" aria-label="More PoodleMeIn modules" className="gp-header-overflow" hidden={!open||!overflow.length}>
    {overflow.map(item=><button type="button" key={item.key} className={'gp-module'+(item.current?' active':'')}
     aria-current={item.current?'page':undefined} onClick={()=>run(item.select)}><ModuleLabel name={item.label}/></button>)}
   </nav>

@@ -24,7 +24,7 @@ async function emailAgreement(tenantId:string,id:string,filename:string,pdf:stri
   try{
    const response=await fetch('https://api.resend.com/emails',{
     method:'POST',headers:{Authorization:'Bearer '+config.apiKey,'Content-Type':'application/json','Idempotency-Key':'agreement-'+id+'-'+index},
-    body:JSON.stringify({from:config.from,to:[recipient],subject:'Your signed GroomPro agreement',
+    body:JSON.stringify({from:config.from,to:[recipient],subject:'Your signed PoodleMeIn agreement',
      text:'Your signed agreement is attached.',attachments:[{filename,content:pdf}]}),
     signal:AbortSignal.timeout(12000),
    });

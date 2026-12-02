@@ -3,6 +3,11 @@ const shellKey = '/__groompro_offline_shell';
 const staticAsset = url => url.origin === self.location.origin &&
   (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') || url.pathname === '/manifest.webmanifest');
 
+async function appDocument(response) {
+  return response.ok && !response.redirected && response.headers.get('content-type')?.includes('text/html') &&
+    (await response.clone().text()).includes('id="groompro-install-capture"');
+}
+
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
@@ -23,7 +28,7 @@ self.addEventListener('message', event => {
     const url = new URL(event.source.url);
     if (url.pathname !== '/' && url.pathname !== '/customer-forms') return;
     const response = await fetch(url, { cache: 'no-store' });
-    if (response.ok && !response.redirected && response.headers.get('content-type')?.includes('text/html')) {
+    if (await appDocument(response)) {
       const cache = await caches.open(cacheName);
       await cache.put(url.pathname === '/' ? shellKey : '/customer-forms', response);
       event.source.postMessage({ type: 'shell-ready' });
@@ -39,12 +44,20 @@ self.addEventListener('fetch', event => {
   if (!navigation && !staticAsset(url)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
+    const key = navigation ? (url.pathname === '/' ? shellKey : '/customer-forms') : request;
     try {
       const response = await fetch(request);
-      if (response.ok && !response.redirected) await cache.put(navigation ? (url.pathname === '/' ? shellKey : '/customer-forms') : request, response.clone());
+      if (response.status >= 500 || response.status === 408) return await cache.match(key) || response;
+      if (navigation && response.ok && !response.redirected && !await appDocument(response)) {
+        const html = await response.clone().text();
+        if (/<(?:title|h1)[^>]*>[^<]*(?:bad gateway|service unavailable|gateway time.?out|temporarily unavailable|internal server error)/i.test(html))
+          return await cache.match(key) || response;
+        return response;
+      }
+      if (response.ok && !response.redirected && (navigation || !response.headers.get('content-type')?.includes('text/html'))) await cache.put(key, response.clone());
       return response;
     } catch {
-      return await cache.match(navigation ? (url.pathname === '/' ? shellKey : '/customer-forms') : request) || Response.error();
+      return await cache.match(key) || Response.error();
     }
   })());
 });

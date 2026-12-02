@@ -140,7 +140,7 @@ export async function startPhoneVerification(tenantId:string,input:string,entry?
  });
  const response=await fetch('https://api.twilio.com/2010-04-01/Accounts/'+sms.accountSid+'/Messages.json',{
   method:'POST',headers:{Authorization:'Basic '+Buffer.from(sms.accountSid+':'+sms.authToken).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},
-  body:new URLSearchParams({To:'+1'+normalized,From:sms.from,Body:'Your GroomPro verification code is '+pin+'. It expires in 10 minutes.'}),
+  body:new URLSearchParams({To:'+1'+normalized,From:sms.from,Body:'Your PoodleMeIn verification code is '+pin+'. It expires in 10 minutes.'}),
   signal:AbortSignal.timeout(10000),
  });
  if(!response.ok)throw agreementError('The verification text could not be sent. Ask the shop for help.');

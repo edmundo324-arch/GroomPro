@@ -9,7 +9,7 @@ import { attendingPets } from '@/src/lib/appointment-pets';
 import { lineStartsKey } from '@/src/lib/line-time-store';
 import { customerReferrals } from '@/src/lib/customer-referrals';
 import { plannedSettingKey } from '@/src/lib/planned-package-store';
-import { pickupCallAction, pickupCallTime, pickupContacts, pickupContactAction, recordedPickupContact } from '@/src/lib/pickup-call';
+import { pickupCallAction, pickupCallTime, firstTicketMessageAt,pickupContacts, pickupContactAction, recordedPickupContact } from '@/src/lib/pickup-call';
 
 async function snapshot(request: NextRequest) {
   const tenantId = request.headers.get('x-tenant-id') || request.cookies.get('groompro_tenant')?.value || process.env.GROOMPRO_DEV_TENANT_ID || '';
@@ -76,7 +76,7 @@ async function snapshot(request: NextRequest) {
     const call=latestCall.get(ticket.id);
     return {...attendingPets(ticket),lineStarts:values.get(lineStartsKey(ticket.id))||{},plannedAssignments:(values.get(plannedSettingKey(ticket.id)) as {items?:unknown}|undefined)?.items||[],
       pickupCalledAt:pickupCallTime(ticket.pickupAt&&call&&call.occurredAt>=ticket.pickupAt?call:null),
-      ...pickupContacts(ticket.id,ticket.pickupAt,contactsByCustomer.get(ticket.customerId)||[]),...(ticket.pickupAt&&calls.some(c=>c.entityId===ticket.id&&c.action===pickupContactAction&&c.occurredAt>=ticket.pickupAt!&&recordedPickupContact(c))?{readyContacted:true}:{})};
+      firstMessageSentAt:firstTicketMessageAt(ticket.id,contactsByCustomer.get(ticket.customerId)||[]),...pickupContacts(ticket.id,ticket.pickupAt,contactsByCustomer.get(ticket.customerId)||[]),...(ticket.pickupAt&&calls.some(c=>c.entityId===ticket.id&&c.action===pickupContactAction&&c.occurredAt>=ticket.pickupAt!&&recordedPickupContact(c))?{readyContacted:true}:{})};
   });
   return NextResponse.json({
     scope: { tenantId, locationId, employeeId: session.user.id },

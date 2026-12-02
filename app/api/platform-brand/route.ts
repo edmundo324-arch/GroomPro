@@ -6,8 +6,8 @@ import { withRequestPolicy } from '@/src/lib/request-policy';
 const id = 'groompro-platform-brand';
 async function read() {
   const row = await db.tenantSetting.findUnique({ where: { id }, select: { value: true } });
-  const name = (row?.value as { name?: string } | null)?.name || 'GroomPro Suite';
-  return NextResponse.json({ name }, { headers: { 'Cache-Control': 'no-store' } });
+  const name = (row?.value as { name?: string } | null)?.name || 'PoodleMeIn';
+  return NextResponse.json({ name: /^(GroomPro|GroomPro Suite)$/i.test(name) ? "PoodleMeIn" : name }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 async function save(request: NextRequest) {

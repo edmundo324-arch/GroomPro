@@ -107,7 +107,7 @@ export async function POST(r:NextRequest){
     const response=await createTicket(new NextRequest(new URL('/api/tickets',r.url),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customerId:profile.id,petIds:selection.petIds,lines:selection.inputs,scheduledStart:b.start,bookingSource:'ONLINE'})}),{tenantId,locationId,customerId:profile.id,selections,resourceKey:String(b.resourceKey||''),requestId:String(b.requestId||''),durationMin:b.durationMin,subtotalCents:b.subtotalCents});
     const result=await response.json();if(!response.ok)return reply({error:result.error||'That appointment could not be booked. Choose another time.'},response.status);
     // The appointment is already saved. A follow-up tracking failure must not tell the customer that booking failed.
-    if(b.attemptId)try{await recordBookingActivity(tenantId,profile.id,locationId,String(b.attemptId),true,'TIME_SELECTED',completedChoices,undefined,result.ticket.id)}catch{console.error('GroomPro: saved booking follow-up tracking could not be completed.');}
+    if(b.attemptId)try{await recordBookingActivity(tenantId,profile.id,locationId,String(b.attemptId),true,'TIME_SELECTED',completedChoices,undefined,result.ticket.id)}catch{console.error('PoodleMeIn: saved booking follow-up tracking could not be completed.');}
     return reply({appointment:{id:result.ticket.id,orderNumber:result.ticket.orderNumber,status:result.ticket.status,bookingDecision:result.ticket.bookingDecision}});
    }
    if(b.action==='cancel'){

@@ -25,7 +25,7 @@ export const preparedImportLabels = {
 const sections: Record<string, [label: string, description: string, keywords: string]> = {
  'workflow/care-instructions':['Seven-stage care','Edit your shop’s care practices and customer explanations for each stage.','seven step stages acclimation prep chillax splash drying hairdo instructions'],
  'workflow/helpful-hints':['Helpful hints','Show or hide floating field explanations.','help hints question marks popup tooltip explanations highlight color colour'],
-  'visual-layouts': ['Visual module settings', 'Preview and customize how GroomPro screens are arranged and labeled.', 'layout labels colors preview customize module layouts'],
+  'visual-layouts': ['Visual module settings', 'Preview and customize how PoodleMeIn screens are arranged and labeled.', 'layout labels colors preview customize module layouts'],
   workflow: ['Calendar & workflow', 'Find appointment appearance, booking rules, and ticket layout.', 'calendar appointment workflow employee appearance customization my appearance personalization'],
   'workflow/appearance': ['Appointment appearance', 'Choose, arrange and emphasize appointment details; set shared colors, borders and gradients.', 'status service colors colours contrast factory reset manufacturer colors gradient strength copy appearance border thickness arrival order number priority appointment content details fields visible hide show schedule time bold reorder line'],
   'workflow/popup': ['Popup content', 'Choose the details shown in a Calendar appointment preview and put them in order.', 'hover popup pet weight breed VIP preview arrival order priority scheduled time position bold'],
@@ -72,7 +72,7 @@ const sections: Record<string, [label: string, description: string, keywords: st
   communications: ['Communications', 'Manage the HeyRosie connection and its settings.', 'rosie phone integration'],
   data: ['Data & integrations', 'Find file imports, the 123Pet connection, and the starter library.', 'migration data upload'],
   'data/imports': ['Import & migration', 'Stage and review files or open the prepared data loader.', 'data migration files'],
-  'data/123pet': ['123Pet connection', 'Configure the connection between GroomPro and 123Pet.', 'daysmart connector sync'],
+  'data/123pet': ['123Pet connection', 'Configure the connection between PoodleMeIn and 123Pet.', 'daysmart connector sync'],
   'data/library': ['Starter library', 'Browse available starter packages.', 'catalog starter grooming package'],
   'administration/devices': ['Device access', 'Choose how the owner verifies additional devices.', 'device verification email password owner'],
   administration: ['Access & subscription', 'Find business access settings and subscription plans.', 'roles permissions plans'],
@@ -109,7 +109,7 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
   },
   {
     path: ticketPath, title: 'Package item deletion',
-    description: 'Choose whether GroomPro asks about the discount when staff remove a service from a package.',
+    description: 'Choose whether PoodleMeIn asks about the discount when staff remove a service from a package.',
     keywords: 'package remove delete service keep price keep discount remove discount',
     access: 'admin', anchor: 'pos-package-deletion', steps: ['Package item deletion'],
   },
@@ -181,7 +181,7 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
   },
   {
     path: ['administration', 'access'], title: 'Product name',
-    description: 'Change the GroomPro name displayed in the app header.',
+    description: 'Change the PoodleMeIn name displayed in the app header.',
     keywords: 'rename groompro branding brand displayed business app name logo',
     access: 'owner', anchor: 'product-name', steps: ['Product name'],
   },
@@ -190,13 +190,13 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
     description: 'Set up a business, its first location, and its owner’s sign-in.',
     keywords: 'create pilot business tenant new add business access controls platform access',
     aliases: ['new', 'new tenant', 'new business'],
-    access: 'platform', anchor: 'create-pilot-business', steps: ['GroomPro platform access controls', 'Create business'],
+    access: 'platform', anchor: 'create-pilot-business', steps: ['PoodleMeIn platform access controls', 'Create business'],
   },
   {
-    path: ['administration', 'subscription'], title: 'GroomPro platform access controls',
+    path: ['administration', 'subscription'], title: 'PoodleMeIn platform access controls',
     description: 'See your current business, open another business, or manage business and employee access.',
     keywords: 'business access control controls platform owner developer manage tenant switch open business back to groompro return home developer workspace',
-    access: 'platform', anchor: 'platform-business-controls', steps: ['GroomPro platform access controls'],
+    access: 'platform', anchor: 'platform-business-controls', steps: ['PoodleMeIn platform access controls'],
   },
   {
     path: importPath, title: 'Upload customer, pet, or appointment files',

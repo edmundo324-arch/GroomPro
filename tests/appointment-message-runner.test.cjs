@@ -64,3 +64,19 @@ test('removing the editor from a subscription resumes the original review wordin
  const f=fixture({revision:1,campaigns:[campaign]},false);f.ticket.status='CLOSED';f.ticket.closedAt=new Date();f.policy.reviewLink='https://review.example';f.lifecycle([{kind:'REVIEW',at:f.ticket.closedAt}]);
  await f.api.runAppointmentMessages();assert.equal(f.sent.length,2);assert.ok(f.sent.every(row=>row.body.includes('review.example')));
 });
+
+test('appointment timer dispatches only eligible visits and never repeats a recorded SMS',async()=>{
+ for(const scenario of ['due','early','checked in','cancelled','rescheduled','reminder']){
+  const reminder=scenario==='reminder';
+  const campaign={id:'timer',trigger:reminder?'REMINDER':'LATE',timing:{amount:reminder?2:15,unit:reminder?'hours':'minutes'},name:'Visit timer',body:'Visit timer for {pets}',channels:['SMS'],checks:[],activated:'2020-01-01',mode:'both'};
+  const f=fixture({revision:1,campaigns:[campaign]});
+  f.ticket.scheduledStart.setTime(Date.now()+(reminder?119:scenario==='early'?-14:-15)*60000);
+  if(scenario==='checked in')f.ticket.checkedInAt=new Date();
+  if(scenario==='cancelled')f.cancel();
+  if(scenario==='rescheduled')f.move();
+  await f.api.runAppointmentMessages();
+  await f.api.runAppointmentMessages();
+  const messages=f.sent.filter(m=>m.body==='Visit timer for Gizmo');
+  assert.equal(messages.length,scenario==='due'||reminder?1:0,scenario);
+ }
+});

@@ -140,3 +140,5 @@
 .gp-vip-badge-explanation{display:none;position:absolute;top:calc(100% + 4px);right:0;z-index:2;padding:4px 7px;background:#17324d;color:white;border-radius:4px;font-size:12px;line-height:18px;white-space:nowrap;box-shadow:0 2px 5px #0003}
 .gp-hover-vip-status:hover>.gp-vip-badge-explanation,.gp-hover-vip-status:focus-within>.gp-vip-badge-explanation,.gp-vip-badge-explanation[data-open=true]{display:block}
 @media(pointer:coarse){.gp-vip-badge{height:28px}}
+
+.pmi-wordmark{box-sizing:border-box;display:inline-block;vertical-align:middle;width:auto;height:2.25rem;max-width:100%;object-fit:contain;background:#fff;padding:2px 4px;border-radius:4px}.gp-topbar .gp-brand:has(.pmi-wordmark){min-width:48px;line-height:1}

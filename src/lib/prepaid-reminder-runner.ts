@@ -23,7 +23,7 @@ export async function runPrepaidReminders(cursor:PrepaidCursor|null=null){
   try{const p=row.value as any,location=await db.location.findFirst({where:{tenantId,id:p.locationId}});if(!location){last=row.settingKey;continue;}
   const reasons=prepaidReminderDue(p,policy.prepaid,location.timezone,new Date());if(!reasons){last=row.settingKey;continue;}
   const reason=reasons.includes('EXPIRY')?'EXPIRY':'BALANCE';
-  for(const {channel,campaign} of await campaignDeliveries(db,library,tenantId,p.customerId,'PREPAID',policy.channels,new Date(),new Date(),policy)){const id=deliveryId(prepaidReminderId(tenantId,p,reason,channel),campaign);
+  for(const {channel,campaign} of await campaignDeliveries(db,library,tenantId,p.customerId,'PREPAID',policy.channels,new Date(),new Date(),policy,location)){const id=deliveryId(prepaidReminderId(tenantId,p,reason,channel),campaign);
    if(await db.communication.findFirst({where:{tenantId,id:{in:reason==='BALANCE'?[id,deliveryId(prepaidReminderId(tenantId,p,'EXPIRY',channel),campaign)]:[id]}}}))continue;
    const freshRow=await db.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:row.settingKey}}}),fresh=freshRow?.value as any,latest=await readAppointmentMessageSettings(tenantId);
    if(!fresh||fresh.customerId!==p.customerId||fresh.expiresOn!==p.expiresOn||latest.revision!==settings.revision||!latest.policy.enabled||!prepaidReminderDue(fresh,latest.policy.prepaid,location.timezone,new Date())?.includes(reason)||await platformRestriction(tenantId)||!await isFeatureEnabled(tenantId,'MESSAGING'))continue;

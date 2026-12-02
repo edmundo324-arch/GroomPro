@@ -24,7 +24,7 @@ export function GooglePetPhotos({options,name,onSaved}:{options:Options;name:str
     setLink('');
     const account=await request('/account');
     setManager(account.manager);setConnected(account.connected);
-    if(!account.configured){setMessage('Google Photos setup is needed for this GroomPro site. You can still choose a photo file.');return;}
+    if(!account.configured){setMessage('Google Photos setup is needed for this PoodleMeIn site. You can still choose a photo file.');return;}
     if(!account.connected){
       if(!account.manager){setMessage('Ask a business administrator to connect the Google account used for grooming photos.');return;}
       const {url}=await request('/account','POST');

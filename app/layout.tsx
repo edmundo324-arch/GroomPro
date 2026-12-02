@@ -8,7 +8,7 @@ import "./ticket-workspace.css";
 import "./site-areas.css";
 import "./sales-questionnaire.css";
 
-export const metadata: Metadata = { title: "GroomPro Suite", description: "Multi-tenant grooming salon management platform", appleWebApp: {capable:true,title:"GroomPro",statusBarStyle:"default"}, icons:{apple:"/icons/groompro-192.png"} };
+export const metadata: Metadata = { title: "PoodleMeIn", description: "Multi-tenant grooming salon management platform", appleWebApp: {capable:true,title:"PoodleMeIn",statusBarStyle:"default"}, icons:{icon:"/icons/poodlemein-32.png",apple:"/icons/poodlemein-180.png"} };
 
 export const viewport: Viewport = {width:"device-width",initialScale:1,themeColor:"#17354d"};
 

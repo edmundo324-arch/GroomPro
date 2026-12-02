@@ -9,7 +9,7 @@ export const canConnect = (role:string) => ['ADMIN','PLATFORM_OWNER','DEVELOPER'
 const where = (tenantId:string) => ({tenantId_settingKey:{tenantId,settingKey}});
 
 function key() {
-  if (!configured()) throw Error('Ask your GroomPro administrator to enable Google Photos for this site.');
+  if (!configured()) throw Error('Ask your PoodleMeIn administrator to enable Google Photos for this site.');
   return createHash('sha256').update('GroomPro Google Photos v1').update(process.env.GOOGLE_PHOTOS_CLIENT_SECRET!).digest();
 }
 export function protect(tenant:string, purpose:string, value:unknown) {

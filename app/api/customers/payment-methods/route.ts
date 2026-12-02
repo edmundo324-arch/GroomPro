@@ -19,7 +19,7 @@ async function handlePolicyPOST(request:NextRequest){
  if(!session)return NextResponse.json({error:"Employee PIN is required."},{status:401});
  try{
   const body=await request.json();const customerId=String(body.customerId||"");const provider=String(body.provider||"CLOVER");const providerPaymentMethodId=String(body.providerPaymentMethodId||"").trim();
-  if(!customerId||!providerPaymentMethodId)return NextResponse.json({error:"A tokenized payment method is required. Raw card numbers are never stored by GroomPro."},{status:400});
+  if(!customerId||!providerPaymentMethodId)return NextResponse.json({error:"A tokenized payment method is required. Raw card numbers are never stored by PoodleMeIn."},{status:400});
   const id=randomUUID();
   await db.$transaction(async tx=>{
    if(body.isDefault!==false)await tx.$executeRaw`UPDATE CustomerPaymentMethod SET isDefault=false WHERE tenantId=${tenantId} AND customerId=${customerId} AND active=true`;

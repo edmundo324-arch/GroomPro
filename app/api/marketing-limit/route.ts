@@ -5,9 +5,9 @@ import {withRequestPolicy} from '@/src/lib/request-policy';
 import {marketingLimit,marketingLimitKey,readMarketingLimit} from '@/src/lib/marketing-limit';
 async function handle(r:NextRequest){
  const session=await platformSession(r);if(!session)return NextResponse.json({error:'Enter your employee PIN to review marketing limits.'},{status:401});
- const tenantId=session.tenantId,canEdit=['PLATFORM_OWNER','DEVELOPER','ADMIN','MANAGER'].includes(session.user.role);
+ const tenantId=session.tenantId,canEdit=session.user.role==='ADMIN';
  if(r.method==='GET')return NextResponse.json({...await readMarketingLimit(db,tenantId),canEdit},{headers:{'Cache-Control':'no-store'}});
- if(!canEdit)return NextResponse.json({error:'An owner or manager must sign in to change marketing limits.'},{status:403});
+ if(!canEdit)return NextResponse.json({error:'Only a shop admin can change the marketing limit.'},{status:403});
  try{const input=marketingLimit(await r.json());const value=await db.$transaction(async tx=>{
   await tx.$queryRaw`SELECT id FROM Tenant WHERE id=${tenantId} FOR UPDATE`;
   const current=await readMarketingLimit(tx,tenantId);if(input.revision!==current.revision)throw Error('These limits changed elsewhere. Reopen them to review the saved choice.');

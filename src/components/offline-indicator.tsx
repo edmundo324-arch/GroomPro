@@ -86,21 +86,21 @@ export function OfflineIndicator({ scope, employeeId }: { scope: string; employe
         <label><input type="checkbox" checked={linkEnabled===linkKey} onChange={e=>{const enabled=e.target.checked;localStorage.setItem(linkKey,enabled?'on':'off');setLinkEnabled(enabled?linkKey:'');}}/> Enable Shop Device Sharing</label>
         {linkEnabled===linkKey&&<div><p role="status">{state.ready?linkStatus:'Preparing local records.'}</p>
           <button type="button" className="gp-btn" disabled={!link.current} onClick={()=>void link.current?.chooseHost()}>Use This Device as Shop Host</button>
-          <p>Connect each device while online on the same Wi-Fi. Keep GroomPro open on the host during an outage.</p></div>}
+          <p>Connect each device while online on the same Wi-Fi. Keep PoodleMeIn open on the host during an outage.</p></div>}
       </fieldset>
-      <p>{pending ? 'These changes are saved on this device until GoDaddy confirms them.' : state.ready ? 'The local records are ready.' : 'Keep GroomPro open online while this device prepares.'}</p>
-      <p>{state.reportSavedAt?`Reporting history is available through the copy saved ${new Date(state.reportSavedAt).toLocaleString()}.`:"Full reporting history has not finished preparing on this device. Keep GroomPro connected to finish; previously opened reports remain available."}</p>
+      <p>{pending ? 'These changes are saved on this device until PoodleMeIn confirms them.' : state.ready ? 'The local records are ready.' : 'Keep PoodleMeIn open online while this device prepares.'}</p>
+      <p>{state.reportSavedAt?`Reporting history is available through the copy saved ${new Date(state.reportSavedAt).toLocaleString()}.`:"Full reporting history has not finished preparing on this device. Keep PoodleMeIn connected to finish; previously opened reports remain available."}</p>
       {state.signInRequired && <p>Sign in as the employee who saved these changes to resume syncing.</p>}
       {issue && <>
-        <p role="alert">{issue.issue}</p>
+        <p role="alert">{issue.issue?.replace(/\b(?:GoDaddy|GroomPro)\b/g,'PoodleMeIn')}</p>
         <details><summary>Saved change</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(JSON.parse(issue.body || '{}'), null, 2)}</pre></details>
-        {issue.cloud != null && <details><summary>Current GoDaddy record</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(issue.cloud, null, 2)}</pre></details>}
+        {issue.cloud != null && <details><summary>Current PoodleMeIn record</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(issue.cloud, null, 2)}</pre></details>}
         <div className="gp-actions">
           {issue.cloud != null && <button className="gp-btn" onClick={() => void reviewOffline(issue.id, 'device')}>Use my changes</button>}
           {issue.attendanceDecision&&<><button className="gp-btn" onClick={()=>void reviewOffline(issue.id,'attendance-send')}>Send new request and sync</button><button className="gp-btn" onClick={()=>void reviewOffline(issue.id,'attendance-skip')}>Sync without sending</button></>}
           {issue.warning && <button className="gp-btn" onClick={() => void reviewOffline(issue.id, 'warning')}>Accept warning and sync</button>}
           <button className="gp-btn" onClick={() => void reviewOffline(issue.id, 'retry')}>Try again</button>
-          <button className="gp-btn" onClick={() => void reviewOffline(issue.id, 'cloud')}>{issue.cloud == null ? 'Set change aside' : 'Keep GoDaddy version'}</button>
+          <button className="gp-btn" onClick={() => void reviewOffline(issue.id, 'cloud')}>{issue.cloud == null ? 'Set change aside' : 'Keep PoodleMeIn version'}</button>
         </div>
       </>}
       {state.archived.length > 0 && <details><summary>Changes set aside on this device ({state.archived.length})</summary>

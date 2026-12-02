@@ -74,15 +74,15 @@ export function SalesQuestionnaire() {
   const tour = personalizedTour(answers, mode);
   return <section id="your-groompro-tour" className="gp-tour" aria-labelledby="gp-tour-title">
     <p className="gp-tour-eyebrow">BUILT AROUND YOUR GROOMING DAY</p>
-    <h2 id="gp-tour-title">Show Me How GroomPro Fits My Business</h2>
+    <h2 id="gp-tour-title">Show Me How PoodleMeIn Fits My Business</h2>
     <p>Tell us how you work and what you want to improve. We’ll organize a sales tour and training outline around your answers.</p>
-    <p className="gp-tour-privacy">No customer details needed. {storageAvailable ? 'Answers stay in this browser tab and are not sent to GroomPro.' : 'This browser cannot save your answers. You can still continue, but refreshing will clear them.'}</p>
+    <p className="gp-tour-privacy">No customer details needed. {storageAvailable ? 'Answers stay in this browser tab and are not sent to PoodleMeIn.' : 'This browser cannot save your answers. You can still continue, but refreshing will clear them.'}</p>
     {!loaded ? <p role="status">Opening Your Questionnaire…</p> : results ? <>
       <div className="gp-tour-results-heading">
         <h3 ref={heading} tabIndex={-1}>{mode === 'sales' ? 'Your Personalized Sales Tour' : 'Your Training Lessons'}</h3>
         <p>{mode === 'sales' ? 'Your priorities come first. Each topic explains why it was included.' : 'Follow the day from booking through checkout, then explore the other topics that fit your business.'}</p>
         {answers.software && <p>Your Current Software: <strong>{answers.software}</strong>. This outline follows the work you selected; it does not assume what your current software can do.</p>}
-        <div className="gp-tour-video-note"><strong>Your Outline Is Ready</strong><p>The planned videos will show actual GroomPro screens with a friendly AI narrator. Videos have not been recorded yet. The topics below show what your tour and lessons will cover.</p></div>
+        <div className="gp-tour-video-note"><strong>Your Outline Is Ready</strong><p>The planned videos will show actual PoodleMeIn screens with a friendly AI narrator. Videos have not been recorded yet. The topics below show what your tour and lessons will cover.</p></div>
       </div>
       <div className="gp-tour-actions" role="group" aria-label="Choose Your Guide">
         <button type="button" aria-pressed={mode === 'sales'} onClick={() => setMode('sales')}>Sales Tour</button>

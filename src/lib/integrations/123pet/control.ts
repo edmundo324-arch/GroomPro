@@ -7,7 +7,7 @@ export function newConnector(tenantId:string,input:any){
  if(!name||name.length>100||!server||server.length>191||!database||database.length>128)throw Error('Enter a connection name, SQL Server and database.');
  const initialSource=input.initialSource??'123PET';
  if(!['123PET','GROOMPRO_DEMO'].includes(initialSource))throw Error('Choose the source for initial setup.');
- if(initialSource==='GROOMPRO_DEMO'&&input.environment!=='TEST')throw Error('GroomPro-first initial setup is available only for a test database.');
+ if(initialSource==='GROOMPRO_DEMO'&&input.environment!=='TEST')throw Error('PoodleMeIn-first initial setup is available only for a test database.');
  const id=randomBytes(16).toString('hex'),secret=randomBytes(32).toString('hex'),now=new Date().toISOString();
  const token=[tenantId,id,secret].map(encodeURIComponent).join('.');
  const config:ConnectorConfig={id,tenantId,name,server,database,environment:input.environment,initialSource,readEnabled:initialSource==='123PET',writeEnabled:false,revoked:false,tokenHash:hashToken(token),createdAt:now,updatedAt:now,status:'Awaiting local connector'};

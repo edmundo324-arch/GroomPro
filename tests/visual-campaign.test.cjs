@@ -33,3 +33,24 @@ test('a future confirmation uses the appointment schedule and skips an already c
  const run=()=>campaignDeliveries(db,{campaigns:[target,campaign]},'business','family','REVIEW',['EMAIL'],now,now,{...policy,confirmationTimes:[{daysBefore:1,time:'09:00'}]});
  assert.equal((await run())[0].campaign.id,draft.id);state={scheduledStart:start.toISOString(),confirmedAt:now.toISOString()};assert.equal((await run())[0].campaign,null);
 });
+
+test('marketing dates and send times use shop time and hold replacements until due',async()=>{
+ const zone={id:'shop',timezone:'America/Chicago'};
+ const schedule={start:'2026-12-02',end:'2026-12-02',mode:'time',time:'07:00',lunchEnd:'13:00'};
+ const campaign={...draft,marketing:true,activated:'2026-11-01',schedule};
+ const run=(at,db={})=>campaignDeliveries(db,{campaigns:[campaign]},'business','family','REVIEW',['EMAIL'],new Date(at),new Date(at),undefined,zone);
+ assert.equal((await run('2026-12-02T05:00Z'))[0].campaign,null);
+ assert.deepEqual(await run('2026-12-02T12:59Z'),[]);
+ assert.equal((await run('2026-12-02T13:00Z'))[0].campaign,campaign);
+ assert.equal((await run('2026-12-03T06:01Z'))[0].campaign,null);
+ Object.assign(schedule,{mode:'lunch',time:'12:00'});
+ assert.equal((await run('2026-12-02T18:15Z'))[0].campaign,campaign);
+ assert.deepEqual(await run('2026-12-02T19:00Z'),[]);
+ schedule.mode='closing';
+ const day={date:schedule.start,open:'08:00',close:'15:00',closed:false};
+ const db={location:{findFirst:async()=>zone},tenantSetting:{findUnique:async({where})=>where.tenantId_settingKey.settingKey.startsWith('SPECIAL_HOURS')?{value:[day]}:null}};
+ assert.deepEqual(await run('2026-12-02T20:59Z',db),[]);
+ assert.equal((await run('2026-12-02T21:00Z',db))[0].campaign,campaign);
+ day.closed=true;assert.deepEqual(await run('2026-12-02T22:00Z',db),[]);
+ assert.throws(()=>editLibrary(emptyLibrary,{action:'save',revision:0,campaign:{...draft,marketing:true,schedule:{...schedule,end:'2026-12-01'}}}),/date range/);
+});

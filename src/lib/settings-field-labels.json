@@ -48,7 +48,7 @@
     "Start With Sample Records From",
     "Subscription plan",
     "Time zone",
-    "Use GroomPro’s Text and Email Connection for This Sample Business",
+    "Use PoodleMeIn’s Text and Email Connection for This Sample Business",
     "Use an offer code"
   ],
   "breeds": [
@@ -57,21 +57,34 @@
     "Search breed dictionary"
   ],
   "campaign-builder": [
+    "Appointment timer amount",
+    "Appointment timer unit",
     "Campaign actions",
     "Campaign details",
     "Campaign name",
     "Campaign to check",
     "Customer activity",
+    "End Date",
+    "Length",
     "Length of time window",
-    "Marketing message · apply the business’s sending limit",
+    "Lunch Ends",
+    "Marketing Schedule",
+    "Marketing message",
+    "Marketing message limit",
     "Match activity",
+    "Maximum messages",
     "Message",
-    "Open campaign",
-    "Start from a message",
+    "Per customer",
+    "Period",
+    "Send",
+    "Send Time",
+    "Start Date",
+    "Start with",
     "Starting event",
+    "Time",
     "Time unit",
     "Time window",
-    "Your campaigns"
+    "Timing"
   ],
   "categories": [
     "Active",
@@ -124,6 +137,7 @@
     "Minutes before showing reminders again",
     "Pickup Message Delay (Minutes)",
     "Ready for Pickup Reminder Interval",
+    "Ready for Pickup popup",
     "Ready for pickup message",
     "Send ready-for-pickup messages",
     "Texted Icon Action"
@@ -377,6 +391,11 @@
     "Search highlight color",
     "Show helpful hints"
   ],
+  "workflow/pet-colors": [
+    "Family pet colors",
+    "Pet",
+    "Preview"
+  ],
   "workflow/popup": [
     "Arrival Order Position",
     "Calendar popup details",
@@ -387,7 +406,11 @@
   ],
   "workflow/profiles": [
     "Customer / Pet Profile Settings",
-    "Show Inactive pets by default"
+    "Customer Permanent Notes",
+    "Grooming Notes",
+    "Pet Permanent Notes",
+    "Show Inactive pets by default",
+    "Today’s Grooming Notes"
   ],
   "workflow/schedule-editor": [
     "Date Format",

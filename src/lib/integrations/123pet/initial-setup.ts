@@ -3,8 +3,8 @@ import {ConnectorConfig} from './control';
 import {randomUUID} from 'node:crypto';
 const key=(id:string)=>'123PET_INITIAL_SETUP:'+id;
 export function assertDemoSource(config:ConnectorConfig){
- if(config.revoked||config.environment!=='TEST'||config.initialSource!=='GROOMPRO_DEMO')throw Error('Choose GroomPro as the initial source on a Test connection.');
- if(config.readEnabled)throw Error('Pause incoming updates before preparing the GroomPro demo.');
+ if(config.revoked||config.environment!=='TEST'||config.initialSource!=='GROOMPRO_DEMO')throw Error('Choose PoodleMeIn as the initial source on a Test connection.');
+ if(config.readEnabled)throw Error('Pause incoming updates before preparing the PoodleMeIn demo.');
 }
 // A consistent snapshot is taken from the server running this code: on GoDaddy,
 // this is GoDaddy's database. There is no localhost or bundled-fixture fallback.
@@ -33,7 +33,7 @@ export async function prepareDemoSnapshot(tx:any,config:ConnectorConfig,actorId:
  for(let i=0;i<chunks.length;i++)await tx.importRecord.create({data:{tenantId,source,entityType:'OUTBOUND_SNAPSHOT',sourceId:jobId+':'+i,payload:{encrypted:(await seal(chunks[i],tenantId, tx)),fingerprint:fingerprint(chunks[i]),state:'PREPARED'}}});
  const state={jobId,state:'PREPARED',counts,chunks:chunks.length,preparedAt:new Date().toISOString(),preparedBy:actorId,source:'THIS_GROOMPRO_SERVER',writesExecuted:0};
  await tx.tenantSetting.upsert({where:{tenantId_settingKey:{tenantId,settingKey:key(config.id)}},create:{tenantId,settingKey:key(config.id),value:state},update:{value:state}});
- await tx.auditEntry.create({data:{tenantId,actorType:'EMPLOYEE',actorUserId:actorId,entityType:'TENANT',entityId:config.id,action:'123PET_DEMO_PREPARED',summary:'Prepared this GroomPro server’s demo records for 123Pet compatibility review; no source writes.',details:{jobId,counts}}});
+ await tx.auditEntry.create({data:{tenantId,actorType:'EMPLOYEE',actorUserId:actorId,entityType:'TENANT',entityId:config.id,action:'123PET_DEMO_PREPARED',summary:'Prepared this PoodleMeIn server’s demo records for 123Pet compatibility review; no source writes.',details:{jobId,counts}}});
  return state;
 }
 export function validateSnapshot(data:any){
@@ -67,7 +67,7 @@ export async function authorizeDemoWrite(tx:any,config:ConnectorConfig,actorId:s
  assertDemoSource(config);
  if(config.server.toLowerCase()!=='desktop-l2j4tsd\\dsi'||config.database!=='OneTwoThreePet')throw Error('Demo writes are restricted to the designated 123Pet sample database.');
  const state=await initialSetupStatus(tx,config);
- if(!state||!['PREPARED','FAILED','VALIDATED'].includes(state.state))throw Error('Prepare the current GoDaddy data first.');
+ if(!state||!['PREPARED','FAILED','VALIDATED'].includes(state.state))throw Error('Prepare the current PoodleMeIn data first.');
  const next={...state,state:'AUTHORIZED',authorizedBy:actorId,authorizedAt:new Date().toISOString(),authorizationExpires:new Date(Date.now()+4*60*60*1000).toISOString()};
  await tx.tenantSetting.update({where:{tenantId_settingKey:{tenantId:config.tenantId,settingKey:key(config.id)}},data:{value:next}});
  await tx.auditEntry.create({data:{tenantId:config.tenantId,actorType:'EMPLOYEE',actorUserId:actorId,entityType:'TENANT',entityId:config.id,action:'123PET_DEMO_WRITE_AUTHORIZED',summary:'Authorized this snapshot to the designated sample 123Pet database; unmatched records retained.',details:{jobId:state.jobId}}});

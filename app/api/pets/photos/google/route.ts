@@ -9,7 +9,7 @@ import {access,protect,openProtected,pickerRequest,selectedImages,imageData} fro
 
 async function handle(r:NextRequest) {
   const employee=await platformSession(r);
-  if(!employee)return NextResponse.json({error:'Sign in to GroomPro first.'},{status:401});
+  if(!employee)return NextResponse.json({error:'Sign in to PoodleMeIn first.'},{status:401});
   try {
     const tenant=employee.tenantId,actor=employee.user.id,input=await r.json();
     const petId=String(input.petId||'');

@@ -22,7 +22,7 @@ async function main(){
  const send=(method,params={})=>new Promise((resolve,reject)=>{const requestId=++id,timer=setTimeout(()=>{pending.delete(requestId);reject(Error(method+' timed out'))},120000);pending.set(requestId,{resolve:r=>{clearTimeout(timer);resolve(r)},reject:e=>{clearTimeout(timer);reject(e)}});socket.send(JSON.stringify({id:requestId,method,params}))});
  const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text+' '+JSON.stringify(r.exceptionDetails.exception));return r.result.value};
  const wait=async expression=>{for(let i=0;i<180;i++){if(await evaluate(expression))return;await pause(500)}throw Error('Page condition timed out: '+expression)};
- const installButton=`[...document.querySelectorAll('button')].find(b=>b.textContent==='Install GroomPro')`;
+ const installButton=`[...document.querySelectorAll('button')].find(b=>b.textContent==='Install PoodleMeIn')`;
  const clickInstall=async()=>{
   await evaluate(`(()=>{const button=${installButton};if(!button.getClientRects().length)document.querySelector('.gp-calendar-overflow')?.click()})()`);
   await wait(`${installButton}.getClientRects().length>0`);

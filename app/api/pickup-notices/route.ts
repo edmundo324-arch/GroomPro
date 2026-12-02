@@ -1,3 +1,4 @@
+import {zonedParts} from '@/src/lib/operating-hours';
 import {deliveryMessage} from '@/src/lib/human-communication';
 import {pickupCallAction,pickupContactAction,recordedPickupContact,pickupContactMethods} from '@/src/lib/pickup-call';
 import {NextRequest,NextResponse} from 'next/server';
@@ -28,8 +29,12 @@ export async function GET(r:NextRequest){
  if((!enabled&&r.nextUrl.searchParams.get('show')!=='1')||!locations.some(l=>l.id===locationId))return reply({enabled,locationId,locations,notices:[]});
  const settings=await readAppointmentMessageSettings(c.tenantId),policy=settings.policy;
  const texting=(await smsConfigured(c.tenantId))&&await isFeatureEnabled(c.tenantId,customerContactFeature);
- const tickets=await db.ticket.findMany({where:{tenantId:c.tenantId,locationId,status:'READY',pickupAt:{not:null},pickupCompletedAt:null},select:{id:true,orderNumber:true,pickupAt:true,pets:{select:{pet:{select:{name:true}}}},customer:{select:{active:true,appointmentSms:true,invalidSmsNumber:true,phones:{where:{smsEnabled:true},select:{id:true}}}}},orderBy:{pickupAt:'desc'},take:100});
- const notices=await Promise.all(tickets.map(async t=>{
+ const todayOnly=policy.pickupNoticesTodayOnly!==false,now=new Date(),zone=locations.find(l=>l.id===locationId)!.timezone;
+ const today=zonedParts(now,zone).date;
+ // Include the entire local day even across a backward clock change. Newest records come first.
+ const pickupRange=todayOnly?{gte:new Date(+now-27*3600000),lte:now}:{not:null};
+ const tickets=await db.ticket.findMany({where:{tenantId:c.tenantId,locationId,status:'READY',pickupAt:pickupRange,pickupCompletedAt:null},select:{id:true,orderNumber:true,pickupAt:true,pets:{select:{pet:{select:{name:true}}}},customer:{select:{active:true,appointmentSms:true,invalidSmsNumber:true,phones:{where:{smsEnabled:true},select:{id:true}}}}},orderBy:{pickupAt:'desc'},take:100});
+ const notices=await Promise.all(tickets.filter(t=>!todayOnly||zonedParts(t.pickupAt!,zone).date===today).map(async t=>{
   const dismissal=(await db.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId:c.tenantId,settingKey:'PICKUP_NOTICE_DISMISSED:'+t.id}}}))?.value as any;
   if(dismissal?.readyAt===t.pickupAt?.toISOString()&&dismissal.locationId===locationId)return null;
   const called=await db.auditEntry.findFirst({where:{tenantId:c.tenantId,entityType:'TICKET',entityId:t.id,action:pickupCallAction,occurredAt:{gte:t.pickupAt!}},select:{id:true}});

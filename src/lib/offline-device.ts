@@ -150,7 +150,7 @@ export function prepareOffline(scope: OfflineScope) {
   return task;
 }
 
-async function projected(active: ActiveDevice, includePeers=false) {
+async function projected(active: ActiveDevice, includePeers=false, bases?: Map<string,any>) {
   const snapshot = await deviceRead<OfflineRecords>(snapshotKey(active.scope));
   if (!snapshot) return null;
   const queue = await deviceRead<OfflineOutbox>(outboxKey(active.scope)) || emptyOutbox();
@@ -173,6 +173,12 @@ async function projected(active: ActiveDevice, includePeers=false) {
   const peerCommands=includePeers?peerEdits(active.scope):[];
   const pending=peerCommands.length?[...new Map([...peerCommands,...queue.pending].map(c=>[c.id,c])).values()].sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id)):queue.pending;
   for (const command of pending) {
+    if (bases) {
+      const action=offlineAction(new URL(command.url,location.origin),command.method,JSON.parse(command.body));
+      if(action?.target?.entity==='ticket' && !bases.has(action.target.id)){
+        bases.set(action.target.id,structuredClone(findRecord(snapshot,'ticket',action.target.id)));
+      }
+    }
     try { projectOffline(snapshot, command); } catch { /* Keep the original command available for review. */ }
   }
   return { snapshot, queue };
@@ -217,7 +223,7 @@ async function saveOnDevice(active: ActiveDevice, url: URL, method: string, raw:
   const data = await projected(active);
   if (!data) {
     if (live) return fetch(url, live);
-    return json({ error: 'Open GroomPro online to prepare this device for offline work.' }, 409);
+    return json({ error: 'Open PoodleMeIn online to prepare this device for offline work.' }, 409);
   }
   const target = action.target;
   const record = target && findRecord(data.snapshot, target.entity, target.id);
@@ -396,35 +402,59 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
   }
   if (offline) return localRead();
   try {
-    if (!onlineHistory && !['/api/whiteboard','/api/tickets/tips'].includes(url.pathname) && !url.pathname.startsWith('/api/employee/')) {
-      const device = await activeDevice();
-      const queue = device && await deviceRead<OfflineOutbox>(outboxKey(device.scope));
-      if (queue?.pending.length && device) {
-        const result = await localRead();
-        if (result.ok) return result;
-      }
+    const board=url.pathname==='/api/whiteboard';
+    const calendar=url.pathname==='/api/calendar';
+    const device=await activeDevice();
+    const queue=device && await deviceRead<OfflineOutbox>(outboxKey(device.scope));
+    const revision=identityRevision;
+    const detailId=/^\/api\/tickets\/([^/]+)$/.exec(url.pathname)?.[1];
+    const ticketDetail=detailId && queue?.pending.length && device &&
+      (await deviceRead<OfflineRecords>(snapshotKey(device.scope)))?.tickets.some(ticket=>ticket.id===detailId);
+    const liveTickets=board||calendar||ticketDetail;
+    if (!liveTickets && !onlineHistory && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
+      const result=await localRead();
+      if(result.ok)return result;
     }
-    const response = await fetch(input, init);
-    if(response.ok && (url.pathname==='/api/whiteboard' || url.pathname==='/api/tickets/tips' && url.searchParams.has('ticketId'))){
-      const device=await activeDevice();
-      const queue=device && await deviceRead<OfflineOutbox>(outboxKey(device.scope));
-      if(device && queue?.pending.length){
-        const revision=identityRevision;
-        const state=await projected(device);
+    const response=await fetch(input,liveTickets?{...init,cache:'no-store'}:init);
+    if(response.status===404 && detailId && queue?.pending.some(command=>offlineRecordId(command.id)===detailId)){
+      const local=await localRead();
+      if(local.ok)return local;
+    }
+    if(response.ok && device && queue?.pending.length && (liveTickets || url.pathname==='/api/tickets/tips' && url.searchParams.has('ticketId'))){
+        const bases=new Map<string,any>();
+        const state=await projected(device,false,bases);
         if(revision!==identityRevision || url.searchParams.has("locationId") && url.searchParams.get("locationId")!==device.scope.locationId)return response;
         const pending=pendingReportTickets(state);
         if(pending.length && state){
           const result=await response.clone().json();
-          if(url.pathname==='/api/whiteboard'){
-            const staff=new Map<string,any>(result.employees.map((e:any)=>[e.id,e]));
-            result.tickets=result.tickets.map((row:any)=>{
-              const local=pending.find(t=>t.id===row.id);
-              if(!local)return row;
-              return {...row,status:local.status,checkedInAt:local.checkedInAt,arrivalPriority:local.arrivalPriority??local.localArrivalOrder,pets:local.pets,
-                lines:local.lines.map((line:any)=>({...line,pet:local.pets.find((p:any)=>p.petId===line.petId)?.pet||line.pet,assignedUser:staff.get(line.assignedUserId)||null}))};
-            });
+          // Apply only fields edited on this device. A queued note or service edit must
+          // never replace a coworker's confirmed check-in or renumber their arrival.
+          const merge=(row:any)=>{
+            const local=pending.find(ticket=>ticket.id===row.id),base=bases.get(row.id);
+            if(!local||!base)return row;
+            const merged={...row};
+            for(const key of Object.keys(local)){
+              if(key!=='updatedAt' && JSON.stringify(local[key])!==JSON.stringify(base[key]))merged[key]=local[key];
+            }
+            if(local.arrivalPriorityPending && merged.checkedInAt && !row.checkedInAt)merged.arrivalPriority=local.localArrivalOrder;
+            if(board && merged.lines!==row.lines){
+              const staff=new Map(result.employees.map((e:any)=>[e.id,e]));
+              merged.lines=merged.lines.map((line:any)=>({...line,pet:merged.pets.find((p:any)=>p.petId===line.petId)?.pet||line.pet,assignedUser:staff.get(line.assignedUserId)||null}));
+            }
+            return merged;
+          };
+          if(calendar){
+            const localRows=offlineReadRecords(state.snapshot,url).tickets as any[];
+            const inRange=new Set(localRows.map(t=>t.id));
+            const existing=new Set(result.tickets.map((t:any)=>t.id));
+            const moved=(t:any)=>{const base=bases.get(t.id);return !base || base.scheduledStart!==t.scheduledStart || JSON.stringify(base.lineStarts)!==JSON.stringify(t.lineStarts)};
+            const movedIds=new Set(pending.filter(moved).map(t=>t.id));
+            result.tickets=result.tickets.filter((t:any)=>!movedIds.has(t.id)||inRange.has(t.id)).map(merge)
+              .concat(localRows.filter(t=>movedIds.has(t.id)&&!existing.has(t.id)));
             return json(result);
           }
+          if(board)return json({...result,tickets:result.tickets.map(merge)});
+          if(ticketDetail && result.ticket)return json({...result,ticket:merge(result.ticket)});
           const local=pending.find(t=>t.id===url.searchParams.get('ticketId'));
           if(local){
             const team=tipTeam(local.lines,local.plannedAssignments||[]);
@@ -434,7 +464,6 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
             return json({...result,employees,team,workedUserIds:team.map(t=>t.userId),dogs:dogTipTeams(local.lines,local.plannedAssignments||[])});
           }
         }
-      }
     }
     if(response.ok&&url.pathname==='/api/reports'){
       const device=await activeDevice();const revision=identityRevision;

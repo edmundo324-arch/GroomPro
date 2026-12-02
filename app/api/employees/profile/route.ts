@@ -15,7 +15,7 @@ async function handleGET(request:NextRequest){
  if(!id)return NextResponse.json({error:'Choose an employee.'},{status:400});
  const employee=await db.user.findFirst({where:{tenantId,id},select:{id:true,role:true,...employeeProfileSelect}});
  if(!employee)return NextResponse.json({error:'Employee not found.'},{status:404});
- if(!canManageRole(session.user.role,employee.role)||(!isPlatformRole(session.user.role)&&await platformRestriction(tenantId,id)))return NextResponse.json({error:'This account is managed by GroomPro support.'},{status:403});
+ if(!canManageRole(session.user.role,employee.role)||(!isPlatformRole(session.user.role)&&await platformRestriction(tenantId,id)))return NextResponse.json({error:'This account is managed by PoodleMeIn support.'},{status:403});
  const row=await db.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:employeeHrKey(id)}}}),raw=(row?.value||{}) as Record<string,unknown>;
  const hr=Object.fromEntries(employeeHrFields.map(key=>[key,typeof raw[key]==='string'?raw[key]:null]));
  return NextResponse.json({employee:{id:employee.id,...Object.fromEntries(employeeProfileFields.map(key=>[key,employee[key]])),hr}},{headers:{'Cache-Control':'no-store'}});

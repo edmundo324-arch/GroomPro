@@ -50,9 +50,9 @@ export async function receiveTicketBundle(tx:any,tenantId:string,connectorId:str
   const id=targetId||'sync_'+fingerprint([tenantId,source,entityType,sourceId]).slice(0,40);
   const include={lines:true,pets:true,payments:true};
   const current=await tx.ticket.findFirst({where:{id,tenantId},include});
-  if(targetId&&!current)throw Error('The linked GroomPro ticket was removed.');
+  if(targetId&&!current)throw Error('The linked PoodleMeIn ticket was removed.');
   if(current){
-   if(!previous?.payload?.nativeSnapshot||fingerprint(snapshot(current))!==fingerprint((await unseal(previous.payload.nativeSnapshot,tenantId, tx))))throw Error('GroomPro changed this ticket; review both versions before applying source changes.');
+   if(!previous?.payload?.nativeSnapshot||fingerprint(snapshot(current))!==fingerprint((await unseal(previous.payload.nativeSnapshot,tenantId, tx))))throw Error('PoodleMeIn changed this ticket; review both versions before applying source changes.');
    const old=(await unseal(previous.payload.lastApplied||previous.payload.encrypted,tenantId, tx)) as any;
    if(current.customerId!==mapped.data.customerId)throw Error('Changing a ticket customer requires ownership review.');
    const oldKeys=new Set(old.rows.map((r:any)=>String(r.fldPK))),newKeys=new Set(bundle.rows.map((r:any)=>String(r.fldPK)));

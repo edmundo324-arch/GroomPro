@@ -76,9 +76,9 @@ export async function receivePackageBundle(tx:any,tenantId:string,connectorId:st
   const basePriceCents=convert(bundle.summary.fldRetail,{target:'price',kind:'money'});
   if(typeof name!=='string'||!name||name.length>191||typeof basePriceCents!=='number'||basePriceCents<0)throw Error('The package needs a valid name and price.');
   data={name,description,basePriceCents,active:bundle.summary.fldInactive==null||!convert(bundle.summary.fldInactive,{target:'inactive',kind:'bool'})};
-  if(targetId&&!current)throw Error('The linked GroomPro package was removed.');
-  if(current&&(!previous?.payload?.nativeSnapshot||fingerprint(nativePackage(current))!==fingerprint((await unseal(previous.payload.nativeSnapshot,tenantId, tx)))))throw Error('GroomPro changed this package. Review both versions.');
-  if(!current&&await tx.package.findFirst({where:{tenantId,name},select:{id:true}}))throw Error('A GroomPro package with this name already exists. Review before linking.');
+  if(targetId&&!current)throw Error('The linked PoodleMeIn package was removed.');
+  if(current&&(!previous?.payload?.nativeSnapshot||fingerprint(nativePackage(current))!==fingerprint((await unseal(previous.payload.nativeSnapshot,tenantId, tx)))))throw Error('PoodleMeIn changed this package. Review both versions.');
+  if(!current&&await tx.package.findFirst({where:{tenantId,name},select:{id:true}}))throw Error('A PoodleMeIn package with this name already exists. Review before linking.');
   const mapped=await mappedItems(tx,tenantId,source,id,bundle.rows,bundle.serviceKeys);
   if(current?.items.some((item:any)=>!mapped.some(next=>next.id===item.id)))throw Error('An included service was removed in 123Pet. Review the package before updating.');
   items=mapped;

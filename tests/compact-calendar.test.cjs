@@ -31,7 +31,7 @@ test('factory hides redundant Calendar heading and new-ticket button; tenants ma
 test('Calendar renders date/search/clear and overflow without the redundant heading or new-ticket button',()=>{
  const {CalendarWorkspace}=require('../src/components/calendar-workspace.tsx');
  const html=renderToStaticMarkup(React.createElement(CalendarWorkspace,{onNewTicket:()=>{},onOpenTicket:()=>{}}));
- for(const label of ['Calendar date','Search calendar','Calendar options','To Whiteboard','Time Block','Clear','Install GroomPro'])assert.ok(html.includes(label),label);
+ for(const label of ['Calendar date','Search calendar','Calendar options','To Whiteboard','Time Block','Clear','Install PoodleMeIn'])assert.ok(html.includes(label),label);
  assert.doesNotMatch(html,/>Refresh</);assert.doesNotMatch(html,/>New POS Ticket</);assert.doesNotMatch(html,/<h1/);
 });
 test('installed launch uses a stable root without preview tokens and supplies valid PNG icons',async()=>{

@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     if(hostRoute.kind==='unknown')return NextResponse.json({code:'BUSINESS_HOST_ROUTING',error:'This business address is not configured.'},{status:404,headers});
     if(hostRoute.kind==='business'){
       const tenant=await db.tenant.findUnique({where:{id:hostRoute.tenantId},select:{id:true,name:true}});
-      if(!tenant)return NextResponse.json({code:'BUSINESS_HOST_ROUTING',error:'This business address is not available. Contact GroomPro support.'},{status:404,headers});
+      if(!tenant)return NextResponse.json({code:'BUSINESS_HOST_ROUTING',error:'This business address is not available. Contact PoodleMeIn support.'},{status:404,headers});
       const response=NextResponse.json({setupRequired:false,setupSecretConfigured,tenant},{headers});
       response.cookies.set(businessCookie,tenant.id,{...contextCookieOptions(),maxAge:60*60*24*30});return response;
     }
@@ -24,14 +24,14 @@ export async function GET(request: NextRequest) {
     // A single-business installation can restore its cookie on a new browser.
     // Multiple businesses require explicit context; never select the first.
     if (!tenant && tenants.length === 1) tenant = tenants[0];
-    if (!tenant) return NextResponse.json({error:"Select the business for this installation before opening GroomPro.",setupRequired:false,setupSecretConfigured},{status:409,headers});
+    if (!tenant) return NextResponse.json({error:"Select the business for this installation before opening PoodleMeIn.",setupRequired:false,setupSecretConfigured},{status:409,headers});
     const response = NextResponse.json({setupRequired:false,setupSecretConfigured,tenant},{headers});
     response.cookies.set(businessCookie,tenant.id,{...contextCookieOptions(),maxAge:60*60*24*30});
     return response;
   } catch (error) {
     const diagnostic = databaseFailure(error);
     console.error("Business lookup failed.", diagnostic);
-    return NextResponse.json({diagnostic,error:"GroomPro could not connect to its business database. Check the deployment logs."},{status:503,headers});
+    return NextResponse.json({diagnostic,error:"PoodleMeIn could not connect to its business database. Check the deployment logs."},{status:503,headers});
   }
 }
 

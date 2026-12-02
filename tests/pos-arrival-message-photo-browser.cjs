@@ -112,6 +112,17 @@ async function main(){
   assert.equal(await evaluate("document.querySelector('.gp-pos-arrival').innerText.trim()"),'');
   assert.equal(await evaluate(`document.querySelector('[aria-label="Arrival priority"]').value`),'7');
   assert.equal(await evaluate("document.querySelector('.gp-ticket-titlebar').innerText.includes('#575')"),false);
+  await remount({arrivalPriority:7,firstMessageSentAt:'2026-11-27T15:01:00Z',pickupTextedAt:'2026-11-27T16:15:00Z'});
+  for(const width of [320,390]){
+   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:false});
+   const layout=await evaluate(`(()=>{
+    const rect=sel=>document.querySelector(sel).getBoundingClientRect();
+    const arrival=rect('.gp-pos-arrival'),close=rect('[aria-label="Dismiss POS Ticket"]'),menu=rect('[aria-label="Ticket actions"]'),msg=rect('[aria-label="Texted"]'),group=rect('.gp-pos-visit-stamps');
+    return {above:arrival.bottom<=menu.top,closeRight:close.x>=arrival.right-1,menuRight:menu.x>=msg.right-1,stampVisible:msg.right<=group.right+1,stamp:document.querySelector('[aria-label="Texted"] time')?.dateTime};
+   })()`);
+   assert.deepEqual(layout,{above:true,closeRight:true,menuRight:true,stampVisible:true,stamp:'2026-11-27T15:01:00Z'},'Phone layout at '+width);
+  }
+  await screenshot('phone-header-first-message');
   await click('[aria-label="Ticket actions"]');await wait("document.querySelector('.gp-menu-ticket-number')?.innerText.includes('#575')");
   const rows=await evaluate("Array.from(document.querySelectorAll('.gp-pos-stamp-action'),b=>b.getBoundingClientRect().y)");
   assert.equal(rows.length,4);assert.ok(Math.max(...rows)-Math.min(...rows)<4);

@@ -6,6 +6,14 @@ export function pickupCallTime(entry:{details:unknown;occurredAt:Date}|null){
  return typeof at==='string'&&Number.isFinite(Date.parse(at))?at:entry.occurredAt.toISOString();
 }
 
+export function firstTicketMessageAt(ticketId:string,communications:readonly {ticketId:string|null;sentAt:Date|null;channel:string}[]){
+ let first:Date|null=null;
+ for(const message of communications){
+  if(message.ticketId===ticketId&&message.sentAt&&['SMS','EMAIL'].includes(message.channel)&&(!first||message.sentAt<first))first=message.sentAt;
+ }
+ return first;
+}
+
 export function pickupContacts<T extends {ticketId:string|null;subject:string|null;sentAt:Date|null;channel:string}>(
  ticketId:string,pickupAt:Date|string|null|undefined,communications:readonly T[],
 ){

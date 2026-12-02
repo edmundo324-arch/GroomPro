@@ -7,3 +7,10 @@ test('shop clock stays at 9 AM across daylight saving; morning requests never fo
 test('customer website uses a public secure origin, never a private preview capability',()=>{const {messagePublicOrigin}=require('../src/lib/appointment-message-policy.ts');assert.equal(messagePublicOrigin('https://groompro.example/'),'https://groompro.example');for(const url of ['http://groompro.example','https://localhost','https://groompro.example/?shareToken=secret','https://user:pass@groompro.example','https://groompro.example/other'])assert.throws(()=>messagePublicOrigin(url));});
 
 test('pickup notices snooze defaults to five minutes and retains the tenant choice',()=>{const old={...d};delete old.pickupNoticeSnoozeMinutes;assert.equal(appointmentMessagePolicy(old).pickupNoticeSnoozeMinutes,5);assert.equal(appointmentMessagePolicy({...d,pickupNoticeSnoozeMinutes:12}).pickupNoticeSnoozeMinutes,12);assert.equal(appointmentMessagePolicy({...d,pickupNoticeSnoozeMinutes:0}).pickupNoticeSnoozeMinutes,0);for(const value of [-1,1.5,1441])assert.throws(()=>appointmentMessagePolicy({...d,pickupNoticeSnoozeMinutes:value}),/reminder interval/);});
+
+test('pickup popup defaults existing and new shops to today and saves all days',()=>{
+ const legacy={...d};delete legacy.pickupNoticesTodayOnly;
+ assert.equal(d.pickupNoticesTodayOnly,true);
+ assert.equal(appointmentMessagePolicy(legacy).pickupNoticesTodayOnly,true);
+ assert.equal(appointmentMessagePolicy({...d,pickupNoticesTodayOnly:false}).pickupNoticesTodayOnly,false);
+});

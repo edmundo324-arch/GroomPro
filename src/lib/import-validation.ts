@@ -10,10 +10,10 @@ export function validateImportMapping(mapping: Record<string, string>) {
     const target = destination.trim();
     if (!source || !target) continue;
     if (!allowed.has(target as ImportFieldKey)) {
-      errors.push(`"${sourceHeader}" maps to an unknown GroomPro field.`);
+      errors.push(`"${sourceHeader}" maps to an unknown PoodleMeIn field.`);
       continue;
     }
-    if (used.has(target)) errors.push(`The GroomPro field "${CUSTOMER_IMPORT_FIELDS[target as ImportFieldKey].label}" is mapped more than once.`);
+    if (used.has(target)) errors.push(`The PoodleMeIn field "${CUSTOMER_IMPORT_FIELDS[target as ImportFieldKey].label}" is mapped more than once.`);
     used.add(target);
   }
   const keys = Object.values(mapping).filter(Boolean) as ImportFieldKey[];

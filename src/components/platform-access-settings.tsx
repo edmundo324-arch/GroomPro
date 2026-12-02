@@ -90,9 +90,9 @@ export function PlatformAccessSettings({initiallyOpen=false}:{initiallyOpen?:boo
   });
  }
  return <details className="gp-platform-access" open={initiallyOpen||undefined}>
-  <summary data-settings-target="platform-business-controls">GroomPro platform access controls</summary>
+  <summary data-settings-target="platform-business-controls">PoodleMeIn platform access controls</summary>
   <p><strong>Current business</strong> {data?.tenants.find(item=>item.id===data.currentTenantId)?.name||'—'}</p>
-  {data?.canReturnHome&&<button type="button" className="gp-btn primary" disabled={busy} onClick={()=>void backToGroomPro()}>Back to GroomPro</button>}
+  {data?.canReturnHome&&<button type="button" className="gp-btn primary" disabled={busy} onClick={()=>void backToGroomPro()}>Back to PoodleMeIn</button>}
   <details ref={createSection} className="gp-platform-task">
    <summary data-settings-target="create-pilot-business">Create business</summary>
    <form className="gp-platform-form" onSubmit={e=>{e.preventDefault();void createBusiness()}}>
@@ -102,7 +102,7 @@ export function PlatformAccessSettings({initiallyOpen=false}:{initiallyOpen?:boo
      <label>Location name<input required maxLength={100} value={business.location} onChange={e=>setBusiness({...business,location:e.target.value})}/></label>
      <label>Time zone<input required value={business.timezone} onChange={e=>setBusiness({...business,timezone:e.target.value})}/></label>
     </fieldset>
-    <label>Start With Sample Records From<select value={business.sampleSourceId} onChange={e=>setBusiness({...business,sampleSourceId:e.target.value})}><option value="">Empty Business</option>{data?.tenants.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>{business.sampleSourceId&&<p>Copies customers, dogs, appointments, history, catalog, employees and business settings. Set fresh employee PINs before testing. Automatic message preferences stay on as configured. Your GroomPro Owner/Developer access remains available through Open Business. Use your own phone and email for message tests.</p>}<label><input type="checkbox" checked={business.shareMessageConnection} onChange={e=>setBusiness({...business,shareMessageConnection:e.target.checked})}/>Use GroomPro’s Text and Email Connection for This Sample Business</label><p>A business-specific sending number and email connection will take priority when configured.</p><BusinessOwnerFields owner={owner} onChange={setOwner}/>
+    <label>Start With Sample Records From<select value={business.sampleSourceId} onChange={e=>setBusiness({...business,sampleSourceId:e.target.value})}><option value="">Empty Business</option>{data?.tenants.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>{business.sampleSourceId&&<p>Copies customers, dogs, appointments, history, catalog, employees and business settings. Set fresh employee PINs before testing. Automatic message preferences stay on as configured. Your PoodleMeIn Owner/Developer access remains available through Open Business. Use your own phone and email for message tests.</p>}<label><input type="checkbox" checked={business.shareMessageConnection} onChange={e=>setBusiness({...business,shareMessageConnection:e.target.checked})}/>Use PoodleMeIn’s Text and Email Connection for This Sample Business</label><p>A business-specific sending number and email connection will take priority when configured.</p><BusinessOwnerFields owner={owner} onChange={setOwner}/>
     <button type="submit" className="gp-btn primary" disabled={busy||!business.name.trim()||!business.location.trim()||!business.timezone.trim()||!validOwner(owner)}>Create business</button>
     {message('create')}
    </form>

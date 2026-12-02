@@ -70,7 +70,7 @@ function AgreementSettings({tenantId,initial,onSaved,onClose,available}:{tenantI
    </div>
   </fieldset>
   {config.channels.includes('tablet')&&<div className="gp-agreement-field-label"><label><input type="checkbox" checked={config.tabletVerifyExisting===true} onChange={e=>setConfig({...config,tabletVerifyExisting:e.target.checked})}/> Text code needed for existing profiles</label>
-   <AgreementHelp label="Text code needed for existing profiles">When a customer enters a phone number that matches a saved profile on the shop tablet, GroomPro texts them a code before showing their saved details.</AgreementHelp></div>}
+   <AgreementHelp label="Text code needed for existing profiles">When a customer enters a phone number that matches a saved profile on the shop tablet, PoodleMeIn texts them a code before showing their saved details.</AgreementHelp></div>}
   <AgreementField label="Shop email for signed copies" help="Enter the shop email address that should receive a PDF copy of each signed agreement.">
    {id=><input id={id} type="email" value={config.shopEmail} onChange={e=>setConfig({...config,shopEmail:e.target.value})}/>}
   </AgreementField>

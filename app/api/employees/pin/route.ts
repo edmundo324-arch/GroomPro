@@ -19,7 +19,7 @@ async function handle(r:NextRequest){
   const user=await db.user.findFirst({where:{id,tenantId}});if(!user)throw Error('Employee not found.');
   if(!canManageRole(actor.user.role,user.role))throw Error('Only a Platform Owner can manage Owner credentials; Developer credentials require platform authority.');
   if(b.action==='REMOVE'&&id===actor.user.id)throw Error('Another owner or Developer must remove your sign-in PIN.');
-  if(!isPlatformRole(actor.user.role)&&await platformRestriction(tenantId,id))throw Error('This account is managed by GroomPro support.');
+  if(!isPlatformRole(actor.user.role)&&await platformRestriction(tenantId,id))throw Error('This account is managed by PoodleMeIn support.');
   const home=isPlatformRole(user.role)?await platformHome(db,user):null;
   if(isPlatformRole(user.role)&&home?.role!==user.role)throw Error('This platform account is unavailable.');
   if(b.action==='REMOVE'&&home&&home.id!==id)throw Error('Open the original business to remove this platform PIN.');

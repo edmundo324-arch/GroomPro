@@ -19,12 +19,12 @@ export async function requestRuleRetry(client:any,tenantId:string,userId:string,
   const rule=meta&&(await tx.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:'CUSTOM_RULE:'+meta.ruleId}}}))?.value;
   if(!meta?.revision||rule?.state!=='ACTIVE'||rule.revision!==meta.revision)throw Error('This rule has changed or its original version is unavailable. Review the customer’s conversation before sending a new message.');
   const mapped=(await tx.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:'CUSTOM_RULE_RETRY_BASE:'+communicationId}}}))?.value,baseId=mapped?.baseId||communicationId,where={tenantId_settingKey:{tenantId,settingKey:key(baseId)}},existing=(await tx.tenantSetting.findUnique({where}))?.value;
-  if(existing&&existing.previousId===communicationId)return {message:'A retry is already requested. GroomPro will check that the message is still needed before sending.'};
+  if(existing&&existing.previousId===communicationId)return {message:'A retry is already requested. PoodleMeIn will check that the message is still needed before sending.'};
   if(existing&&existing.attemptId!==communicationId)throw Error('A newer attempt exists. Refresh the activity list to review its result.');
   const attemptId='rule_retry_'+randomUUID(),value={baseId,attemptId,previousId:communicationId,customerId:message.customerId,ruleId:rule.id,revision:rule.revision,requestedAt:new Date().toISOString(),requestedBy:userId};
   await tx.tenantSetting.upsert({where,create:{tenantId,settingKey:where.tenantId_settingKey.settingKey,value},update:{value}});
   await tx.tenantSetting.create({data:{tenantId,settingKey:'CUSTOM_RULE_RETRY_BASE:'+attemptId,value:{baseId}}});
   await tx.auditEntry.create({data:{tenantId,customerId:message.customerId,actorType:'EMPLOYEE',actorUserId:userId,entityType:'CUSTOMER',entityId:message.customerId,action:'CUSTOM_RULE_RETRY_REQUESTED',summary:'Requested retry of a failed custom message.',details:value}});
-  return {message:'Retry requested. GroomPro will check the current rule, customer details and whether the message is still needed before sending.'};
+  return {message:'Retry requested. PoodleMeIn will check the current rule, customer details and whether the message is still needed before sending.'};
  });
 }

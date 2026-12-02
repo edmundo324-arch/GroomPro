@@ -14,7 +14,7 @@ import {businessOwnerInput,businessOwnerKey,currentBusinessSession,openBusinessS
 async function handle(r:NextRequest){
  const actor=await platformSession(r);
  if(!actor)return NextResponse.json({error:'Employee PIN is required.'},{status:401});
- if(!isPlatformAdmin(actor))return NextResponse.json({error:'GroomPro developer access is required.'},{status:403});
+ if(!isPlatformAdmin(actor))return NextResponse.json({error:'PoodleMeIn developer access is required.'},{status:403});
  if(r.method==='GET'){
   const tenantId=r.nextUrl.searchParams.get('tenantId');
   const tenants=await db.tenant.findMany({select:{id:true,name:true},orderBy:{name:'asc'}});

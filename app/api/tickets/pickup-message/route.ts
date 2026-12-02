@@ -55,8 +55,8 @@ async function handle(r:NextRequest){
  if(b.action==='SEND'&&await db.communication.findUnique({where:{id:'manual_'+id},select:{id:true}}))return reply({message:'A pickup text is already recorded for this completion. No additional text was sent.',deliveryStatus:'SENT'});
  let result;
  if(b.action==='RECORD'){
-  const communication=await db.communication.upsert({where:{id:'manual_'+id},create:{id:'manual_'+id,tenantId,customerId:ticket.customerId,ticketId:ticket.id,channel:'SMS',direction:'OUTBOUND',toAddress:phone.number,subject:'Ready for pickup',body:'Staff recorded a pickup text sent outside GroomPro.',deliveryStatus:'SENT',sentAt:new Date()},update:{}});
-  result={communication,message:'Pickup text record saved. No new text was sent by GroomPro.'};
+  const communication=await db.communication.upsert({where:{id:'manual_'+id},create:{id:'manual_'+id,tenantId,customerId:ticket.customerId,ticketId:ticket.id,channel:'SMS',direction:'OUTBOUND',toAddress:phone.number,subject:'Ready for pickup',body:'Staff recorded a pickup text sent outside PoodleMeIn.',deliveryStatus:'SENT',sentAt:new Date()},update:{}});
+  result={communication,message:'Pickup text record saved. No new text was sent by PoodleMeIn.'};
  }else{
  const digits=normalizePhone(phone.number),expectedPhone=phone.number.trim().startsWith('+')?'+'+phone.number.replace(/\D/g,''):digits.length===10?'+1'+digits:'+'+digits;
  result=await sendCustomerSms({tenantId,customerId:ticket.customerId,ticketId:ticket.id,phoneId:phone.id,body:String(b.body||''),subject:'Ready for pickup',operation:{id,expectedPhone}});

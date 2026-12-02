@@ -9,6 +9,6 @@ export async function returnToGroomPro(tryKeepSignIn:boolean){
  const reset=await fetch('/api/setup/context',{method:'POST'});
  if(!reset.ok){
   const data=await reset.json().catch(()=>null);
-  throw Error(data?.error||'Could not return to GroomPro. Try again.');
+  throw Error(data?.error||'Could not return to PoodleMeIn. Try again.');
  }
 }

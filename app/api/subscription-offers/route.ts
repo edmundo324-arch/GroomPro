@@ -24,7 +24,7 @@ async function handle(req:NextRequest){
  const row=await tx.tenantSetting.findUnique({where:{id:catalogId}});
  const offer=(row?.value as unknown as SalesCatalog)?.offers.find(o=>o.code===String(b.code).trim().toUpperCase()&&o.active);
  const plan=offer&&await tx.subscriptionPlan.findUnique({where:{code:offer.plan}});
- if(!offer||!plan?.active)throw Error('This offer code is unavailable. Check the code with GroomPro.');
+ if(!offer||!plan?.active)throw Error('This offer code is unavailable. Check the code with PoodleMeIn.');
  const quote={revision:(row!.value as unknown as SalesCatalog).revision,offer,planName:plan.name,regularCents:plan.monthlyCents};
  if(b.action==='QUOTE')return {quote};
  if(b.revision!==(row!.value as unknown as SalesCatalog).revision||b.regularCents!==plan.monthlyCents)throw Error('The offer changed. Review the price again.');

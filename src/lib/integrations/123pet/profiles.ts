@@ -47,11 +47,11 @@ export async function projectProfile(tx:any,tenantId:string,source:string,table:
   existingPhones=await tx.customerPhone.findMany({where:{tenantId,customerId:targetId}});
   const previousPhones=previous?.payload?.phones?(await unseal(previous.payload.phones,tenantId, tx)):[];
   if(previousPhones.some((p:any)=>!phones.some(n=>n.normalized===p.normalized)||!existingPhones.some(n=>n.normalized===p.normalized)))return {state:'REVIEW',reason:'A phone was removed or changed; retain existing contacts until reviewed.'};
-  for(const phone of phones){const owner=await tx.customerPhone.findFirst({where:{tenantId,normalized:phone.normalized}});if(owner&&owner.customerId!==targetId)return {state:'REVIEW',reason:'A source phone belongs to another GroomPro customer. Review ownership.'}}
+  for(const phone of phones){const owner=await tx.customerPhone.findFirst({where:{tenantId,normalized:phone.normalized}});if(owner&&owner.customerId!==targetId)return {state:'REVIEW',reason:'A source phone belongs to another PoodleMeIn customer. Review ownership.'}}
  }
  const baseline=previous?.payload?.projected?(await unseal(previous.payload.projected,tenantId, tx)):null;
  if(current&&!baseline)return {state:'REVIEW',reason:'Existing record requires an explicit source match.'};
- if(!current&&previous?.targetId)return {state:'REVIEW',reason:'Linked record was removed in GroomPro.'};
+ if(!current&&previous?.targetId)return {state:'REVIEW',reason:'Linked record was removed in PoodleMeIn.'};
  if(current&&model==='pet'&&current.customerId!==data.customerId)return {state:'REVIEW',reason:'Pet ownership changed; review is required.'};
  if(current){const fields=conflictingFields(current,baseline,data);if(fields.length)return {state:'CONFLICT',reason:'Both systems changed this profile.',conflictFields:fields};}
  if(!current&&model==='customer'&&data.email&&await tx.customer.findFirst({where:{tenantId,email:data.email}}))return {state:'REVIEW',reason:'An existing customer shares this email. Link the source record before importing.'};

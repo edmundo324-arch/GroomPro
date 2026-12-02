@@ -115,7 +115,7 @@ export async function POST(request:NextRequest){
     // Keep credentials and database details out of both the response and logs.
     const code=typeof (error as any)?.code==='string'&&(error as any).code.match(/^(P\d{4}|E[A-Z_]+)$/)?(error as any).code:'UNEXPECTED';
     console.error('Employee sign-in failed',{code});
-    return NextResponse.json({error:'GroomPro could not finish checking employee access. Wait a moment and try again. If this continues, ask GroomPro support to check the sign-in service.',code:'SIGN_IN_UNAVAILABLE'},{status:503,headers:{'Cache-Control':'no-store'}});
+    return NextResponse.json({error:'PoodleMeIn could not finish checking employee access. Wait a moment and try again. If this continues, ask PoodleMeIn support to check the sign-in service.',code:'SIGN_IN_UNAVAILABLE'},{status:503,headers:{'Cache-Control':'no-store'}});
   }
 }
 

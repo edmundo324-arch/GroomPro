@@ -298,7 +298,7 @@ export function CustomerAgreementForm(){
   {station&&syncIssue&&<p role="alert">A saved intake needs staff review before syncing.</p>}
   {station&&stage==='phone'&&!!syncIssue&&!offline&&<button type="button" className="gp-btn" onClick={()=>void action(async()=>{
    const response=await fetch('/api/customer-agreement/staff',{cache:'no-store'});
-   if(!response.ok||(await response.json()).tenantId!==connection.current.tenant)throw Error('Sign in as an owner or manager in GroomPro to review saved intakes.');
+   if(!response.ok||(await response.json()).tenantId!==connection.current.tenant)throw Error('Sign in as an owner or manager in PoodleMeIn to review saved intakes.');
    setReviewItems((await readTabletQueue(connection.current.tenant)||[]).filter(item=>item.issue));setReviewing(true);
   })}>Review saved intakes</button>}
   {reviewing&&<section><h2>Saved intakes</h2>{reviewItems.map(item=><div key={item.id}><p>{item.issue}</p><button type="button" className="gp-btn" onClick={()=>{

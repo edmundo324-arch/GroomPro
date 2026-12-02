@@ -52,7 +52,7 @@ export async function sendDeviceCode(input:unknown){
   await tx.tenantSetting.create({data:{tenantId,settingKey:challengeKey(token),value:{email,emailProof:true,allowedTenantIds:businesses.map(b=>b.id),codeHash:hash(token+':'+code),expiresAt:now+600000,attempts:0,verified:false}}});
  });
  try{
-  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+config.apiKey,'Content-Type':'application/json','Idempotency-Key':'device-'+token},body:JSON.stringify({from:config.from,to:[email],subject:'Verify your GroomPro device',text:`Your verification code is ${code}. It expires in 10 minutes. Use it only on the device you are setting up. If you did not request this code, do not share it.`}),signal:AbortSignal.timeout(12000)});
+  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+config.apiKey,'Content-Type':'application/json','Idempotency-Key':'device-'+token},body:JSON.stringify({from:config.from,to:[email],subject:'Verify your PoodleMeIn device',text:`Your verification code is ${code}. It expires in 10 minutes. Use it only on the device you are setting up. If you did not request this code, do not share it.`}),signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw Error();
  }catch{throw fail('We could not confirm the verification email was sent. Check your inbox before requesting another code.');}
  return token;

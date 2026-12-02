@@ -23,6 +23,6 @@ export async function linkReviewedRecord(tx:any,tenantId:string,connectorId:stri
  const existing=await tx.importRecord.findFirst({where:{tenantId,source,entityType:record.entityType,targetId,NOT:{id:record.id}}});
  if(existing)throw Error('That record is already linked to another 123Pet record.');
  await tx.importRecord.update({where:{id:record.id},data:{targetId,payload:{...payload,state:'APPLIED',reason:null,mappingOnly:true}}});
- await tx.auditEntry.create({data:{tenantId,actorType:'EMPLOYEE',actorUserId,entityType:'TENANT',entityId:connectorId,action:'SOURCE_RECORD_LINKED',summary:'Linked a reviewed 123Pet record without replacing its GroomPro details or access.',details:{recordId,targetId,entityType:record.entityType}}});
+ await tx.auditEntry.create({data:{tenantId,actorType:'EMPLOYEE',actorUserId,entityType:'TENANT',entityId:connectorId,action:'SOURCE_RECORD_LINKED',summary:'Linked a reviewed 123Pet record without replacing its PoodleMeIn details or access.',details:{recordId,targetId,entityType:record.entityType}}});
  return {linked:true};
 }

@@ -58,7 +58,7 @@ export async function replayOffline(request: NextRequest, tenantId: string, empl
         const record = await currentRecord(tx, tenantId, locationId, target);
         if (!record || metadata.live !== true && offlineRecordVersion(record) !== metadata.version) {
           throw new Rejected(NextResponse.json({
-            error: 'This record changed on GoDaddy. Your device changes are still saved.',
+            error: 'This record changed on PoodleMeIn. Your device changes are still saved.',
             offlineConflict: true, cloud: record,
           }, { status: 409 }));
         }
@@ -100,6 +100,6 @@ export async function replayOffline(request: NextRequest, tenantId: string, empl
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 45000 });
   } catch (error) {
     if (error instanceof Rejected) return error.response;
-    return NextResponse.json({ error: 'GoDaddy could not confirm this save. GroomPro will retry it.' }, { status: 503 });
+    return NextResponse.json({ error: 'PoodleMeIn could not confirm this save. PoodleMeIn will retry it.' }, { status: 503 });
   }
 }

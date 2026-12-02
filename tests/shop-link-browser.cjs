@@ -62,6 +62,11 @@ async function client(){
    if(path==='/api/pets/colors')return Response.json({colors:{}});
    return orig(url,init);
  };
+ if(role==='peer'){
+   const edit={...window.__scope,id:'local-review',createdAt:Date.now(),method:'PATCH',url:'/api/tickets/presentation',
+     body:JSON.stringify({ticketId:'fixture-ticket',serviceType:'FW'}),issue:'Review needed'};
+   await window.__deviceStore.deviceUpdate(window.__deviceStore.outboxKey(window.__scope),q=>({...q,pending:[edit]}));
+ }
  window.__openCalendar();
  const calendarText=()=>document.querySelector('.gp-day-appointment')?.textContent||'';
  await wait(()=>calendarText().includes('Gizmo'),'local Calendar before cloud reply');
@@ -72,6 +77,15 @@ async function client(){
  }
  await wait(()=>calendarText().includes('Cloud Gizmo'),'automatic Calendar refresh');
  await wait(()=>priority()==='12','automatic POS update');
+ if(role==='peer'){
+   const upstream=window.fetch;
+   window.fetch=async(input,init)=>new URL(input,location.origin).pathname==='/api/whiteboard' && !init?.method
+     ? Response.json({employees:[],tickets:[{...window.__ticket,status:'CHECKED_IN',checkedInAt:'2026-11-27T15:00:00Z',arrivalPriority:12}]})
+     : upstream(input,init);
+   const board=await (await window.__device.deviceFetch('/api/whiteboard?date=2026-11-27')).json();
+   if(board.tickets[0].arrivalPriority!==12 || !board.tickets[0].checkedInAt || board.tickets[0].status!=='CHECKED_IN')throw Error('Local edit masked remote Whiteboard check-in');
+   window.fetch=upstream;
+ }
  window.__openConnection();
  await wait(()=>!!document.querySelector('.gp-offline-indicator button'),'device connection control');
  document.querySelector('.gp-offline-indicator button').click();

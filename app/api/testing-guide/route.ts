@@ -9,10 +9,10 @@ const reply=(body:object,status=200)=>NextResponse.json(body,{status,headers:{'C
 export const GET=withRequestPolicy(async(r:NextRequest)=>{
  const actor=await platformSession(r);if(!actor)return reply({error:'Employee PIN is required.'},401);
  const platform=isPlatformAdmin(actor),business=await db.tenant.findUnique({where:{id:actor.tenantId},select:{id:true,name:true}});
- const all=r.nextUrl.searchParams.get('all')==='true';if(all&&!platform)return reply({error:'Only GroomPro owner/developer access can review feedback across businesses.'},403);
+ const all=r.nextUrl.searchParams.get('all')==='true';if(all&&!platform)return reply({error:'Only PoodleMeIn owner/developer access can review feedback across businesses.'},403);
  const rows=await db.tenantSetting.findMany({where:{...(all?{}:{tenantId:actor.tenantId}),settingKey:{startsWith:prefix}}});
  const companies=await db.tenant.findMany({where:{id:{in:[...new Set([actor.tenantId,...rows.map(v=>v.tenantId)])]}},select:{id:true,name:true}});
- return reply({businessId:actor.tenantId,businessName:platform&&!businessId(actor.tenantId)?'GroomPro':business?.name||'GroomPro',platform,results:rows.map(row=>({businessId:row.tenantId,businessName:companies.find(c=>c.id===row.tenantId)?.name||'',testId:row.settingKey.slice(prefix.length),...(row.value as object)}))});
+ return reply({businessId:actor.tenantId,businessName:platform&&!businessId(actor.tenantId)?'PoodleMeIn':business?.name||'PoodleMeIn',platform,results:rows.map(row=>({businessId:row.tenantId,businessName:companies.find(c=>c.id===row.tenantId)?.name||'',testId:row.settingKey.slice(prefix.length),...(row.value as object)}))});
 });
 export const PUT=withRequestPolicy(async(r:NextRequest)=>{
  const actor=await platformSession(r);if(!actor)return reply({error:'Employee PIN is required.'},401);
