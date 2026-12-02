@@ -7,3 +7,12 @@ test('sales and administration launch without database bootstrap or duplicate sc
 test('separate test deployments bootstrap only their configured database and do not start sending',()=>{for(const role of ['development','staging']){const f=fixture(false,role);f.children[0].child.emit('exit',0);assert.equal(f.children.length,2);assert.equal(f.loops.length,0);}});
 
 test('failed production preparation never opens the site or starts automatic sending',()=>{const f=fixture();f.children[0].child.emit('exit',0);f.children[1].child.emit('exit',1);assert.equal(f.processMock.exitCode,1);assert.equal(f.children.length,2);assert.equal(f.loops.length,0);});
+
+test('the web process reuses the Linux engine loaded by database bootstrap',()=>{
+ const f=fixture();
+ const path='/app/node_modules/.prisma/client/libquery_engine-linux-musl-openssl-3.0.x.so.node';
+ f.children[0].child.emit('message',{loadedEngine:path});
+ f.children[0].child.emit('exit',0);
+ f.children[1].child.emit('exit',0);
+ assert.equal(f.children[2].env.PRISMA_QUERY_ENGINE_LIBRARY,path);
+});

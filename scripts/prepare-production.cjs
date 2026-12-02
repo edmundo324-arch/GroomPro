@@ -15,7 +15,7 @@ async function waitForInstall() {
   let waiting = false;
   for (;;) {
     try {
-      for (const name of ['@next/env', 'next/dist/bin/next', '@prisma/client', '.prisma/client/default']) require.resolve(name);
+      for (const name of ['@next/env', 'next/dist/bin/next', 'next/dist/compiled/cookie', '@prisma/client', '.prisma/client/default']) require.resolve(name);
       // The placeholder client also resolves during npm install. Only the generated
       // client has our schema. Probe without loading the placeholder into Node's cache.
       require.resolve('.prisma/client/schema.prisma');
@@ -63,9 +63,8 @@ async function prepareBuild(force = false) {
   try {
     if ((!force || waited) && built()) return;
     console.log('GroomPro: preparing the production site before opening it.');
-    // The explicit hosting build repairs dependencies. A startup recovery uses the host installation.
-    if (force) run([process.env.npm_execpath, 'ci', '--include=dev', '--no-audit', '--no-fund']);
-    else await waitForInstall();
+    // The host installs the lockfile before build. A second npm ci can remove files used by a running preview.
+    await waitForInstall();
     run([require.resolve('prisma/build/index.js'), 'generate']);
     run([require.resolve('./build-godaddy-schema-sql.cjs')]);
     run([require.resolve('./index-settings-fields.cjs')]);

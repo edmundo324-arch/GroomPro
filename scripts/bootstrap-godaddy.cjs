@@ -130,6 +130,12 @@ async function main() {
       const { addresses, phones, reenabled } = await applyDemoContacts(db);
       if (addresses || phones || reenabled) console.log(`GroomPro demo contacts: ${addresses} addresses completed, ${phones} phones added, ${reenabled} phones re-enabled.`);
     }
+    if (process.send && process.platform === 'linux') {
+      const loadedEngine = process.report.getReport().sharedObjects.find(file =>
+        path.isAbsolute(file) && /^libquery_engine-.*[.]so[.]node$/.test(path.basename(file)));
+      if (loadedEngine) await new Promise((resolve, reject) =>
+        process.send({loadedEngine}, error => error ? reject(error) : resolve()));
+    }
     console.log(`GroomPro: verified ${count} application tables and all required columns.`);
   } finally { await db.$disconnect(); }
 }

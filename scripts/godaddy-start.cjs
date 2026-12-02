@@ -9,12 +9,6 @@ function main() {
   process.env.NODE_ENV = development ? 'development' : 'production';
   loadEnvironment();
   validateDeployment();
-  // Use the installed Alpine engine even when Next loads a route from a bundled directory.
-  if (!process.env.PRISMA_QUERY_ENGINE_LIBRARY && process.platform === 'linux' &&
-      process.arch === 'x64' && process.versions.openssl.startsWith('3.') &&
-      !process.report.getReport().header.glibcVersionRuntime) {
-    process.env.PRISMA_QUERY_ENGINE_LIBRARY = require.resolve('.prisma/client/libquery_engine-linux-musl-openssl-3.0.x.so.node');
-  }
   if(siteRole()!=='sales')process.env.DATABASE_URL = databaseUrl();
   let child;
   let stopScheduler=()=>{};
@@ -26,8 +20,12 @@ function main() {
     stopScheduler();
     if (child) child.kill(signal);
   });
-  function launch(args, done) {
-    child = spawn(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: process.env });
+  function launch(args, done, bootstrap = false) {
+    child = spawn(process.execPath, args, { cwd: ROOT, stdio: bootstrap ? ['inherit','inherit','inherit','ipc'] : 'inherit', env: process.env });
+    if (bootstrap) child.on('message', message => {
+      if (typeof message?.loadedEngine === 'string' && !process.env.PRISMA_QUERY_ENGINE_LIBRARY)
+        process.env.PRISMA_QUERY_ENGINE_LIBRARY = message.loadedEngine;
+    });
     child.on('error', () => { stopScheduler();console.error('GroomPro: unable to launch runtime.'); process.exitCode = 1; });
     child.on('exit', (code, signal) => {
       stopScheduler();
@@ -45,7 +43,7 @@ function main() {
     launch([require.resolve('./prepare-production.cjs')], serve);
   };
   if(['sales','admin'].includes(siteRole()))startSite(0);
-  else launch([require.resolve('./bootstrap-godaddy.cjs')], startSite);
+  else launch([require.resolve('./bootstrap-godaddy.cjs')], startSite, true);
 }
 if (require.main === module) {
   require('./prepare-production.cjs').waitForInstall().then(main).catch(error => { console.error(error.message); process.exitCode = 1; });

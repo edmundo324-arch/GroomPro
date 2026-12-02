@@ -26,7 +26,7 @@ the one serving the app.
 
 ## Dependency recovery before builds
 
-The hosting build runs a clean installation from the lockfile, generates Prisma
+The hosting install step runs npm ci from the lockfile. The build uses that installation, generates Prisma
 and the SQL bundle, then compiles the production site. Startup waits for the
 hosting installation and checks for the production files before opening the site.
 If those files are missing from the runtime, startup recreates them using the
