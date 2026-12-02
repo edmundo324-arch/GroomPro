@@ -58,13 +58,10 @@ function walk(node,file,route) {
 const entry = path.join(components,'settings.tsx');
 walk(source(entry),entry,[]);
 const catalog = Object.fromEntries(Object.entries(fields).sort().map(([key,values])=>[key,[...values].sort()]));
-const output=JSON.stringify(catalog,null,2)+'\n';
-const destination=path.resolve(components,'../lib/settings-field-labels.json');
+// Older hosted checkouts may have local edits in the two legacy index files.
+// Keep those paths untouched so Git can update an existing deployment in place.
+const destination=path.resolve(components,'../lib/settings-search-labels.json');
+const output=JSON.stringify({fields:catalog,sections:Object.fromEntries(Object.entries(routes).sort())},null,2)+'\n';
 if(process.argv.includes('--check')){
-  if(fs.readFileSync(destination,'utf8')!==output)throw Error('Refresh Settings search labels with node scripts/index-settings-fields.cjs');
+  if(fs.readFileSync(destination,'utf8').replace(/\r\n/g,'\n')!==output)throw Error('Refresh Settings search labels with node scripts/index-settings-fields.cjs');
 }else fs.writeFileSync(destination,output);
-
-const routeFile=path.resolve(components,'../lib/settings-section-labels.json');
-const routeText=JSON.stringify(Object.fromEntries(Object.entries(routes).sort()),null,2)+'\n';
-if(process.argv.includes('--check')){if(fs.readFileSync(routeFile,'utf8')!==routeText)throw Error('Refresh Settings search section labels.');}
-else fs.writeFileSync(routeFile,routeText);

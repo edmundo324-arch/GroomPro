@@ -8,7 +8,7 @@ for(const count of [1,2,3])test(`${count} dogs default selected and package togg
  const pets=Array.from({length:count},(_,i)=>({id:'dog'+i,name:'Dog '+i,active:true}));
  const pkg={id:'package',name:'Groom'};
  const ctx={creating:{current:false},savedId:{current:''},ticketId:'',terminal:false,ticket:{pets:[],lines:[{type:'PRODUCT',description:'Retail',quantity:2}],notes:'Keep me',arrivalPriority:4},catalog:{packages:[pkg],breeds:[],services:[]},customerPets:[],setTicket:f=>{ctx.ticket=typeof f==='function'?f(ctx.ticket):f},setCustomerPets:p=>ctx.customerPets=p,setPackagePet:()=>{},setChoosingCustomer:()=>{},setCustomerQuery:()=>{},setAccount:()=>{},setRewards:()=>{},setPanel:()=>{},setError:v=>{if(v)throw Error(v)},employeeFetch:async()=>({json:async()=>({})}),groomingEligibility:()=>({status:'eligible'}),expandPackage:(p,s,id)=>[{petId:id,packageId:p.id,description:'Prep'},{petId:id,packageId:p.id,description:'Groom'}],packageForPet:()=>pkg};
- Object.assign(ctx,{mounted:{current:true},customerChoiceVersion:{current:0},manualItemsVersion:{current:0},setBookingSeed:()=>{},packageIntents:{current:new Map()},crypto:require('node:crypto')});
+ Object.assign(ctx,{startedPackage:require('../src/lib/package-work.ts').startedPackage,mounted:{current:true},customerChoiceVersion:{current:0},manualItemsVersion:{current:0},setBookingSeed:()=>{},packageIntents:{current:new Map()},crypto:require('node:crypto')});
  vm.createContext(ctx);vm.runInContext(ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,ctx);
  await ctx.chooseCustomer({id:'owner',pets});assert.equal(ctx.ticket.pets.length,count);
  for(const pet of pets)await ctx.addPetPackage(pet,pkg);

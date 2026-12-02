@@ -1,5 +1,5 @@
-import sectionLabels from './settings-section-labels.json';
-import formFields from './settings-field-labels.json';
+import labels from './settings-search-labels.json';
+const {sections:sectionLabels,fields:formFields}=labels;
 import {moduleFields} from './module-field-index';
 export type SettingsSearchEntry = {
   path: string[];

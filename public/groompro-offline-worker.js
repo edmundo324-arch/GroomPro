@@ -47,7 +47,13 @@ self.addEventListener('fetch', event => {
     const key = navigation ? (url.pathname === '/' ? shellKey : '/customer-forms') : request;
     try {
       const response = await fetch(request);
-      if (response.status >= 500 || response.status === 408) return await cache.match(key) || response;
+      if (response.status >= 500 || response.status === 408) {
+        if (response.headers.get('content-type')?.includes('application/json')) {
+          const problem = await response.clone().json().catch(() => null);
+          if (problem?.code === 'BUSINESS_HOST_ROUTING') return response;
+        }
+        return await cache.match(key) || response;
+      }
       if (navigation && response.ok && !response.redirected && !await appDocument(response)) {
         const html = await response.clone().text();
         if (/<(?:title|h1)[^>]*>[^<]*(?:bad gateway|service unavailable|gateway time.?out|temporarily unavailable|internal server error)/i.test(html))

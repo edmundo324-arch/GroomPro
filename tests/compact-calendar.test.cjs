@@ -1,4 +1,5 @@
 require('./load-ts.cjs');
+require.extensions['.css']=m=>{m.exports={}};
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
 require.extensions['.tsx']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
 const {calendarWidth,calendarDeviceKind,employeeCalendarPolicy}=require('../src/lib/calendar-preferences.ts'),{ticketWorkspace}=require('../src/lib/pos-layout.ts');

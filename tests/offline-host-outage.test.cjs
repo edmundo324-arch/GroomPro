@@ -15,6 +15,8 @@ test('closed prepared app reopens on gateway failure; errors never replace the s
  await visit(html(shell));await visit(new Response('app code'),'/_next/static/chunk.js','cors');
  for(const failure of [html('down',503),html('<title>502 Bad Gateway</title>'),new Error('offline')])assert.equal(await (await visit(failure)).text(),shell);
  assert.equal(await (await visit(html('down',502),'/_next/static/chunk.js','cors')).text(),'app code');
+ const routingError=Response.json({code:"BUSINESS_HOST_ROUTING"},{status:503});
+ assert.equal((await visit(routingError)).status,503);
  for(const status of [401,403,404])assert.equal((await visit(html('Access denied',status))).status,status);
  assert.equal((await device()(html('down',503))).status,503);
 });

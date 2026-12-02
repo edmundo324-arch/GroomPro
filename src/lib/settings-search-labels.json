@@ -1,0 +1,528 @@
+{
+  "fields": {
+    "administration/access": [
+      "Business",
+      "Displayed name"
+    ],
+    "administration/devices": [
+      "Additional devices",
+      "Assigned Shop",
+      "Receive Ready for Pick-Up Reminders on This Device"
+    ],
+    "administration/subscription": [
+      "Accept new requests",
+      "Access role",
+      "Build a subscription plan",
+      "Business",
+      "Business access",
+      "Business name",
+      "Business owner",
+      "Duration",
+      "Duration unit",
+      "Employee",
+      "Employee access",
+      "Employee access enabled",
+      "First location",
+      "First name",
+      "Highest subscription level",
+      "How the offer is priced",
+      "Included modules",
+      "Last name",
+      "Location name",
+      "Monthly add-ons",
+      "Monthly price ($)",
+      "New PIN (blank keeps the current PIN)",
+      "Offer code",
+      "Offer code to redeem",
+      "Offer name",
+      "Offer to edit",
+      "Open a business",
+      "Owner email",
+      "Owner email for new devices",
+      "Plan code",
+      "Plan name",
+      "Plan to edit",
+      "Promotional price",
+      "Reason for changing employee access",
+      "Sales offers",
+      "Sign-in PIN",
+      "Start With Sample Records From",
+      "Subscription plan",
+      "Time zone",
+      "Use PoodleMeIn’s Text and Email Connection for This Sample Business",
+      "Use an offer code"
+    ],
+    "breeds": [
+      "Aliases (comma separated)",
+      "Customer-facing name",
+      "Search breed dictionary"
+    ],
+    "campaign-builder": [
+      "Appointment timer amount",
+      "Appointment timer unit",
+      "Campaign actions",
+      "Campaign details",
+      "Campaign name",
+      "Campaign to check",
+      "Customer activity",
+      "End Date",
+      "Length",
+      "Length of time window",
+      "Lunch Ends",
+      "Marketing Schedule",
+      "Marketing message",
+      "Marketing message limit",
+      "Match activity",
+      "Maximum messages",
+      "Message",
+      "Per customer",
+      "Period",
+      "Send",
+      "Send Time",
+      "Start Date",
+      "Start with",
+      "Starting event",
+      "Time",
+      "Time unit",
+      "Time window",
+      "Timing"
+    ],
+    "categories": [
+      "Active",
+      "Available for new assignments",
+      "Category name",
+      "Channel",
+      "Grooming field",
+      "Instructions",
+      "Message",
+      "Name",
+      "Products"
+    ],
+    "communications/automatic": [
+      "Are you on your way?",
+      "Ask staff about a new confirmation when moving a confirmed appointment",
+      "Confirmation request",
+      "Customer website address",
+      "Customer-selected reminder",
+      "Days before appointment",
+      "No-show and cancellation fee reminder",
+      "Repeat confirmation requests",
+      "Send at",
+      "Send automatic appointment messages"
+    ],
+    "communications/birthdays": [
+      "Birthday message time",
+      "Birthday messages",
+      "February 29 in non-leap years",
+      "Send customer birthday wishes",
+      "Send pet birthday wishes"
+    ],
+    "communications/changes": [
+      "Appointment cancelled",
+      "Appointment changed",
+      "Send appointment changes and cancellations"
+    ],
+    "communications/conversations": [
+      "AI replies and requested follow-ups",
+      "Conversation follow-up time",
+      "Customer conversations",
+      "When a customer says “next month”"
+    ],
+    "communications/marketing": [
+      "Marketing message limit",
+      "Maximum messages",
+      "Per customer",
+      "Period"
+    ],
+    "communications/pickup": [
+      "Minutes before showing reminders again",
+      "Pickup Message Delay (Minutes)",
+      "Ready for Pickup Reminder Interval",
+      "Ready for Pickup popup",
+      "Ready for pickup message",
+      "Send ready-for-pickup messages",
+      "Texted Icon Action"
+    ],
+    "communications/prepaid": [
+      "Days before expiration",
+      "Prepaid package reminders",
+      "Prepaid reminder time",
+      "Prepaid reminder wording",
+      "Send prepaid package reminders",
+      "Visits remaining"
+    ],
+    "communications/rebooking": [
+      "Rebooking invitation",
+      "Send rebooking invitations"
+    ],
+    "communications/replies": [
+      "Answer simple appointment date/time questions",
+      "Appointment-details reply wording",
+      "Replies about appointment dates and times"
+    ],
+    "communications/reports": [
+      "Report card message wording",
+      "Report cards at closing",
+      "When a ticket closes"
+    ],
+    "communications/reviews": [
+      "Customer review link",
+      "Review request",
+      "Send review requests at ticket closing"
+    ],
+    "communications/rules": [
+      "Attendance condition",
+      "Existing matching records",
+      "Future appointment condition",
+      "Promotional message",
+      "Recent rule activity",
+      "Replace closing message",
+      "Rule event",
+      "Rule name",
+      "Rule priority",
+      "Saved rule",
+      "VIP condition",
+      "Wait in minutes"
+    ],
+    "communications/templates": [
+      "Active",
+      "Channel",
+      "Grooming field",
+      "Instructions",
+      "Message",
+      "Name",
+      "Products"
+    ],
+    "communications/vaccinations": [
+      "Remind customers about expiring vaccination records",
+      "Vaccination expiration reminders",
+      "Vaccination reminder time",
+      "Vaccination reminder wording",
+      "Weeks before expiration"
+    ],
+    "data/123pet": [
+      "Connection name",
+      "Database",
+      "Environment",
+      "Initial data source",
+      "New connector credential",
+      "Read from 123Pet",
+      "SQL Server"
+    ],
+    "data/imports": [
+      "Behavior",
+      "Date format",
+      "Entity",
+      "Existing GroomPro record ID",
+      "Filter source fields",
+      "Include dataset",
+      "Prepared data scope",
+      "Related import files",
+      "Shop receiving imported customers",
+      "Source ID to match",
+      "Source namespace",
+      "Source row number",
+      "Source timestamp timezone",
+      "Stable source ID",
+      "· $"
+    ],
+    "data/library": [
+      "Collection",
+      "Destination business",
+      "Library collection name"
+    ],
+    "locations": [
+      "Location"
+    ],
+    "locations/hours": [
+      "Closed",
+      "Special date"
+    ],
+    "locations/sharing": [
+      "Customer assignments",
+      "Destination shop",
+      "Move customers from",
+      "New group name",
+      "Shops that share customers",
+      "Use sharing groups"
+    ],
+    "payroll": [
+      "Pay Method Assignment",
+      "Shared Pay Method"
+    ],
+    "pricing": [
+      "Where Should These Changes Apply?"
+    ],
+    "rewards/portal": [
+      "Booking window (days)",
+      "Business logo",
+      "Button color",
+      "Cancellation notice",
+      "Customer cancellation warning",
+      "Customer portal & cancellation notice",
+      "Customer portal appearance",
+      "Customer portal link",
+      "Enable online services by class",
+      "Minimum booking notice (hours)",
+      "Missing or expired records",
+      "New class name",
+      "Notice unit",
+      "Online booking approval",
+      "Online start times every (minutes)",
+      "Online-booking classes",
+      "Required vaccine names",
+      "Services and packages offered online",
+      "Shop for the portal link",
+      "Unfinished booking follow-up (minutes)",
+      "Vaccination records for booking",
+      "Website booking code",
+      "Website booking link",
+      "Welcome message"
+    ],
+    "rewards/promotions": [
+      "Active VIP membership required",
+      "Available for use",
+      "Coupon code",
+      "Coupon code (optional)",
+      "Customer tag required",
+      "Discount type",
+      "Eligible items",
+      "Ends on (optional)",
+      "Fixed-dollar scope",
+      "Name",
+      "Promotion",
+      "Promotion end date",
+      "Promotion name",
+      "Promotion start date",
+      "Rebooking discount deadlines",
+      "Starts on (optional)"
+    ],
+    "rewards/referrals": [
+      "Credit ($)",
+      "Enable referral rewards",
+      "Free item",
+      "Portal invitation",
+      "Refer-A-Friend",
+      "Referral invitation wording",
+      "Reward type",
+      "Show invitation when customers book"
+    ],
+    "rewards/stored-value": [
+      "Allow cash refunds",
+      "Allow gift card refunds",
+      "Allow prepaid package refunds",
+      "Gift card and prepaid refund rules",
+      "Refund method"
+    ],
+    "sales-tax": [
+      "Calculate Tax Automatically on Open Tickets",
+      "Sales Tax Rate (%)"
+    ],
+    "tips": [
+      "Service Type"
+    ],
+    "workflow": [
+      "Customize",
+      "Permitted roles"
+    ],
+    "workflow/appearance": [
+      "1. Appearance you are editing",
+      "2. Copy an existing appearance",
+      "Appearance service type",
+      "Appearance status",
+      "Appointment Details",
+      "Appointment Presentation",
+      "Appointment Preview",
+      "Arrange Selected Details",
+      "Bold",
+      "Border thickness",
+      "Border thickness px",
+      "Color code",
+      "Color coverage at the end · %",
+      "Color coverage at the start · %",
+      "Copy from service type",
+      "Copy from status",
+      "Line",
+      "New customer · no completed grooming visit in months",
+      "Service type",
+      "Starts at",
+      "Status",
+      "Use gradient",
+      "· workflow stage"
+    ],
+    "workflow/authorization": [
+      "Employee authorization",
+      "Inactivity minutes",
+      "Require manager approval for commission qualification changes"
+    ],
+    "workflow/billing": [
+      "VIP billing choices"
+    ],
+    "workflow/booking": [
+      "Appointment warnings & history",
+      "Default Appointment Timing",
+      "History presentation",
+      "Look for",
+      "Remember warning window position",
+      "Warn about appointment spacing and overlaps",
+      "Warn when a pet has no veterinarian information",
+      "Warn when the gap exceeds (days)"
+    ],
+    "workflow/business-hours-rule": [
+      "Appointment start times",
+      "Require appointments to start during business hours"
+    ],
+    "workflow/calendar-preferences": [
+      "Calendar lanes and device settings",
+      "Calendar rule device",
+      "Calendar rule group",
+      "Calendar rule group name",
+      "Calendar rule width",
+      "Remember",
+      "Remember each employee’s Calendar width on each device"
+    ],
+    "workflow/care-instructions": [
+      "Customer explanation",
+      "Seven-stage care instructions",
+      "Staff instructions"
+    ],
+    "workflow/helpful-hints": [
+      "Helpful hints",
+      "Highlight color",
+      "Search highlight color",
+      "Show helpful hints"
+    ],
+    "workflow/pet-colors": [
+      "Family pet colors",
+      "Pet",
+      "Preview"
+    ],
+    "workflow/popup": [
+      "Arrival Order Position",
+      "Calendar popup details",
+      "Find popup information",
+      "Order of additional details",
+      "Preview with my business data",
+      "Show short labels in the popup"
+    ],
+    "workflow/profiles": [
+      "Customer / Pet Profile Settings",
+      "Customer Permanent Notes",
+      "Grooming Notes",
+      "Pet Permanent Notes",
+      "Show Inactive pets by default",
+      "Today’s Grooming Notes"
+    ],
+    "workflow/schedule-editor": [
+      "Date Format",
+      "Schedule Editor"
+    ],
+    "workflow/ticket-layout": [
+      "All",
+      "Allow independent planned employees for each package. Default: one planned employee per dog.",
+      "Amount ($)",
+      "Arrival order",
+      "Assignment and tax defaults",
+      "Booking resource",
+      "Calendar controls",
+      "Calendar coverage ranges",
+      "Calendar sidebar",
+      "Checked in —",
+      "Date",
+      "Default tax rate (%)",
+      "Developer typeset size",
+      "Dog",
+      "Dog for added item",
+      "Find Items by Name or Description",
+      "Follow Calendar &amp; Tickets",
+      "Keep Ticket in View",
+      "Last five saved ticket layouts",
+      "Layout",
+      "Open ticket visibility",
+      "POS pet icon library",
+      "Package item deletion",
+      "Payment Type",
+      "Pickup completed —",
+      "Ready for pickup —",
+      "Sales Tax ($)",
+      "Search Items",
+      "Search Offer Today",
+      "Search items",
+      "Service type",
+      "Show All",
+      "Show Calendar heading",
+      "Show New POS Ticket button (empty Calendar slots also create tickets)",
+      "Show collapsible desktop sidebar",
+      "Status",
+      "Time",
+      "Timing",
+      "Tip ($)",
+      "Use ticket colors in the POS header",
+      "When removing one service from a package"
+    ],
+    "workflow/whiteboard": [
+      "Bather also dries the dog",
+      "Bather also prepares the dog",
+      "Whiteboard · Bath team"
+    ]
+  },
+  "sections": {
+    "administration": "Access & subscription",
+    "administration/access": "Platform access",
+    "administration/devices": "Device access",
+    "administration/subscription": "Subscription",
+    "breeds": "Breeds",
+    "campaign-builder": "Campaign Builder",
+    "categories": "Service categories",
+    "communications": "Communications",
+    "communications/automatic": "Automatic appointment messages",
+    "communications/birthdays": "Birthdays",
+    "communications/changes": "Changes and cancellations",
+    "communications/conversations": "Conversations",
+    "communications/heyrosie": "HeyRosie",
+    "communications/marketing": "Marketing limits",
+    "communications/pickup": "Ready for Pickup",
+    "communications/prepaid": "Prepaid packages",
+    "communications/rebooking": "Rebooking invitations",
+    "communications/replies": "Appointment replies",
+    "communications/reports": "Report cards",
+    "communications/reviews": "Review requests",
+    "communications/rules": "Custom automatic rules",
+    "communications/templates": "Message templates",
+    "communications/vaccinations": "Vaccination reminders",
+    "data": "Data & integrations",
+    "data/123pet": "123Pet connection",
+    "data/imports": "Import & migration",
+    "data/library": "Starter library",
+    "locations": "Locations & hours",
+    "locations/hours": "Operating hours",
+    "locations/locations": "Locations",
+    "locations/sharing": "Customer sharing",
+    "payroll": "Payroll",
+    "pricing": "Pricing",
+    "rewards": "Rewards",
+    "rewards/account": "Points and fees",
+    "rewards/portal": "Customer portal",
+    "rewards/promotions": "Discounts and promotions",
+    "rewards/referrals": "Refer-A-Friend",
+    "rewards/stored-value": "Stored value",
+    "sales-tax": "Sales Tax",
+    "tips": "Tip Distribution",
+    "visual-layouts": "Visual module settings",
+    "workflow": "Calendar & workflow",
+    "workflow/appearance": "Appointment appearance",
+    "workflow/authorization": "PIN & approvals",
+    "workflow/billing": "VIP billing",
+    "workflow/booking": "Booking rules",
+    "workflow/business-hours-rule": "Business hours rule",
+    "workflow/calendar-preferences": "Calendar lanes and devices",
+    "workflow/care-instructions": "Seven-stage care",
+    "workflow/helpful-hints": "Helpful hints",
+    "workflow/pet-colors": "Family pet colors",
+    "workflow/popup": "Popup content",
+    "workflow/profiles": "Customer / Pet profiles",
+    "workflow/schedule-editor": "Schedule Editor",
+    "workflow/ticket-layout": "POS ticket layout",
+    "workflow/whiteboard": "Whiteboard"
+  }
+}

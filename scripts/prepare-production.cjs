@@ -67,7 +67,7 @@ async function prepareBuild(force = false) {
     await waitForInstall();
     run([require.resolve('prisma/build/index.js'), 'generate']);
     run([require.resolve('./build-godaddy-schema-sql.cjs')]);
-    run([require.resolve('./index-settings-fields.cjs')]);
+    // Settings indexes ship with the release. Deployment must leave tracked files clean.
     run([require.resolve('next/dist/bin/next'), 'build']);
     if (!built()) throw Error('GroomPro could not find the finished production site.');
   } finally {
