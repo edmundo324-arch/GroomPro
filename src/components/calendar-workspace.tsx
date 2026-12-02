@@ -1,4 +1,6 @@
 "use client";
+import {preparedCalendar} from "../lib/offline-device";
+import {watchVisibleView} from "../lib/visible-sync";
 import {helpfulError} from '../lib/human-communication';
 import {DismissButton} from './dismiss-button';
 import {CalendarCoverage} from './calendar-coverage';
@@ -258,7 +260,56 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
 
  useEffect(()=>{if(!visible)return;const timer=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(timer)},[visible]);
  useEffect(()=>{const changed=(event:Event)=>{if((event as CustomEvent).detail?.ticketIds?.length)setReload(value=>value+1)};window.addEventListener('groompro:catalog-synced',changed);return()=>window.removeEventListener('groompro:catalog-synced',changed)},[]);
- useEffect(()=>{if(!visible)return;const controller=new AbortController();const rangeKey=`${dateInput(date)}:${view}`,readRevision=ticketRevision.current;setLoading(!loadedRange.current);setError("");const end=new Date(date);end.setDate(end.getDate()+(view==="Week"?7:1));employeeFetch("/api/operating-hours",{cache:"no-store",signal:controller.signal}).then(async r=>{const h=await r.json();if(!r.ok)throw new Error(h.error||"Location hours could not load.");if(!controller.signal.aborted)setTimezone(h.timezone);return employeeFetch(`/api/calendar?start=${encodeURIComponent(localToInstant(`${dateInput(date)}T00:00`,h.timezone).toISOString())}&end=${encodeURIComponent(localToInstant(`${dateInput(end)}T00:00`,h.timezone).toISOString())}`,{cache:"no-store",signal:controller.signal}).then(async response=>({response,zone:h.timezone}))}).then(async ({response:r,zone})=>{const d=await r.json();return {r,d,zone}}).then(async ({r,d,zone})=>{if(!r.ok)throw new Error(d.error||"Calendar could not load.");if(controller.signal.aborted)return;loadedRange.current=rangeKey;setEmployees(d.employees||[]);setBlocks(d.blocks||[]);setTickets(previous=>{const byId=new Map(previous.map(t=>[t.id,t]));const incoming=(d.tickets||[]).filter((t:Ticket)=>(changedTickets.current.get(t.id)||0)<=readRevision);return [...incoming.map((t:Ticket)=>{const next=calendarWall(t,zone);const old=byId.get(t.id);return old&&JSON.stringify(old)===JSON.stringify(next)?old:next}),...previous.filter(t=>(changedTickets.current.get(t.id)||0)>readRevision)]});setAssets(d.assets||[]);setOverrides(d.scheduleOverrides||[]);setEmployeeSchedules(d.employeeSchedules||[]);setAssetSchedules(d.assetSchedules||[])}).catch(e=>{if(!controller.signal.aborted)setError(e.message||"Calendar could not load.")}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});return()=>controller.abort()},[date,view,reload,visible,moduleRevision]);
+ useEffect(()=>{
+  if(!visible)return;
+  const controller=new AbortController(), {signal}=controller;
+  const rangeKey=scope+':'+dateInput(date)+':'+view;
+  const end=new Date(date);end.setDate(end.getDate()+(view==="Week"?7:1));
+  const range=(zone:string)=>new URL(`/api/calendar?start=${encodeURIComponent(localToInstant(`${dateInput(date)}T00:00`,zone).toISOString())}&end=${encodeURIComponent(localToInstant(`${dateInput(end)}T00:00`,zone).toISOString())}`,window.location.origin);
+  function display(d:any,zone:string,readRevision:number){
+   if(signal.aborted)return;
+   loadedRange.current=rangeKey;setEmployees(d.employees||[]);setBlocks(d.blocks||[]);setTickets(previous=>{const byId=new Map(previous.map(t=>[t.id,t]));const incoming=(d.tickets||[]).filter((t:Ticket)=>(changedTickets.current.get(t.id)||0)<=readRevision);return [...incoming.map((t:Ticket)=>{const next=calendarWall(t,zone);const old=byId.get(t.id);return old&&JSON.stringify(old)===JSON.stringify(next)?old:next}),...previous.filter(t=>(changedTickets.current.get(t.id)||0)>readRevision)]});setAssets(d.assets||[]);setOverrides(d.scheduleOverrides||[]);setEmployeeSchedules(d.employeeSchedules||[]);setAssetSchedules(d.assetSchedules||[])
+   setLoading(false);
+  }
+  async function refresh(){
+   const readRevision=ticketRevision.current;
+   try{
+    const hours=await employeeFetch('/api/operating-hours',{cache:'no-store',signal});
+    if(!hours.ok)throw Error('Location hours could not load.');
+    const {timezone:zone}=await hours.json();
+    const url=range(zone);
+    const response=await employeeFetch(url.pathname+url.search,{cache:'no-store',signal});
+    const data=await response.json();
+    if(!response.ok){
+     if(!signal.aborted&&[401,403].includes(response.status)){
+      loadedRange.current='';setTickets([]);setBlocks([]);setEmployees([]);setAssets([]);
+     }
+     throw Error(data.error||'Calendar could not load.');
+    }
+    if(!signal.aborted){setTimezone(zone);display(data,zone,readRevision);setError('');}
+   }catch(e){if(!signal.aborted && loadedRange.current!==rangeKey){setLoading(false);setError((e as Error).message);}}
+  }
+  let stop:(()=>void)|undefined;
+  async function open(){
+   if(loadedRange.current!==rangeKey){
+    setLoading(true);
+    const version=ticketRevision.current;
+    const local=await preparedCalendar(scope,range).catch(()=>undefined);
+    if(!signal.aborted&&local?.data){setTimezone(local.zone);display(local.data,local.zone,version);}
+   }
+   if(signal.aborted)return;
+   await refresh();
+   if(!signal.aborted)stop=watchVisibleView(refresh);
+  }
+  async function shared(){
+   const version=ticketRevision.current;
+   const local=await preparedCalendar(scope,range).catch(()=>undefined);
+   if(local?.data&&version===ticketRevision.current)display(local.data,local.zone,version);
+  }
+  window.addEventListener('groompro:shop-ticket',shared);
+  void open();
+  return()=>{controller.abort();stop?.();window.removeEventListener('groompro:shop-ticket',shared);};
+ },[date,view,reload,visible,moduleRevision,scope]);
  useEffect(()=>{
   const repaired=(event:Event)=>{
    const {ticketId,arrivalPriority,locationId,tenantId}=(event as CustomEvent).detail;

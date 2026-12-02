@@ -8,6 +8,8 @@ import { findRecord, offlineReadRecords, projectOffline, type OfflineRecords } f
 
 const activeKey = 'active-employee';
 const lookups = ['/api/customer-tags','/api/staff-tasks','/api/offline/schedules','/api/booking-assets','/api/locations','/api/time-clock','/api/catalog', '/api/operating-hours', '/api/workflow-settings', '/api/customer-display', '/api/pet-display', '/api/breeds', '/api/features'];
+import {peerEdits} from './shop-link';
+
 type ActiveDevice = { scope: OfflineScope; validUntil: number };
 let syncing: Promise<void> | null = null;
 let preparing: Promise<void> | null = null;
@@ -148,7 +150,7 @@ export function prepareOffline(scope: OfflineScope) {
   return task;
 }
 
-async function projected(active: ActiveDevice) {
+async function projected(active: ActiveDevice, includePeers=false) {
   const snapshot = await deviceRead<OfflineRecords>(snapshotKey(active.scope));
   if (!snapshot) return null;
   const queue = await deviceRead<OfflineOutbox>(outboxKey(active.scope)) || emptyOutbox();
@@ -168,7 +170,9 @@ async function projected(active: ActiveDevice) {
       }
     } catch { /* The cloud receipt still confirms the saved operation. */ }
   }
-  for (const command of queue.pending) {
+  const peerCommands=includePeers?peerEdits(active.scope):[];
+  const pending=peerCommands.length?[...new Map([...peerCommands,...queue.pending].map(c=>[c.id,c])).values()].sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id)):queue.pending;
+  for (const command of pending) {
     try { projectOffline(snapshot, command); } catch { /* Keep the original command available for review. */ }
   }
   return { snapshot, queue };
@@ -278,6 +282,37 @@ async function saveOnDevice(active: ActiveDevice, url: URL, method: string, raw:
   return json({ ...result, offlinePending: true }, 202);
 }
 
+// The screen supplies its signed-in business, location and employee scope.
+export async function preparedView(scope: string, select: (snapshot: OfflineRecords) => any) {
+  const epoch = identityRevision;
+  const device = await activeDevice();
+  if (!device || !scope) return;
+  const key = [device.scope.tenantId, device.scope.locationId, device.scope.employeeId].join(':');
+  if (scope !== key) return;
+  const data = await projected(device,true);
+  if (data && same(data.snapshot.scope, device.scope) && epoch === identityRevision && !localAccessBlocked) {
+    return select(data.snapshot);
+  }
+}
+
+export function preparedTicket(scope: string, id: string) {
+  return preparedView(scope, snapshot => {
+    if (!snapshot.tickets.some(t => t.id === id && t.locationId === snapshot.scope.locationId)) return;
+    return offlineReadRecords(snapshot, new URL('/api/tickets/' + encodeURIComponent(id), location.origin));
+  });
+}
+
+export function preparedCalendar(scope: string, range: (timezone: string) => URL) {
+  return preparedView(scope, snapshot => {
+    const zone = snapshot.location.timezone, url = range(zone);
+    const start = Date.parse(url.searchParams.get('start') || '');
+    const end = Date.parse(url.searchParams.get('end') || '');
+    if (start >= Date.parse(snapshot.start) && end <= Date.parse(snapshot.through)) {
+      return {zone, data: offlineReadRecords(snapshot, url)};
+    }
+  });
+}
+
 export async function deviceFetch(input: string, init?: RequestInit): Promise<Response> {
   if (typeof window === 'undefined') return fetch(input, init);
   const url = new URL(input, window.location.origin);
@@ -327,7 +362,7 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
   async function localRead() {
     if(onlineHistory)return json({error:'Reconnect to check this appointment’s confirmation history.'},503);
     const device = active || await activeDevice();
-    const data = device && await projected(device);
+    const data = device && await projected(device,true);
     if (data) {
       try {
         if(url.pathname==='/api/reports'&&device){

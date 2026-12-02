@@ -1,16 +1,28 @@
 "use client";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { offlineStatus, prepareOffline, reviewOffline, syncOffline } from '../lib/offline-device';
 import type { OfflineCommand } from '../lib/offline-actions';
 import { FloatingEditorWindow } from './floating-editor-window';
 import './offline-indicator.css';
+import {joinShop} from '../lib/shop-link';
 
 export function OfflineIndicator({ scope, employeeId }: { scope: string; employeeId?: string }) {
   const [online, setOnline] = useState(true);
   const [state, setState] = useState({ ready: false, pending: [] as OfflineCommand[], archived: [] as OfflineCommand[], lastSaved: 0, signInRequired: false,reportSavedAt:0 });
   const [shellReady, setShellReady] = useState(false);
   const [review, setReview] = useState(false);
+  const [linkEnabled,setLinkEnabled]=useState(''),[linkStatus,setLinkStatus]=useState('');
+  const link=useRef<ReturnType<typeof joinShop>|null>(null);
+  const linkKey='groompro:shop-link:'+scope;
+  useEffect(()=>{setLinkEnabled(localStorage.getItem(linkKey)==='on'?linkKey:'');},[linkKey]);
+  useEffect(()=>{
+    if(linkEnabled!==linkKey||!scope||!employeeId||!state.ready)return;
+    if(typeof RTCPeerConnection==='undefined'){setLinkStatus('This browser cannot connect to a shop host.');return;}
+    const [tenantId,locationId]=scope.split(':');
+    link.current=joinShop({tenantId,locationId,employeeId},async()=>(await offlineStatus()).pending,setLinkStatus);
+    return ()=>{link.current?.close();link.current=null;};
+  },[scope,employeeId,state.ready,linkEnabled]);
   useEffect(() => {
     if (!employeeId || !scope) return;
     const [tenantId, locationId] = scope.split(':');
@@ -70,6 +82,12 @@ export function OfflineIndicator({ scope, employeeId }: { scope: string; employe
     </button>
     {review && createPortal(<FloatingEditorWindow windowKey="offline-changes" title="Offline Changes" initialSize={{width:600,height:560}} onClose={() => setReview(false)} className="gp-offline-review" style={{zIndex:2200}}>
       <section aria-label="Offline changes">
+      <fieldset><legend>Shop Device Connection</legend>
+        <label><input type="checkbox" checked={linkEnabled===linkKey} onChange={e=>{const enabled=e.target.checked;localStorage.setItem(linkKey,enabled?'on':'off');setLinkEnabled(enabled?linkKey:'');}}/> Enable Shop Device Sharing</label>
+        {linkEnabled===linkKey&&<div><p role="status">{state.ready?linkStatus:'Preparing local records.'}</p>
+          <button type="button" className="gp-btn" disabled={!link.current} onClick={()=>void link.current?.chooseHost()}>Use This Device as Shop Host</button>
+          <p>Connect each device while online on the same Wi-Fi. Keep GroomPro open on the host during an outage.</p></div>}
+      </fieldset>
       <p>{pending ? 'These changes are saved on this device until GoDaddy confirms them.' : state.ready ? 'The local records are ready.' : 'Keep GroomPro open online while this device prepares.'}</p>
       <p>{state.reportSavedAt?`Reporting history is available through the copy saved ${new Date(state.reportSavedAt).toLocaleString()}.`:"Full reporting history has not finished preparing on this device. Keep GroomPro connected to finish; previously opened reports remain available."}</p>
       {state.signInRequired && <p>Sign in as the employee who saved these changes to resume syncing.</p>}
