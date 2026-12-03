@@ -6,7 +6,7 @@ if(!['127.0.0.1','localhost'].includes(new URL(origin).hostname))throw Error('Us
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'groompro-install-'));
 const chrome=spawn(process.env.GROOMPRO_TEST_CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',[
- '--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking',
+ '--headless','--bypass-app-banner-engagement-checks','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking',
  '--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'
 ],{stdio:'ignore',windowsHide:true});
 let socket;
@@ -20,7 +20,7 @@ async function main(){
  let id=0;const pending=new Map(),apiRequests=[];
  socket.addEventListener('message',event=>{const value=JSON.parse(event.data);if(value.method==='Network.requestWillBeSent'&&new URL(value.params.request.url).pathname.startsWith('/api/'))apiRequests.push(value.params.request.url);const callback=pending.get(value.id);if(callback){pending.delete(value.id);value.error?callback.reject(Error(value.error.message)):callback.resolve(value.result)}});
  const send=(method,params={})=>new Promise((resolve,reject)=>{const requestId=++id,timer=setTimeout(()=>{pending.delete(requestId);reject(Error(method+' timed out'))},120000);pending.set(requestId,{resolve:r=>{clearTimeout(timer);resolve(r)},reject:e=>{clearTimeout(timer);reject(e)}});socket.send(JSON.stringify({id:requestId,method,params}))});
- const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text+' '+JSON.stringify(r.exceptionDetails.exception));return r.result.value};
+ const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text+' '+JSON.stringify(r.exceptionDetails.exception));return r.result.value};
  const wait=async expression=>{for(let i=0;i<180;i++){if(await evaluate(expression))return;await pause(500)}throw Error('Page condition timed out: '+expression)};
  const installButton=`[...document.querySelectorAll('button')].find(b=>b.textContent==='Install PoodleMeIn')`;
  const clickInstall=async()=>{
@@ -51,6 +51,10 @@ async function main(){
  assert.equal(await evaluate(`(()=>{window.__promptCalls=0;const event=new Event('beforeinstallprompt',{cancelable:true});event.prompt=async()=>{window.__promptCalls++};event.userChoice=Promise.resolve({outcome:'dismissed'});window.dispatchEvent(event);return event.defaultPrevented})()`),true);
  await evaluate('window.__releaseSetup()');await wait(`!!(${installButton})`);
  await clickInstall();await wait('window.__promptCalls===1');
+ // Test an eligible browser that provides a direct install API before a prompt event.
+ await evaluate("Object.defineProperty(navigator,'install',{configurable:true,value:async()=>{window.__directCalls=(window.__directCalls||0)+1}})");
+ await clickInstall();await wait('window.__directCalls===1');
+ await evaluate("Object.defineProperty(navigator,'install',{configurable:true,value:undefined})");
  await clickInstall();await wait('!!document.querySelector("#gp-install-title")?.closest("dialog").open');
  assert.equal(await evaluate('window.__promptCalls'),1,'Dismissed prompt cannot be reused');
  // Help must remain visible even when the narrow Calendar toolbar is closed.
@@ -68,7 +72,23 @@ async function main(){
  await wait(`!(${installButton})`);
  assert.equal(await evaluate('window.__groomproInstall.prompt'),null);
  assert.equal(await evaluate('window.__groomproInstall.installed'),true);
+ for(const [width,height] of [[390,844],[820,1180]]){
+   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+   await send('Page.navigate',{url:origin});await wait('!!window.__releaseSetup');await evaluate('window.__releaseSetup()');
+   await wait(`!!(${installButton})`);
+   await evaluate(`if(!${installButton}.getClientRects().length)document.querySelector('.gp-calendar-overflow').click()`);
+   await wait(`${installButton}.getBoundingClientRect().width>0`);
+   assert.equal(await evaluate(`(()=>{const r=${installButton}.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===${installButton}})()`),true,'Install can be tapped at '+width);
+ }
+ await wait("!!navigator.serviceWorker.controller");
+ // New top-level visit, untouched native installer, no PIN or business records.
+ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
+ await send('Page.navigate',{url:origin});await wait('!!window.__releaseSetup');await evaluate('window.__releaseSetup()');
+ await wait("window.__groomproInstall?.prompt?.isTrusted===true");
+ await clickInstall();
+ await wait(`${installButton}.disabled && !window.__groomproInstall.prompt`);
+ assert.equal(await evaluate("!!document.querySelector('#gp-install-title')"),false,'Native browser prompt took the click');
  assert.equal(apiRequests.length,0,'No business API calls reach the server');
- console.log('PASS: credentialed manifest and Chrome installability, early capture, cancellation, fresh prompt, failure help, pending choice, installed state. No business API requests.');
+ console.log('PASS: real Chrome install prompt before PIN, install API fallback, cancellation, installed state, and tappable phone and tablet menus.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{socket?.close();chrome.kill()});

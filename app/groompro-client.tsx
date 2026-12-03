@@ -42,6 +42,10 @@ const modules=[...WORKSPACE_MODULES,...PLATFORM_WORKSPACE_MODULES] as const;
 type Module=typeof modules[number];
 type Employee={id:string;firstName:string;lastName:string;role:string;active:boolean};
 export default function Home(){
+ // Register on first visit so the browser can offer installation before employee sign-in.
+ useEffect(()=>{if(window.isSecureContext && 'serviceWorker' in navigator)
+   void navigator.serviceWorker.register('/groompro-offline-worker.js').catch(()=>{});
+ },[]);
  const[guideOpen,setGuideOpen]=useState(false),[guideVisited,setGuideVisited]=useState(false);
  const[findCustomer,setFindCustomer]=useState<any>(null);
  useEffect(()=>{const find=(event:Event)=>{const detail=(event as CustomEvent).detail;setFindCustomer({...detail,request:Date.now()});};window.addEventListener('groompro:find-customer-field',find);return()=>window.removeEventListener('groompro:find-customer-field',find)},[]);
