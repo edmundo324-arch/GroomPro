@@ -10,12 +10,13 @@ export type SmsConfig={accountSid:string;authToken:string;from:string;webhookUrl
 export async function configFor(tenantId:string):Promise<SmsConfig|null>{try{const c=await messageProviderConnection('GROOMPRO_SMS_TENANTS_JSON',tenantId);return c&&/^AC[0-9a-f]{32}$/i.test(c.accountSid)&&c.authToken&&/^\+[1-9]\d{7,14}$/.test(c.from)?c:null}catch{return null}}
 export function smsCallbackUrl(config:SmsConfig,tenantId:string,communicationId=''){try{if(!config.webhookUrl)return null;const url=new URL(config.webhookUrl);if(url.protocol!=='https:'||url.search||url.hash||url.username||url.password)return null;url.searchParams.set('tenantId',tenantId);if(communicationId)url.searchParams.set('communicationId',communicationId);return url.toString()}catch{return null}}
 export const smsConfigured=async(tenantId:string)=>!!(await configFor(tenantId));
-export async function sendCustomerSms({tenantId,customerId,ticketId,phoneId,body,subject,operation}:{tenantId:string;customerId:string;ticketId?:string;phoneId?:string;body:string;subject?:string;operation?:{id:string;expectedPhone:string;pickupReadyAt?:string}}){
+export async function sendCustomerSms({tenantId,customerId,ticketId,phoneId,body,subject,operation,expectedRecipient}:{tenantId:string;customerId:string;ticketId?:string;phoneId?:string;body:string;subject?:string;expectedRecipient?:string;operation?:{id:string;expectedPhone:string;pickupReadyAt?:string}}){
  if (!await isFeatureEnabled(tenantId, customerContactFeature)) throw new TextingPlanError();
  if(!body.trim()||body.length>1600)throw Error('Enter a text message of up to 1,600 characters before sending.');
  const customer=await db.customer.findFirst({where:{id:customerId,tenantId,active:true},include:{phones:{where:{smsEnabled:true},orderBy:{isPrimary:'desc'}}}});if(!customer)throw Error('Customer not found.');
  if(operation&&(customer.appointmentSms===false||customer.invalidSmsNumber))throw Error('Appointment texts are turned off or the number is marked invalid on this customer’s profile. Review their communication preferences before sending.');
  const phone=phoneId?customer.phones.find(p=>p.id===phoneId):customer.phones[0];if(!phone)throw Error('Choose a phone number from this customer’s profile that has texting enabled.');
+ if(expectedRecipient && normalizePhone(expectedRecipient)!==normalizePhone(phone.number))throw Error('The texting number changed. Review the recipient before sending.');
  const digits=normalizePhone(phone.number),to=phone.number.trim().startsWith('+')?'+'+phone.number.replace(/\D/g,''):digits.length===10?'+1'+digits:'+'+digits;
  if(!/^\+[1-9]\d{7,14}$/.test(to))throw Error('Check the phone number, including its country code, before sending.');
  if(ticketId&&!await db.ticket.findFirst({where:{id:ticketId,tenantId,customerId}}))throw Error('Ticket does not belong to this customer.');

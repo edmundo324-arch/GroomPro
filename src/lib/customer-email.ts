@@ -10,10 +10,11 @@ export async function customerEmailConfig(tenantId:string):Promise<{apiKey:strin
  }catch{return null;}
 }
 
-export async function sendCustomerEmail({tenantId,customerId,body,document,appointmentMessage=false}:{tenantId:string;customerId:string;body:string;appointmentMessage?:boolean;document?:{id:string;ticketId?:string;subject:string;html:string;expectedEmail:string;recipientEmail?:string}}){
+export async function sendCustomerEmail({tenantId,customerId,body,document,expectedRecipient,appointmentMessage=false}:{tenantId:string;customerId:string;body:string;expectedRecipient?:string;appointmentMessage?:boolean;document?:{id:string;ticketId?:string;subject:string;html:string;expectedEmail:string;recipientEmail?:string}}){
  const customer=await db.customer.findFirst({where:{id:customerId,tenantId,active:true}});
  if(appointmentMessage&&customer&&(customer.appointmentEmail===false||customer.invalidEmail))throw Error('Appointment email is turned off or the address is marked invalid on this customer’s profile. Review their communication preferences before sending.');
  const text=body.trim(),deliveryEmail=document?.recipientEmail?.trim()||customer?.email;
+ if(expectedRecipient && expectedRecipient!==deliveryEmail)throw Error("The email address changed. Review the recipient before sending.");
  if(document?.recipientEmail&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(document.recipientEmail)||document.recipientEmail.length>254))throw Error("Enter a valid recipient email address.");
  if(!customer||!deliveryEmail||!text||text.length>10000)throw Error('Choose a customer with an email address and enter a message of up to 10,000 characters.');
  if(document&&deliveryEmail!==document.expectedEmail)throw Error('The customer’s email address changed. Reopen the receipt action to review it.');

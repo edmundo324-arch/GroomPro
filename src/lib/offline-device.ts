@@ -6,8 +6,17 @@ import { offlineAttendanceChoice, offlineRecordId, offlineAction, offlineRecordV
 import { reportHistoryInfoKey, reportHistoryKey, saveDeviceSnapshot, deviceSnapshotTime, deviceRead, deviceUpdate, emptyOutbox, outboxKey, snapshotKey, type OfflineOutbox } from './offline-device-store';
 import { findRecord, offlineReadRecords, projectOffline, type OfflineRecords } from './offline-records';
 
+import {localPinSession,lockedForPin,pinLocked,preparedShiftScopes,signChange,shiftFetch} from './offline-pin-device';
+import type {ShiftGrant} from './offline-pin-proof';
+export async function activateLocalEmployee(grant:ShiftGrant){
+  const scope={tenantId:grant.tenantId,locationId:grant.locationId,employeeId:grant.employeeId};
+  if(grant.expires<=Date.now() || !await deviceSnapshotTime(scope))throw Error('Offline access expired. Sign in online.');
+  identityRevision++;
+  await deviceUpdate<ActiveDevice>(activeKey,()=>({scope,validUntil:grant.expires}));
+  localAccessBlocked=false;
+}
 const activeKey = 'active-employee';
-const lookups = ['/api/customer-tags','/api/staff-tasks','/api/offline/schedules','/api/booking-assets','/api/locations','/api/time-clock','/api/catalog', '/api/operating-hours', '/api/workflow-settings', '/api/customer-display', '/api/pet-display', '/api/breeds', '/api/features'];
+const lookups = ['/api/communications','/api/customer-tags','/api/staff-tasks','/api/offline/schedules','/api/booking-assets','/api/locations','/api/time-clock','/api/catalog', '/api/operating-hours', '/api/workflow-settings', '/api/customer-display', '/api/pet-display', '/api/breeds', '/api/features'];
 import {peerEdits} from './shop-link';
 
 type ActiveDevice = { scope: OfflineScope; validUntil: number };
@@ -38,7 +47,7 @@ function ticketSynced(scope: OfflineScope, ticketId: string) {
 }
 
 async function activeDevice(): Promise<ActiveDevice | undefined> {
-  if (localAccessBlocked) return;
+  if (localAccessBlocked || lockedForPin()) return;
   try {
     const active = await deviceRead<ActiveDevice>(activeKey);
     if (active && active.validUntil > Date.now()) return active;
@@ -81,6 +90,7 @@ async function refreshDevice(scope: OfflineScope) {
     try {
       const res = await fetch(url, { cache: 'no-store' });
       if (res.ok) return [url.split('?')[0].replace('/offline/staff', '/employees'), await res.json()] as const;
+      if (res.status === 401 || res.status === 403) return [url.split('?')[0], null] as const;
     } catch { /* Keep the last complete copy. */ }
     return null;
   }));
@@ -127,6 +137,7 @@ async function refreshDevice(scope: OfflineScope) {
 }
 
 export function prepareOffline(scope: OfflineScope) {
+  if(pinLocked())return Promise.resolve();
   const key = offlineScopeKey(scope);
   if (preparing && preparingScope === key) return preparing;
   preparingScope = key;
@@ -196,7 +207,7 @@ export async function offlineBootstrap() {
   return state ? { employee: state.employee, scope: state.scope, features: state.lookups['/api/features']?.features || [] } : null;
 }
 
-function sendCommand(command: OfflineCommand, version: OfflineCommand['version'], live?: RequestInit) {
+function sendCommand(command: OfflineCommand, version: OfflineCommand['version'], live?: RequestInit, signed=false) {
   const url = new URL(command.url, window.location.origin);
   if (!url.searchParams.has('locationId')) url.searchParams.set('locationId', command.locationId);
   const metadata = { id: command.id, tenantId: command.tenantId, locationId: command.locationId, employeeId: command.employeeId, createdAt: command.createdAt, version, live: Boolean(live) };
@@ -205,7 +216,8 @@ function sendCommand(command: OfflineCommand, version: OfflineCommand['version']
   headers.set('x-groompro-offline', encodeURIComponent(JSON.stringify(metadata)));
   if(command.attendanceChoice)headers.set('x-groompro-attendance-choice',JSON.stringify(command.attendanceChoice));
   if (command.overrides?.length) headers.set('x-groompro-scheduling-overrides', encodeURIComponent(JSON.stringify(command.overrides)));
-  return fetch(url, { ...live, method: command.method, body: command.body || '{}', headers, cache: 'no-store' });
+  if(signed)headers.set('x-pmi-shift',JSON.stringify(command.shiftProof));
+  return (signed?shiftFetch:fetch)(url, { ...live, method: command.method, body: command.body || '{}', headers, cache: 'no-store' });
 }
 
 async function confirmCommand(key: string, command: OfflineCommand, result: any) {
@@ -225,6 +237,15 @@ async function saveOnDevice(active: ActiveDevice, url: URL, method: string, raw:
     if (live) return fetch(url, live);
     return json({ error: 'Open PoodleMeIn online to prepare this device for offline work.' }, 409);
   }
+  if(url.pathname==='/api/communications'){
+    if (!data.snapshot.lookups['/api/communications']) return live ? fetch(url, live) : json({error:'Open Messaging online with this employee before queuing a message.'},403);
+    const customer=data.snapshot.customers.find(c=>c.id===body.customerId);
+    const phones=(customer?.phones||[]).filter((p:any)=>p.smsEnabled!==false);
+    const phone=body.toAddress?phones.find((p:any)=>p.number===body.toAddress):body.phoneId?phones.find((p:any)=>p.id===body.phoneId):phones.find((p:any)=>p.isPrimary)||phones[0];
+    const destination=body.channel==='EMAIL'?customer?.email:phone?.number;
+    if(!destination)return live?fetch(url,live):json({error:'Open this customer online to prepare their contact details before queuing a message.'},409);
+    raw=JSON.stringify({...body,expectedRecipient:destination,...(body.channel==='SMS'?{phoneId:phone.id}:{})});
+  }
   const target = action.target;
   const record = target && findRecord(data.snapshot, target.entity, target.id);
   const command: OfflineCommand = {
@@ -236,9 +257,7 @@ async function saveOnDevice(active: ActiveDevice, url: URL, method: string, raw:
   catch (error) { if (live) return fetch(url, live); throw error; }
   if ('error' in result && result.error) return live ? fetch(url, live) : json(result, 409);
   const key = outboxKey(active.scope);
-  await deviceUpdate<OfflineOutbox>(key, existing => {
-    const queue = existing || emptyOutbox();
-    const dependsOn = target && [...queue.pending].reverse().find(prior => {
+  const predecessor=(queue:OfflineOutbox)=>target && [...queue.pending].reverse().find(prior => {
       const route = new URL(prior.url, window.location.origin);
       const priorBody = JSON.parse(prior.body || '{}');
       const priorAction = offlineAction(route, prior.method, priorBody);
@@ -246,10 +265,24 @@ async function saveOnDevice(active: ActiveDevice, url: URL, method: string, raw:
       if (target.entity === 'ticket' && (priorBody.draft?.draftId === target.id || route.pathname === '/api/tickets' && prior.method === 'POST' && priorBody.draftId === target.id)) return true;
       return target.id === 'offline-' + prior.id;
     });
-    if (dependsOn) command.follows = dependsOn.id;
-    if (live && !queue.pending.length) command.directUntil = Date.now() + 65000;
-    return { ...queue, pending: [...queue.pending, command] };
-  });
+  // Sign the exact dependency and save both the edit and its proof atomically.
+  // A second tab may append another change while Web Crypto is signing.
+  const revision=identityRevision;
+  for (;;) {
+    const before=await deviceRead<OfflineOutbox>(key) || emptyOutbox();
+    command.follows=predecessor(before)?.id;
+    command.shiftProof=await signChange(command);
+    let added=false;
+    await deviceUpdate<OfflineOutbox>(key,existing=>{
+      const queue=existing || emptyOutbox();
+      if(revision!==identityRevision || lockedForPin())throw Error('The employee changed. Open the record again.');
+      if(predecessor(queue)?.id!==command.follows)return queue;
+      if(live&&!queue.pending.length)command.directUntil=Date.now()+65000;
+      added=true;
+      return {...queue,pending:[...queue.pending,command]};
+    });
+    if(added)break;
+  }
   if (command.directUntil) {
     let response: Response | undefined;
     try { response = await sendCommand(command, command.version, live); }
@@ -325,7 +358,8 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
   if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/')) return fetch(input, init);
   const method = (init?.method || 'GET').toUpperCase();
   const read = method === 'GET';
-  const offline = !navigator.onLine || Date.now() < unreachableUntil;
+  if(lockedForPin())return json({error:'Sign in with your employee PIN.'},401);
+  const offline = localPinSession() || !navigator.onLine || Date.now() < unreachableUntil;
   const active = offline || !read ? await activeDevice() : undefined;
   if (!read && (offline || active)) {
     const raw = typeof init?.body === 'string' ? init.body : '';
@@ -394,6 +428,13 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
             return json(offlineReport(history,url.searchParams,pendingReportTickets(data)));
           }
         }
+        if (device && url.pathname === '/api/whiteboard') {
+          const day = url.searchParams.get('date');
+          if (url.searchParams.get('locationId') && url.searchParams.get('locationId') !== device.scope.locationId) throw Error('Select the prepared shop.');
+          const board = await deviceRead('board:' + offlineScopeKey(device.scope) + ':' + day);
+          if (!board) throw Error('Open this Whiteboard date while online to prepare it.');
+          data.snapshot.lookups['/api/whiteboard?date=' + day] = board;
+        }
         const value = offlineReadRecords(data.snapshot, url);
         if (value !== undefined) return json(value);
       } catch (error) { return json({ error: (error as Error).message }, 404); }
@@ -411,7 +452,7 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
     const ticketDetail=detailId && queue?.pending.length && device &&
       (await deviceRead<OfflineRecords>(snapshotKey(device.scope)))?.tickets.some(ticket=>ticket.id===detailId);
     const liveTickets=board||calendar||ticketDetail;
-    if (!liveTickets && !onlineHistory && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
+    if (!liveTickets && !onlineHistory && url.pathname!=='/api/communications' && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
       const result=await localRead();
       if(result.ok)return result;
     }
@@ -419,6 +460,20 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
     if(response.status===404 && detailId && queue?.pending.some(command=>offlineRecordId(command.id)===detailId)){
       const local=await localRead();
       if(local.ok)return local;
+    }
+    if (board && device && revision === identityRevision) {
+      const day = url.searchParams.get('date');
+      const location = url.searchParams.get('locationId');
+      if (day && (!location || location === device.scope.locationId)) {
+        const key = 'board:' + offlineScopeKey(device.scope) + ':' + day;
+        if (response.ok) {
+          const {layout, snapshot, employees, bathTeam, tickets} = await response.clone().json();
+          const pushedIds = (tickets || []).slice(0, snapshot?.itemCount || 0).map((ticket:any) => ticket.id);
+          await deviceUpdate(key, () => ({layout, snapshot, employees, bathTeam, pushedIds})).catch(() => {});
+        } else if (response.status === 401 || response.status === 403) {
+          await deviceUpdate(key, () => undefined).catch(() => {});
+        }
+      }
     }
     if(response.ok && device && queue?.pending.length && (liveTickets || url.pathname==='/api/tickets/tips' && url.searchParams.has('ticketId'))){
         const bases=new Map<string,any>();
@@ -508,52 +563,59 @@ export function syncOffline() {
   if (syncing) return syncing;
   const run = async () => {
     if (!navigator.onLine) return;
-    const active = await activeDevice();
-    if (!active) return;
-    const key = outboxKey(active.scope);
-    let completed = false;
-    for (;;) {
-      const queue = await deviceRead<OfflineOutbox>(key);
-      const command = nextSyncCommand(queue?.pending || []);
-      if (!command) break;
-      if (command.issue || (command.directUntil || 0) > Date.now()) return;
-      const session = await activeDevice();
-      if (!session || !same(session.scope, active.scope)) return;
-      const url = new URL(command.url, window.location.origin);
-      const target = offlineAction(url, command.method, JSON.parse(command.body || '{}'))?.target;
-      const prior = queue?.confirmed.find(entry => entry.command.id === command.follows);
-      const version = target && prior?.result.offlineVersions?.[offlineTargetKey(target)] || command.version;
-      const response = await sendCommand(command, version);
-      unreachableUntil = 0;
-      if (response.status >= 500 || response.status === 429) return;
-      const result = await response.json();
-      if (!response.ok) {
-        if (response.status === 401) {
-          await deviceUpdate<OfflineOutbox>(key, latest => latest && ({ ...latest, signInRequired: true }));
-          change();
-          return;
-        }
-        await deviceUpdate<OfflineOutbox>(key, latest => latest && ({
-          ...latest, pending: latest.pending.map(entry => entry.id === command.id ? {
-            ...entry, issue: result.error || 'Review this offline change.', cloud: result.cloud, warning: result.schedulingWarning, attendanceDecision:result.attendanceDecision, attendanceChoice:undefined,
-          } : entry),
-        }));
-        change();
-        continue;
-      }
-      await confirmCommand(key, command, result);
-      completed = true;
-      change();
-      // Publish each saved ticket even when a later queued change needs review.
-      // Readers apply remaining queued edits before showing the confirmed order.
-      const ticketId = result.ticket?.id || (target?.entity === 'ticket' ? target.id : null);
-      if (ticketId) ticketSynced(active.scope, ticketId);
+    const current = await activeDevice();
+    const scopes:OfflineScope[] = current?[current.scope]:[];
+    for(const scope of await preparedShiftScopes()){
+      if(!scopes.some(existing=>same(scope,existing)))scopes.push(scope);
     }
-    if (completed) {
-      await refreshDevice(active.scope);
-      window.dispatchEvent(new CustomEvent('groompro:data-changed', { detail: { url: '/api/customers' } }));
-      window.dispatchEvent(new CustomEvent('groompro:data-changed', { detail: { url: '/api/pets' } }));
-      window.dispatchEvent(new CustomEvent('groompro:ticket-changed'));
+    for(const scope of scopes)await drain(scope);
+    async function drain(scope:OfflineScope){
+      const key = outboxKey(scope);
+      let completed = false;
+      for (;;) {
+        const queue = await deviceRead<OfflineOutbox>(key);
+        const command = nextSyncCommand(queue?.pending || []);
+        if (!command) break;
+        if (command.issue || (command.directUntil || 0) > Date.now()) return;
+        const session = await activeDevice();
+        const signed=pinLocked() || !session || !same(session.scope, scope);
+        if(signed && (!command.shiftProof||command.overrides?.length||command.attendanceChoice))return;
+        const url = new URL(command.url, window.location.origin);
+        const target = offlineAction(url, command.method, JSON.parse(command.body || '{}'))?.target;
+        const prior = queue?.confirmed.find(entry => entry.command.id === command.follows);
+        const version = target && prior?.result.offlineVersions?.[offlineTargetKey(target)] || command.version;
+        const response = await sendCommand(command, version, undefined, signed);
+        unreachableUntil = 0;
+        if (response.status >= 500 || response.status === 429) return;
+        const result = await response.json();
+        if (!response.ok) {
+          if (response.status === 401) {
+            await deviceUpdate<OfflineOutbox>(key, latest => latest && ({ ...latest, signInRequired: true }));
+            change();
+            return;
+          }
+          await deviceUpdate<OfflineOutbox>(key, latest => latest && ({
+            ...latest, pending: latest.pending.map(entry => entry.id === command.id ? {
+              ...entry, issue: result.error || 'Review this offline change.', cloud: result.cloud, warning: result.schedulingWarning, attendanceDecision:result.attendanceDecision, attendanceChoice:undefined,
+            } : entry),
+          }));
+          change();
+          continue;
+        }
+        await confirmCommand(key, command, result);
+        completed = true;
+        change();
+        // Publish each saved ticket even when a later queued change needs review.
+        // Readers apply remaining queued edits before showing the confirmed order.
+        const ticketId = result.ticket?.id || (target?.entity === 'ticket' ? target.id : null);
+        if (ticketId) ticketSynced(scope, ticketId);
+      }
+      if (completed && !pinLocked() && current && same(current.scope,scope)) {
+        await refreshDevice(scope);
+        window.dispatchEvent(new CustomEvent('groompro:data-changed', { detail: { url: '/api/customers' } }));
+        window.dispatchEvent(new CustomEvent('groompro:data-changed', { detail: { url: '/api/pets' } }));
+        window.dispatchEvent(new CustomEvent('groompro:ticket-changed'));
+      }
     }
   };
   syncing = run().catch(() => {}).finally(() => { syncing = null; });

@@ -105,6 +105,10 @@ async function client(){
  window.__online=false;
  await stage('ready/'+role);
  await wait(async()=>(await stage('ready'))==='2','both offline');
+ // Drop real cloud HTTP connections while the existing encrypted peer channel remains open.
+ let cloudResponded = false;
+ try { await wire('/api/offline/shop-link', {method:'POST', body:'{}'}); cloudResponded = true; } catch {}
+ if(cloudResponded) throw Error('Cloud HTTP connection unexpectedly survived the outage');
  if(role==='host'){
    const check=await window.__device.deviceFetch('/api/pos-operation',{method:'POST',body:JSON.stringify({kind:'STATUS',ticketId:'fixture-ticket',details:{status:'CHECKED_IN'}})});
    if(check.status!==202)throw Error('Front desk check-in failed');
@@ -142,6 +146,7 @@ const server=http.createServer(async(req,res)=>{
    res.end(html.replace('<head>','<head><script>window.fixtureTransport=fetch.bind(window)</script>').replace(/<\/body><\/html>$/,()=>'<script>('+client.toString()+')().catch(e=>fixtureTransport("/result",{method:"POST",body:String(e.stack)}))</script></body></html>'));return;
  }
  if(url.pathname==='/api/offline/shop-link'){
+   if(ready.size===2 && !reverse){req.socket.destroy();return;}
    const r=await route.POST(new NextRequest(url,{method:'POST',headers:{cookie:req.headers.cookie||'','x-tenant-id':'fixture-business'},body}));res.writeHead(r.status);res.end(await r.text());return;
  }
  if(url.pathname==='/result'){

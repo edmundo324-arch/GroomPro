@@ -43,6 +43,29 @@ export async function replayOffline(request: NextRequest, tenantId: string, empl
   const target = action.target;
   const key = { tenantId, requestKey: 'offline:' + metadata.id };
   const requestHash = createHash('sha256').update(JSON.stringify([employeeId, locationId, request.method, request.nextUrl.pathname, request.nextUrl.search, raw])).digest('hex');
+  // Sending through an external provider cannot be rolled back with a database transaction.
+  // Reserve the id durably before sending. An interrupted send stays available for review.
+  if(request.nextUrl.pathname==='/api/communications'){
+    if(typeof body.expectedRecipient!=='string'||!body.expectedRecipient.trim())return NextResponse.json({error:'Review the message recipient before sending.'},{status:400});
+    try{
+      await db.posOperation.create({data:{id:randomUUID(),...key,requestHash,status:'RUNNING'}});
+    }catch(error){
+      if((error as {code?:string}).code!=='P2002')throw error;
+      const receipt=await db.posOperation.findUnique({where:{tenantId_requestKey:key}});
+      if(receipt?.requestHash!==requestHash)return NextResponse.json({error:'Message request does not match the original.'},{status:409});
+      if(receipt.status==='DONE')return NextResponse.json(receipt.response,{status:receipt.responseStatus||200});
+      return NextResponse.json({error:'The send may already be in progress. Check message history before sending another copy.'},{status:409});
+    }
+    const sent=await invoke(), result=await sent.clone().json();
+    const needsReview = ['UNKNOWN','NOT_CONFIGURED','FAILED','UNDELIVERED'].includes(result.communication?.deliveryStatus);
+    if (needsReview) {
+      const review = {error: result.message || 'Check communication history before trying again.'};
+      await db.posOperation.update({where:{tenantId_requestKey:key},data:{status:'DONE',responseStatus:409,response:review}});
+      return NextResponse.json(review,{status:409});
+    }
+    await db.posOperation.update({where:{tenantId_requestKey:key},data:{status:'DONE',responseStatus:sent.status,response:result}});
+    return sent;
+  }
   try {
     return await db.$transaction(async tx => {
       // Serialize replay for a business. Serializable isolation also protects

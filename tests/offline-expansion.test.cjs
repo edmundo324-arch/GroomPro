@@ -53,3 +53,26 @@ test('offline calendar reflects edited schedules only for its visible resources'
 test('offline customer tag filters use saved assignments before the display limit',()=>{const s=state();s.customers=[{id:'a',active:true,firstName:'First',lastName:'A',phones:[],pets:[],tagIds:[]},{id:'b',active:true,firstName:'Second',lastName:'B',phones:[],pets:[],tagIds:['weekly','vip']}];const results=offlineReadRecords(s,new URL('https://test/api/customers/search?tag=weekly&tag=vip&tagMatch=ALL&limit=1'));assert.deepEqual(results.customers.map(c=>c.id),['b']);delete s.customers[0].tagIds;assert.throws(()=>offlineReadRecords(s,new URL('https://test/api/customers/search?tag=weekly')),/Reconnect once/);assert.equal(offlineReadRecords(s,new URL('https://test/api/customers/search')).customers.length,2);});
 
 test('offline Customer Contacted preserves method without falsely recording an outgoing call',()=>{const s=state();s.tickets.push({id:'t',tenantId:'tenant',locationId:'shop',status:'READY',pickupAt:'2026-11-18T07:00:00.000Z',lines:[],payments:[]});const c=command('contact','/api/tickets/visit-history','PATCH',{ticketId:'t',action:'CONTACT',readyAt:'2026-11-18T07:00:00.000Z',method:'OTHER',contactedAt:'2026-11-18T08:00:00.000Z',note:'Customer called us'});const r=projectOffline(s,c);assert.equal(r.contact.method,'OTHER');assert.equal(s.tickets[0].readyContacted,true);assert.equal(s.tickets[0].pickupCalledAt,undefined)});
+
+test('prepared Whiteboard keeps the pushed visit first and shows local check-in order and employee',()=>{
+ const s=state(), url=new URL('https://test/api/whiteboard?date=2026-11-18');
+ s.start='2026-11-17T00:00:00Z';s.through='2026-11-20T00:00:00Z';
+ s.customers=[{id:'customer'}];
+ const ticket={id:'later',customerId:'customer',locationId:'shop',scheduledStart:'2026-11-18T17:00:00Z',status:'CHECKED_IN',localArrivalOrder:2,lines:[{assignedUserId:'staff'}]};
+ s.tickets=[{...ticket,id:'earlier',scheduledStart:'2026-11-18T16:00:00Z'},ticket,{...ticket,id:'other shop',locationId:'elsewhere'}];
+ assert.throws(()=>offlineReadRecords(s,url),/Open this Whiteboard/);
+ s.lookups['/api/whiteboard?date=2026-11-18']={pushedIds:['later'],employees:[{id:'staff',displayName:'Abby'}]};
+ const board=offlineReadRecords(s,url);
+ assert.deepEqual(board.tickets.map(t=>t.id),['later','earlier']);
+ assert.equal(board.tickets[0].arrivalPriority,2);
+ assert.equal(board.tickets[0].lines[0].assignedUser.displayName,'Abby');
+});
+test('offline message history uses only the prepared messaging view and filters by customer and campaign',()=>{
+ const s=state(),url=new URL('https://test/api/communications?customerId=mine&campaigns=1');
+ assert.throws(()=>offlineReadRecords(s,url),/not been prepared/);
+ s.lookups['/api/communications']={communications:[{id:'one',customerId:'mine',isCampaign:true},{id:'two',customerId:'mine'},{id:'three',customerId:'other',isCampaign:true}]};
+ assert.deepEqual(offlineReadRecords(s,url).communications.map(row=>row.id),['one']);
+ const queued=projectOffline(s,command('message','/api/communications','POST',{channel:'SMS',customerId:'mine',body:'See you soon'}));
+ assert.match(queued.message,/Queued/);
+ assert.equal(offlineReadRecords(s,url).communications.length,1);
+});

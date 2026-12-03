@@ -65,9 +65,11 @@ export async function middleware(request: NextRequest) {
     const readSession=request.nextUrl.pathname==='/api/employee/session'&&request.method==='GET';
     if(!mayOpenBusinessWithoutPin(request.nextUrl.pathname,request.method)||(readSession&&session)){
       const denied=()=>readSession?NextResponse.json({employee:null}):NextResponse.json({error:'Employee PIN is required.'},{status:401});
-      if(!session||!device)return denied();
+      const shift=request.headers.has('x-pmi-shift') && device
+        ? await (await import('./src/lib/offline-pin-server')).replayShift(request,tenant!) : null;
+      if(!shift && (!session||!device))return denied();
       const [{db},{currentBusinessSession}]=await Promise.all([import('./src/lib/db'),import('./src/lib/platform-business')]);
-      if(!await currentBusinessSession(db,tenant!,session,device))return denied();
+      if(!shift && !await currentBusinessSession(db,tenant!,session,device))return denied();
     }
   }
   headers.set("x-groompro-method",request.method);

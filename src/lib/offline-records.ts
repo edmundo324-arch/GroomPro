@@ -124,6 +124,7 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
   const id = offlineRecordId(command.id);
   const now = new Date(command.createdAt).toISOString();
   if (!action) throw Error('This action requires a connection.');
+  if(path==='/api/communications')return {message:'Queued on this device. Delivery will be attempted when the shop reconnects.'};
   if(action.target?.entity==='schedules'){
    if(!['PLATFORM_OWNER','DEVELOPER','ADMIN','MANAGER','FLOOR_MANAGER'].includes(state.employee.role))throw Error('A manager must sign in to edit schedules.');
    const data=state.lookups['/api/offline/schedules'];if(!data)throw Error('Open Schedule while connected to prepare this device.');
@@ -419,6 +420,31 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
   if (ticketMatch) {
     const ticket = findRecord(state, 'ticket', ticketMatch[1]);
     if (ticket) return { ticket: { ...ticket, customer: customerRecord(state, ticket.customerId), location: state.location }, account: customerRecord(state, ticket.customerId), paymentMethods: [], rewards: [] };
+  }
+  if(path==='/api/communications'){
+    const saved = state.lookups[path];
+    if (!saved) throw Error('Messaging history has not been prepared for this employee.');
+    const customerId = params.get('customerId');
+    return {...saved, communications: saved.communications.filter((row:any) =>
+      (!customerId || row.customerId === customerId) && (params.get('campaigns') !== '1' || row.isCampaign))};
+  }
+  if(path==='/api/whiteboard'){
+    const day=params.get('date');
+    if(!day || !/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Choose a Whiteboard date.');
+    const zone=state.location.timezone;
+    const start=localToInstant(day+'T00:00',zone);
+    if(+start<+new Date(state.start)-86400000 || +start>+new Date(state.through))throw Error('This Whiteboard date has not been prepared on this device.');
+    const board=state.lookups['/api/whiteboard?date='+day];
+    if (!board) throw Error('Open this Whiteboard date online first.');
+    const staff=board.employees||[];
+    const byId=new Map(staff.map((e:any)=>[e.id,e]));
+    const pushed = new Map<string,number>((board.pushedIds || []).map((id:string,index:number) => [id,index]));
+    const tickets=state.tickets.filter(t=>t.locationId===state.scope.locationId && (pushed.has(t.id) ||
+      t.scheduledStart && t.status!=='CANCELLED' && zonedParts(new Date(t.scheduledStart),zone).date===day))
+      .sort((a,b)=>(pushed.get(a.id) ?? Infinity) - (pushed.get(b.id) ?? Infinity) || +new Date(a.scheduledStart)-+new Date(b.scheduledStart)||a.orderNumber-b.orderNumber)
+      .map(t=>({...t,customer:customerRecord(state,t.customerId),arrivalPriority:t.arrivalPriority??t.localArrivalOrder,
+        lines:(t.lines||[]).map((line:any)=>({...line,assignedUser:byId.get(line.assignedUserId)||line.assignedUser||null}))}));
+    return {timezone:zone,tickets,employees:staff,bathTeam:board.bathTeam||{},layout:board?.layout||null,snapshot:board?.snapshot||null};
   }
   if (path === '/api/calendar' || path === '/api/tickets/list') {
     const start = params.get('start') || params.get('from');

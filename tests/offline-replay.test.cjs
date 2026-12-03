@@ -88,3 +88,47 @@ test('only validated offline check-ins carry their recorded time into the status
  const accepted=contexts.length;for(const bad of [0,now+3600000,now-172800000,'yesterday',null])assert.equal((await replay(bad)).status,409);assert.equal(contexts.length,accepted,'Invalid timestamps never reach a mutation');
  assert.equal((await replay(recorded,{employeeId:'someone-else'})).status,403);assert.equal(contexts.length,accepted,'Scope checks still precede device-time acceptance');
 });
+
+test('queued communication checks scope and reserves a send before contacting the provider', async () => {
+  const receipts = new Map();
+  const { replayOffline } = load('offline-replay', {
+    'next/server': { NextResponse: { json: Response.json } },
+    './offline-actions': load('offline-actions', {}),
+    './request-location': { requestLocation: async () => 'shop' },
+    './db': { db: { posOperation: {
+      create: async ({ data }) => {
+        if (receipts.has(data.requestKey)) throw Object.assign(Error('duplicate'), { code: 'P2002' });
+        receipts.set(data.requestKey, data);
+      },
+      findUnique: async ({where}) => receipts.get(where.tenantId_requestKey.requestKey),
+      update: async ({where,data}) => Object.assign(receipts.get(where.tenantId_requestKey.requestKey), data),
+    } } },
+  });
+  for (const channel of ['SMS', 'EMAIL']) {
+    let sends = 0;
+    const send = async (id, outcome, tenantId='tenant') => {
+      const metadata = {id, employeeId:'employee', locationId:'shop', tenantId};
+      const url = 'https://shop.test/api/communications';
+      const req = new Request(url, {method:'POST', headers:{'x-groompro-offline':encodeURIComponent(JSON.stringify(metadata))},
+        body:JSON.stringify({channel, customerId:'customer', body:'Pickup time', expectedRecipient:channel==='EMAIL'?'test@example.test':'5555550123'})});
+      req.nextUrl = new URL(url);
+      return replayOffline(req,'tenant','employee',async () => {
+        sends++;
+        if(outcome==='interrupted') throw Error('Interrupted after dispatch');
+        return Response.json({communication:{deliveryStatus:outcome}}, {status:201});
+      });
+    };
+    const id = require('node:crypto').randomUUID();
+    assert.equal((await send(id,'ACCEPTED','another-shop')).status,403);
+    assert.equal((await send(id,'ACCEPTED')).status,201);
+    assert.equal((await send(id,'ACCEPTED')).status,201);
+    assert.equal(sends,1);
+    const lost = require('node:crypto').randomUUID();
+    await assert.rejects(send(lost,'interrupted'));
+    assert.equal((await send(lost,'ACCEPTED')).status,409);
+    const failed = require('node:crypto').randomUUID();
+    assert.equal((await send(failed,'FAILED')).status,409);
+    assert.equal((await send(failed,'FAILED')).status,409);
+    assert.equal(sends,3);
+  }
+});

@@ -29,8 +29,18 @@ export async function actionPermissions(request:NextRequest,configure=false):Pro
  if(request.method==='POST'&&['/api/whiteboard','/api/tickets/checkout','/api/tickets/no-show','/api/tickets/account-credit','/api/tickets/confirmation-request','/api/tickets/daycare','/api/customers/account','/api/customers/rewards'].includes(path))return ['EDIT'];
  return [request.method==='POST'?'CREATE':'EDIT'];
 }
-export function withRequestPolicy<A extends unknown[]>(handler:(request:NextRequest,...args:A)=>Promise<any>,policy:Policy={}){
+export function withRequestPolicy<A extends unknown[]>(handler:(request:NextRequest,...args:A)=>Promise<any>,policy:Policy={}):(request:NextRequest,...args:A)=>Promise<any>{
  return (request:NextRequest,...args:A)=>requestAuthorization.run(new Map(),async()=>{
+  if(request.headers.has('x-pmi-shift')){
+    const tenant=request.headers.get('x-tenant-id')||request.cookies.get('groompro_tenant')?.value||process.env.GROOMPRO_DEV_TENANT_ID||'';
+    const actor=await (await import('./offline-pin-server')).replayShift(request,tenant);
+    if(!actor)return NextResponse.json({error:'This offline employee change needs online PIN verification.'},{status:403});
+    const copy=new NextRequest(request.url,request);
+    copy.headers.delete('x-pmi-shift');
+    copy.cookies.set('groompro_session',actor.id);
+    const {actionContext}=await import('./action-context');
+    return actionContext.run({tenantId:tenant,session:actor},()=>withRequestPolicy(handler,policy)(copy,...args));
+  }
   const feature=typeof policy.feature==='function'?await policy.feature(request):policy.feature;
   if(feature){const denial=await moduleDenial(request,feature);if(denial)return denial;}
   const tenantId=request.headers.get('x-tenant-id')||request.cookies.get('groompro_tenant')?.value||process.env.GROOMPRO_DEV_TENANT_ID||'';

@@ -25,9 +25,9 @@ async function rememberVerifiedPin(tenantId:string,user:{id:string;pinHash:strin
   });
 }
 
-async function signedInResponse(tenantId:string,userId:string,deviceId:string){
+async function signedInResponse(tenantId:string,userId:string,deviceId:string,offlinePin?:unknown){
   const session = await startEmployeeSession(tenantId, userId, deviceId);
-  const response = NextResponse.json({ employee: session.user });
+  const response = NextResponse.json({ employee: session.user, ...(offlinePin?{offlinePin}:{}) });
   const cookies = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
   response.cookies.set(DEVICE_COOKIE, deviceId, { ...cookies, maxAge: 60 * 60 * 24 * 365 });
   response.cookies.set(SESSION_COOKIE, session.id, { ...cookies, maxAge: 60 * 60 * 12 });
@@ -61,6 +61,12 @@ async function signIn(request: NextRequest) {
 
   let body: { platformOnly?: boolean; pin?: string; automatic?: boolean; mode?: string; action?: string; requestHash?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
+  if(body.mode==='RESUME_OFFLINE'){
+    const {resumeShift}=await import('@/src/lib/offline-pin-server');
+    const input=body as typeof body & {grant:any;key:string};
+    const id=await resumeShift(request,tenantId,input.grant,input.key);
+    return id ? signedInResponse(tenantId,id,deviceId) : NextResponse.json({error:'Please verify this employee PIN online again.'},{status:403});
+  }
   const pin = String(body.pin || "");
   if (!/^\d{3,10}$/.test(pin)) return NextResponse.json({ error: "PIN must contain 3–10 digits." }, { status: 400 });
 
@@ -106,7 +112,9 @@ async function signIn(request: NextRequest) {
     await writeAudit({tenantId,actorUserId:user.id,entityType:'USER',entityId:working.userId,action:'APPROVE_ACTION',summary:'Approved one protected action without switching the working employee.',details:{workingEmployeeId:working.userId,approvalId:approval.id,requestHash:body.requestHash}});
     return NextResponse.json({approval:approval.id});
   }
-  return signedInResponse(tenantId,user.id,deviceId);
+  const offlinePin=(body as {prepareOfflinePin?:boolean}).prepareOfflinePin && !isPlatformRole(user.role)
+    ? await (await import('@/src/lib/offline-pin-server')).issueShiftGrant(request,tenantId,deviceId,user) : undefined;
+  return signedInResponse(tenantId,user.id,deviceId,offlinePin);
 }
 
 export async function POST(request:NextRequest){

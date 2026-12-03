@@ -112,7 +112,7 @@ export function joinShop(scope:OfflineScope,readPending:()=>Promise<OfflineComma
   void tick();
   const timer=setInterval(()=>void tick(),5000);
   window.addEventListener('groompro:offline-changed',broadcast);
-  return {chooseHost:()=>tick(true), close(){
+  return {connections:()=>({isHost,hostKnown:!!host,connected:channels.size}),chooseHost:()=>tick(true), close(){
     stopped=true;controller.abort();clearInterval(timer);window.removeEventListener('groompro:offline-changed',broadcast);
     for(const id of pcs.keys())disconnect(id);
     remote.clear();linkedScope='';

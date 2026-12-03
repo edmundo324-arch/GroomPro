@@ -6,6 +6,7 @@ export type OfflineScope = { tenantId: string; locationId: string; employeeId: s
 export type OfflineVersion = string | null;
 export type OfflineCommand = OfflineScope & {
   id: string; url: string; method: string; body: string;
+  shiftProof?: import('./offline-pin-proof').ShiftSignature;
   version?: OfflineVersion; follows?: string; createdAt: number;
   attendanceDecision?:{ticketId:string;from:string;to:string};attendanceChoice?:{ticketId:string;from:string;to:string;send:boolean};
   issue?: string; cloud?: unknown; warning?: string; overrides?: string[]; directUntil?: number;
@@ -30,6 +31,7 @@ export function offlineAction(url: URL, method: string, body: any): { create?: O
   if (path === '/api/customers' && method === 'POST') return { create: 'customer' };
   const customer = /^\/api\/customers\/([^/]+)$/.exec(path);
   if (customer && method === 'PATCH' && !['account', 'rewards', 'location-access', 'payment-methods'].includes(customer[1])) return target('customer', customer[1]);
+  if(path==='/api/communications' && method==='POST' && ['SMS','EMAIL'].includes(body.channel) && typeof body.customerId==='string' && typeof body.body==='string' && body.body.trim() && body.body.length<=(body.channel==='SMS'?1600:10000))return {};
   if (path === '/api/pets') return method === 'POST' ? { create: 'pet' } : method === 'PATCH' ? target('pet', body.id) : null;
   if (path === '/api/pos-drafts') return method === 'POST' ? { create: 'draft' } : method === 'PUT' ? target('draft', body.id) : null;
   if (path === '/api/grooming-notes' && method === 'PATCH') {
