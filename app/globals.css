@@ -32,6 +32,8 @@
 
 .gp-appointment-hover{position:fixed;z-index:90;pointer-events:none;background:white;color:#17324d;border:1px solid #8297ab;border-radius:8px;box-shadow:0 5px 20px #0003;padding:12px;width:320px;max-height:360px;overflow:auto}.gp-appointment-hover section{border-bottom:1px solid #ddd;padding:8px 0}.gp-appointment-hover p{margin:4px 0}.gp-phone-row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 /* Fixed television board: 23 rows per half, proportional columns. */
+.gp-whiteboard-shell[data-whiteboard-only="true"]>.gp-topbar{display:none}
+.gp-wb-display-controls{display:flex;align-items:center;gap:12px;margin-left:auto}.gp-wb-display-controls label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
 .gp-whiteboard-shell{height:100dvh;min-height:0;overflow:hidden}
 .gp-whiteboard-shell .gp-main{flex:1;min-height:0;display:flex;padding:8px}
 .gp-whiteboard-host{height:100%!important;min-height:0!important;width:100%;overflow:hidden}
