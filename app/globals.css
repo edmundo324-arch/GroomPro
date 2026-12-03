@@ -39,7 +39,7 @@
 .gp-wb-body{flex:1;min-height:0;overflow:hidden}
 .gp-wb-half{min-width:0;min-height:0;display:grid;grid-template-rows:repeat(23,minmax(0,1fr));border:1px solid #6f738e}
 .gp-wb-row,.gp-wb-columns{display:grid;grid-template-columns:var(--wb-cols)!important;gap:0!important;padding:0!important;min-width:0;min-height:0!important}
-.gp-wb-row{font-size:clamp(9px,.78vw,22px)!important;border-bottom:1px solid #85869b!important;background:#eeebfa!important;overflow:hidden}
+.gp-wb-row{font-size:clamp(9px,.78vw,22px)!important;border-bottom:1px solid #85869b!important;background:var(--wb-first,#eeebfa)!important;color:var(--wb-ink1,inherit);overflow:hidden}
 .gp-wb-row:nth-child(even){background:#fff!important}
 .gp-wb-row>div,.gp-wb-row>button{min-width:0;min-height:0;height:100%;border-right:1px solid #85869b;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:inherit!important}
 .gp-wb-row select,.gp-wb-row button{width:100%!important;max-width:100%;min-width:0;min-height:0!important;height:100%;padding:0 2px!important;font-size:inherit!important;border-radius:0;white-space:nowrap;text-overflow:ellipsis;background:transparent;border:0}
@@ -51,7 +51,7 @@
 .gp-wb-snapshot,.gp-wb-footer{font-size:clamp(9px,.65vw,16px)!important;flex-shrink:0}
 .gp-wb-row[data-ready="true"]{background:#b9e8ef!important}
 .gp-wb-empty>div{border-right:1px solid #85869b}
-.gp-wb-slot{min-height:0;min-width:0;height:100%}.gp-wb-slot>.gp-wb-row{height:100%}.gp-wb-slot:nth-child(even) .gp-wb-row:not([data-ready="true"]){background:#fff!important}.gp-wb-slot[draggable="true"]{cursor:grab}.gp-wb-slot:hover{outline:1px solid #7773c8;outline-offset:-1px}
+.gp-wb-slot{min-height:0;min-width:0;height:100%}.gp-wb-slot>.gp-wb-row{height:100%}.gp-wb-slot:nth-child(even) .gp-wb-row:not([data-ready="true"]){background:var(--wb-second,#fff)!important;color:var(--wb-ink2,inherit)}.gp-wb-slot[draggable="true"]{cursor:grab}.gp-wb-slot:hover{outline:1px solid #7773c8;outline-offset:-1px}
 .gp-wb-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;background:#4b55c7;color:white;font-size:clamp(9px,.65vw,16px);padding:2px 6px}.gp-wb-bottom button{margin-left:auto;padding:2px 14px;font-weight:bold}
 
 .gp-record-opening{position:fixed;right:24px;bottom:16px;z-index:60;display:flex;align-items:center;gap:10px;background:white;border:1px solid #cbd3d9;border-radius:6px;padding:8px 12px;box-shadow:0 2px 8px #0002}

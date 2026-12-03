@@ -1,5 +1,5 @@
 export const presentationLabels:Record<string,string>={REQUESTED:'Request · not accepted',ACCEPTED:'Accepted · no services',SCHEDULED:'Services added',CONFIRMED:'Confirmed',CHECKED_IN:'Physically checked in',READY:'Ready for pickup',CONTACTED:'Called / texted after ready',CLOSED:'Completed / closed',NO_SHOW:'No show',CANCELLED:'Cancelled',CANCELLATION_REQUESTED:'Cancellation requested · shop review',DRAFT:'Draft'};
-export const serviceTypes=['GR','FFT','FW','VIP','GR/FFT VIP','FW VIP','NEW'];
+export const serviceTypes=['GR','FFT','FW','VIP','GR/FFT VIP','FW VIP','FFT VIP','NEW'];
 export const categoryColors:Record<string,string>={GR:'#48A548',FFT:'#48A548',FW:'#102A56',VIP:'#8054B3','GR/FFT VIP':'#8054B3','FFT VIP':'#8054B3','FW VIP':'#8054B3',NEW:'#FFF2B2'};
 export type AppointmentStyle={color:string;textColor:string;border:string;borderWidth:number;gradient:boolean;gradientColor:string;gradientIntensity:number;gradientEndIntensity:number;gradientDirection:string};
 export function readableTextColor(color:string){const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.179?'#172b3a':'#ffffff'}

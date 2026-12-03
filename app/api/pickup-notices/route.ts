@@ -47,7 +47,16 @@ export async function GET(r:NextRequest){
   const state=contact?'Customer Contacted — '+pickupContactMethods[contact.method]+' @ '+new Date(contact.contactedAt).toLocaleString('en-US',{timeZone:locations.find(l=>l.id===locationId)?.timezone||'UTC'}):called?'Customer Called':sent?deliveryMessage(sent.deliveryStatus):cancelled?'Queued pickup text cancelled':eligible?'Pickup text is queued; earliest send time: '+new Date(scheduledFor).toLocaleTimeString('en-US',{timeZone:locations.find(l=>l.id===locationId)?.timezone||'UTC',hour:'numeric',minute:'2-digit'}):'Review texting settings or the customer’s contact details before expecting an automatic pickup text.';
   return {ticketId:t.id,number:t.orderNumber,pets:t.pets.map(p=>p.pet.name).join(', '),readyAt:t.pickupAt,scheduledFor,state,cancelled,sent:!!sent,contacted:!!contact||!!called||!!sent?.sentAt};
  }));
- return reply({enabled,locationId,locations,notices:notices.filter(Boolean),snoozeMinutes:policy.pickupNoticeSnoozeMinutes??5});
+ const rows=await db.tenantSetting.findMany({where:{tenantId:c.tenantId,settingKey:{startsWith:'PICKUP_ANAL:'+locationId+':'}}});
+ const front=[];
+ if(rows.length){
+  const display=(await (await import('@/src/lib/workflow-settings')).workflowSettings(c.tenantId)).boardDisplay;
+  for(const row of rows){
+   const n=row.value as any,rule=display.notices[n.result as keyof typeof display.notices];
+   if(display.analEnabled&&rule?.enabled&&(!todayOnly||zonedParts(new Date(n.readyAt),zone).date===today))front.push({...n,state:rule.text});
+  }
+ }
+ return reply({enabled,locationId,locations,notices:[...front,...notices.filter(Boolean)],snoozeMinutes:policy.pickupNoticeSnoozeMinutes??5});
 }
 export const PUT=withRequestPolicy(async(r:NextRequest)=>{
  const c=await context(r);if(!c?.session)return reply({error:'Employee PIN is required.'},401);
@@ -63,6 +72,11 @@ export const POST=withRequestPolicy(async(r:NextRequest)=>{
  const locations=await db.location.findMany({where:{tenantId:c.tenantId},select:{id:true}});
  const locationId=saved?.locationId||(locations.length===1?locations[0].id:'');
  if(!locationId||b.locationId!==locationId)return reply({error:'Open the reminder at this device’s assigned shop.'},403);
+ if(b.kind==='ANAL'){
+  const key={tenantId:c.tenantId,settingKey:'PICKUP_ANAL:'+locationId+':'+b.ticketId+':'+b.petId};
+  await db.tenantSetting.deleteMany({where:{...key,value:{path:'$.readyAt',equals:b.readyAt}}});
+  return reply({ok:true});
+ }
  const t=await db.ticket.findFirst({where:{id:String(b.ticketId||''),tenantId:c.tenantId,locationId,status:'READY',pickupCompletedAt:null},select:{id:true,pickupAt:true}});
  if(!t?.pickupAt||t.pickupAt.toISOString()!==b.readyAt)return reply({error:'This reminder changed. Refresh before dismissing it.'},409);
  const key={tenantId:c.tenantId,settingKey:'PICKUP_NOTICE_DISMISSED:'+t.id},value={locationId,readyAt:b.readyAt,dismissedAt:new Date().toISOString(),userId:c.session.user.id};

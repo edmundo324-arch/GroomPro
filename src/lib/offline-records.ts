@@ -1,3 +1,4 @@
+import {expressionLine} from './board-display';
 import {boardHandoffs,boardLinesForDog,waitingLabel,boardAssignmentRoles} from './whiteboard-roles';
 import {startedPackage,rememberWork,restoreWork} from './package-work';
 import {pickupContactMethods} from './pickup-call';
@@ -359,8 +360,22 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
     }
   } else if(path==='/api/whiteboard'&&body.action==='ANAL'){
     const pet=ticket.pets?.find((p:any)=>p.petId===body.petId);
-    if(!pet||!['','DONE_REQUESTED','DONE_NOT_REQUESTED','NOT_NEEDED'].includes(body.value))throw Error('Choose a result for a dog on this ticket.');
-    pet.analSituation=body.value||null;
+    const policy=state.lookups['/api/workflow-settings']?.settings;
+    if(!pet||policy?.boardDisplay?.analEnabled===false||!['DONE_REQUESTED','DONE_NOT_REQUESTED','NOT_NEEDED'].includes(body.value))throw Error('Choose a result for a dog on this ticket.');
+    const anal=(ticket.lines||[]).filter((l:any)=>(l.petId||l.pet?.id)===body.petId&&expressionLine(l));
+    const requested=anal.filter((l:any)=>l.sourceKey!=='WHITEBOARD_ANAL_FREE');
+    if(Boolean(requested.length)===(body.value==='DONE_NOT_REQUESTED'))throw Error('Choose a result that matches the booked services.');
+    if(body.value==='DONE_NOT_REQUESTED'&&!anal.length)ticket.lines.push({id:'anal:'+ticket.id+':'+pet.petId,petId:pet.petId,lineType:'SERVICE',role:'ADD_ON',quantity:1,unitPriceCents:0,totalCents:0,discountCents:0,description:'Anal Expression',sourceKey:'WHITEBOARD_ANAL_FREE'});
+    for(const line of requested){
+      if(body.value==='NOT_NEEDED'&&!line.analPreviousPrice){
+        line.analPreviousPrice={unitPriceCents:line.unitPriceCents,totalCents:line.totalCents,discountCents:line.discountCents,commissionCents:line.commissionCents};
+        Object.assign(line,{unitPriceCents:0,totalCents:0,discountCents:0,commissionCents:0});
+      }else if(body.value==='DONE_REQUESTED'&&line.analPreviousPrice){Object.assign(line,line.analPreviousPrice);delete line.analPreviousPrice}
+    }
+    const subtotal=ticket.lines.reduce((sum:number,l:any)=>sum+(l.totalCents||0),0);
+    if(policy?.posLayout?.automaticNewTicketTax)ticket.salesTaxCents=Math.round(subtotal*policy.posLayout.taxRatePct/100);
+    ticket.totalCents=subtotal+(ticket.salesTaxCents||0)+(ticket.tipCents||0);
+    pet.analSituation=body.value;
   } else if (path === '/api/whiteboard' && body.action==='ASSIGN') {
     const roles=boardAssignmentRoles(body.lineRole,state.lookups['/api/workflow-settings']?.settings||{});
     const lines=boardLinesForDog<any>(ticket.lines,body.petId,roles);
@@ -370,7 +385,13 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
     ticket.handoffs={...ticket.handoffs,[body.petId+':'+body.lineRole]:body.handoff||null};
     if(!body.handoff)for(const l of lines){l.assignedUserId=body.userId||null;l.assignedUser=state.lookups['/api/employees']?.employees?.find((e:any)=>e.id===body.userId)||null;l.assignedAt=body.userId?now:null}
   } else if (path === '/api/whiteboard') { ticket.arrivalPriority = body.value; ticket.localArrivalOrder = null; ticket.arrivalPriorityPending = false; }
-  else if (path === '/api/tickets/presentation') ticket.presentationServiceType = body.serviceType;
+  else if (path === '/api/tickets/presentation') {
+    if(body.petId){
+      ticket.petServiceTypes={...ticket.petServiceTypes};
+      if(body.serviceType)ticket.petServiceTypes[body.petId]=body.serviceType;
+      else delete ticket.petServiceTypes[body.petId];
+    }else ticket.presentationServiceType=body.serviceType;
+  }
   else if (path === '/api/tickets/planned-packages') {
     const next = body.assignment;
     if (!next?.petId) throw Error('Choose a dog and employee.');
@@ -451,7 +472,7 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
       .sort((a,b)=>(pushed.get(a.id) ?? Infinity) - (pushed.get(b.id) ?? Infinity) || +new Date(a.scheduledStart)-+new Date(b.scheduledStart)||a.orderNumber-b.orderNumber)
       .map(t=>({...t,customer:customerRecord(state,t.customerId),handoffs:{...board.handoffsByTicket?.[t.id],...t.handoffs},petServiceTypes:t.petServiceTypes??board.petTypesByTicket?.[t.id],arrivalPriority:t.arrivalPriority??t.localArrivalOrder,
         lines:(t.lines||[]).map((line:any)=>({...line,assignedUser:byId.get(line.assignedUserId)||line.assignedUser||null}))}));
-    return {timezone:zone,tickets,employees:staff,bathTeam:board.bathTeam||{},layout:board?.layout||null,snapshot:board?.snapshot||null};
+    return {scope:state.scope,timezone:zone,tickets,employees:staff,bathTeam:board.bathTeam||{},layout:board?.layout||null,snapshot:board?.snapshot||null};
   }
   if (path === '/api/calendar' || path === '/api/tickets/list') {
     const start = params.get('start') || params.get('from');
