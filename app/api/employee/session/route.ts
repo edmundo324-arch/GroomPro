@@ -61,6 +61,11 @@ async function signIn(request: NextRequest) {
 
   let body: { platformOnly?: boolean; pin?: string; automatic?: boolean; mode?: string; action?: string; requestHash?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
+  if(body.mode==='CHECK_PREPARED_PIN'){
+    const {checkPreparedPin}=await import('@/src/lib/offline-pin-server');
+    const {grant,proof}=body as typeof body & {grant:any;proof:string};
+    return NextResponse.json({allowed:await checkPreparedPin(request,tenantId,grant,proof)},{headers:{'Cache-Control':'no-store'}});
+  }
   if(body.mode==='RESUME_OFFLINE'){
     const {resumeShift}=await import('@/src/lib/offline-pin-server');
     const input=body as typeof body & {grant:any;key:string};

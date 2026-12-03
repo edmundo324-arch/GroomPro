@@ -6,13 +6,13 @@ import { offlineAttendanceChoice, offlineRecordId, offlineAction, offlineRecordV
 import { reportHistoryInfoKey, reportHistoryKey, saveDeviceSnapshot, deviceSnapshotTime, deviceRead, deviceUpdate, emptyOutbox, outboxKey, snapshotKey, type OfflineOutbox } from './offline-device-store';
 import { findRecord, offlineReadRecords, projectOffline, type OfflineRecords } from './offline-records';
 
-import {localPinSession,lockedForPin,pinLocked,preparedShiftScopes,signChange,shiftFetch} from './offline-pin-device';
+import {unlockedScopeMatches,localPinSession,lockedForPin,pinLocked,preparedShiftScopes,signChange,shiftFetch} from './offline-pin-device';
 import type {ShiftGrant} from './offline-pin-proof';
 export async function activateLocalEmployee(grant:ShiftGrant){
   const scope={tenantId:grant.tenantId,locationId:grant.locationId,employeeId:grant.employeeId};
-  if(grant.expires<=Date.now() || !await deviceSnapshotTime(scope))throw Error('Offline access expired. Sign in online.');
+  if(!await deviceSnapshotTime(scope))throw Error('Prepare this employee on this device online first.');
   identityRevision++;
-  await deviceUpdate<ActiveDevice>(activeKey,()=>({scope,validUntil:grant.expires}));
+  await deviceUpdate<ActiveDevice>(activeKey,()=>({scope,validUntil:Date.now()+grant.idleMinutes*60000}));
   localAccessBlocked=false;
 }
 const activeKey = 'active-employee';
@@ -50,7 +50,7 @@ async function activeDevice(): Promise<ActiveDevice | undefined> {
   if (localAccessBlocked || lockedForPin()) return;
   try {
     const active = await deviceRead<ActiveDevice>(activeKey);
-    if (active && active.validUntil > Date.now()) return active;
+    if (active && (localPinSession() ? unlockedScopeMatches(active.scope) : active.validUntil > Date.now())) return active;
   } catch { /* Storage may be unavailable in a private window. */ }
 }
 
@@ -469,7 +469,9 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
         if (response.ok) {
           const {layout, snapshot, employees, bathTeam, tickets} = await response.clone().json();
           const pushedIds = (tickets || []).slice(0, snapshot?.itemCount || 0).map((ticket:any) => ticket.id);
-          await deviceUpdate(key, () => ({layout, snapshot, employees, bathTeam, pushedIds})).catch(() => {});
+          const petTypesByTicket=Object.fromEntries((tickets||[]).filter((t:any)=>t.petServiceTypes).map((t:any)=>[t.id,t.petServiceTypes]));
+          const handoffsByTicket=Object.fromEntries((tickets||[]).filter((t:any)=>t.handoffs).map((t:any)=>[t.id,t.handoffs]));
+          await deviceUpdate(key, () => ({layout, snapshot, employees, bathTeam, pushedIds, petTypesByTicket, handoffsByTicket})).catch(() => {});
         } else if (response.status === 401 || response.status === 403) {
           await deviceUpdate(key, () => undefined).catch(() => {});
         }

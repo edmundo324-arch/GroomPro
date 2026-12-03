@@ -1,4 +1,4 @@
-import {boardAssignmentRoles} from './whiteboard-roles';
+import {boardHandoffs,boardLinesForDog,waitingLabel,boardAssignmentRoles} from './whiteboard-roles';
 import {startedPackage,rememberWork,restoreWork} from './package-work';
 import {pickupContactMethods} from './pickup-call';
 import {ticketSettledCents} from './ticket-settlement';
@@ -357,11 +357,18 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
       ticket.plannedAssignments = [...previous.filter((plan: any) => plan.petId !== body.petId), { petId: body.petId, userId: body.employeeId },
         ...previous.filter((plan: any) => plan.petId === body.petId && plan.packageKey).map((plan: any) => ({ ...plan, userId: body.employeeId }))];
     }
+  } else if(path==='/api/whiteboard'&&body.action==='ANAL'){
+    const pet=ticket.pets?.find((p:any)=>p.petId===body.petId);
+    if(!pet||!['','DONE_REQUESTED','DONE_NOT_REQUESTED','NOT_NEEDED'].includes(body.value))throw Error('Choose a result for a dog on this ticket.');
+    pet.analSituation=body.value||null;
   } else if (path === '/api/whiteboard' && body.action==='ASSIGN') {
     const roles=boardAssignmentRoles(body.lineRole,state.lookups['/api/workflow-settings']?.settings||{});
-    const lines=ticket.lines.filter((l:any)=>l.petId===body.petId && roles.includes(l.role) && (roles.length>1||!body.lineId||l.id===body.lineId));
+    const lines=boardLinesForDog<any>(ticket.lines,body.petId,roles);
+    if(body.lineRole==='GROOM'&&!ticket.checkedInAt)throw Error('Check this dog in before choosing Groomed By.');
+    if(body.handoff && (body.handoff!==waitingLabel(body.lineRole)||!boardHandoffs(state.lookups['/api/workflow-settings']?.settings?.boardHandoffs)[body.handoff as "PAW"|"WAG"]?.enabled||body.userId))throw Error('Choose a valid handoff.');
     if(!lines.length)throw Error('Open the ticket again to refresh this service.');
-    for(const l of lines){l.assignedUserId=body.userId||null;l.assignedUser=state.lookups['/api/employees']?.employees?.find((e:any)=>e.id===body.userId)||null;l.assignedAt=body.userId?now:null}
+    ticket.handoffs={...ticket.handoffs,[body.petId+':'+body.lineRole]:body.handoff||null};
+    if(!body.handoff)for(const l of lines){l.assignedUserId=body.userId||null;l.assignedUser=state.lookups['/api/employees']?.employees?.find((e:any)=>e.id===body.userId)||null;l.assignedAt=body.userId?now:null}
   } else if (path === '/api/whiteboard') { ticket.arrivalPriority = body.value; ticket.localArrivalOrder = null; ticket.arrivalPriorityPending = false; }
   else if (path === '/api/tickets/presentation') ticket.presentationServiceType = body.serviceType;
   else if (path === '/api/tickets/planned-packages') {
@@ -442,7 +449,7 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
     const tickets=state.tickets.filter(t=>t.locationId===state.scope.locationId && (pushed.has(t.id) ||
       t.scheduledStart && t.status!=='CANCELLED' && zonedParts(new Date(t.scheduledStart),zone).date===day))
       .sort((a,b)=>(pushed.get(a.id) ?? Infinity) - (pushed.get(b.id) ?? Infinity) || +new Date(a.scheduledStart)-+new Date(b.scheduledStart)||a.orderNumber-b.orderNumber)
-      .map(t=>({...t,customer:customerRecord(state,t.customerId),arrivalPriority:t.arrivalPriority??t.localArrivalOrder,
+      .map(t=>({...t,customer:customerRecord(state,t.customerId),handoffs:{...board.handoffsByTicket?.[t.id],...t.handoffs},petServiceTypes:t.petServiceTypes??board.petTypesByTicket?.[t.id],arrivalPriority:t.arrivalPriority??t.localArrivalOrder,
         lines:(t.lines||[]).map((line:any)=>({...line,assignedUser:byId.get(line.assignedUserId)||line.assignedUser||null}))}));
     return {timezone:zone,tickets,employees:staff,bathTeam:board.bathTeam||{},layout:board?.layout||null,snapshot:board?.snapshot||null};
   }

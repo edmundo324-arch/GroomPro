@@ -8,6 +8,7 @@ import {HelpfulHints} from '../src/components/help-popup';
 import {AppNavigation} from "../src/components/app-navigation";
 import {ActionMessage} from "../src/components/action-message";
 import {OfflineIndicator} from "../src/components/offline-indicator";
+import {clearShift,preparedShiftScopes} from '../src/lib/offline-pin-device';
 import {offlineBootstrap,stopOfflineAccess} from "../src/lib/offline-device";
 import {IntegrationRefresh} from "../src/components/integration-refresh";
 import {returnToGroomPro} from '../src/lib/return-to-groompro';
@@ -51,7 +52,7 @@ function ShopWorkspace(){
  const[guideOpen,setGuideOpen]=useState(false),[guideVisited,setGuideVisited]=useState(false);
  const[findCustomer,setFindCustomer]=useState<any>(null);
  useEffect(()=>{const find=(event:Event)=>{const detail=(event as CustomEvent).detail;setFindCustomer({...detail,request:Date.now()});};window.addEventListener('groompro:find-customer-field',find);return()=>window.removeEventListener('groompro:find-customer-field',find)},[]);
- const[brand,setBrand]=useState('PoodleMeIn');
+ const[brand,setBrand]=useState('Poodle Me In');
  useEffect(()=>{
   const controller=new AbortController();
   fetch('/api/platform-brand',{signal:controller.signal,cache:'no-store'}).then(r=>r.json()).then(d=>{if(d.name&&!controller.signal.aborted)setBrand(d.name)}).catch(()=>{});
@@ -79,7 +80,11 @@ function ShopWorkspace(){
  useEffect(()=>{let cancelled=false;async function initialize(){
   const resumeOffline=async()=>{
    const saved=await offlineBootstrap().catch(()=>null);
-   if(!saved||cancelled)return false;
+   if(cancelled)return false;
+   if(!saved){
+     if(!cancelled&&(await preparedShiftScopes()).length){clearShift();window.dispatchEvent(new Event('pmi:shift-changed'));return true}
+     return false;
+   }
    const key=saved.scope.tenantId+':'+saved.scope.locationId;
    scopeRef.current=key;setScope(key);signedIn(saved.employee as Employee);setFeatures(saved.features);setContextReady(true);
    return true;
@@ -139,8 +144,8 @@ function ShopWorkspace(){
  const canAdminister=isPlatformRole(employee?.role);
  const allowed=[...visibleModules(WORKSPACE_MODULES,features),...(canAdminister?PLATFORM_WORKSPACE_MODULES:[])];
  useEffect(()=>{if(active==='Master Administration'&&!canAdminister)setActive('Calendar')},[active,canAdminister]);
- if(!contextReady)return <main style={{padding:32}}><h1><img className="pmi-wordmark" src="/icons/poodlemein-wordmark.png" alt="PoodleMeIn"/></h1><p>{contextError||"Opening your business…"}</p>{contextError&&<a href="/setup">Open setup</a>}</main>;
- return <VisualLayoutProvider key={scope+':'+employeeScope} scope={scope+':'+employeeScope}><FamilyPetColors scope={scope}><HelpfulHints excluded={active==="Whiteboard"}><WindowLayoutScope scope={employee&&scope?`${scope}:${employee.id}`:''}><div data-module={active} className={`gp-shell ${active==="Whiteboard"?"gp-whiteboard-shell":""}`}><IntegrationRefresh key={employee?.id||'anonymous'} scope={scope} enabled={!!employee}/><EmployeeActivity employee={employee} scope={scope} onExpired={expireEmployee} onEmployeeChange={signedIn}/><ActionMessage/><PickupNotices scope={scope}/><header data-business-name={business?.name||brand} className="gp-topbar"><div className="gp-brand" title={business?.name||brand}>{business?.id.startsWith("pilot_")?business.name:brand==="PoodleMeIn"?<img className="pmi-wordmark" src="/icons/poodlemein-wordmark.png" alt="PoodleMeIn"/>:brand}</div>{canReturnHome&&<button type="button" className="gp-module" disabled={returningHome} onClick={()=>void returnHome()}>Back to PoodleMeIn</button>}<OfflineIndicator scope={scope} employeeId={employee?.id}/><button type="button" className="gp-switch gp-header-employee" title={employee?employeeName(employee):undefined} onClick={()=>void requestEmployeePin(employee?'SWITCH':'SIGN_IN')}>{employee&&<span className="gp-status-dot" aria-hidden="true"/>}<span>{employee?employeeName(employee):"PIN"}</span></button><AppNavigation featureCatalog={features} role={employee?.role} modules={allowed} active={active}
+ if(!contextReady)return <main style={{padding:32}}><h1><img className="pmi-wordmark" src="/icons/poodlemein-wordmark.png" alt="Poodle Me In"/></h1><p>{contextError||"Opening your business…"}</p>{contextError&&<a href="/setup">Open setup</a>}</main>;
+ return <VisualLayoutProvider key={scope+':'+employeeScope} scope={scope+':'+employeeScope}><FamilyPetColors scope={scope}><HelpfulHints excluded={active==="Whiteboard"}><WindowLayoutScope scope={employee&&scope?`${scope}:${employee.id}`:''}><div data-module={active} className={`gp-shell ${active==="Whiteboard"?"gp-whiteboard-shell":""}`}><IntegrationRefresh key={employee?.id||'anonymous'} scope={scope} enabled={!!employee}/><EmployeeActivity employee={employee} scope={scope} onExpired={expireEmployee} onEmployeeChange={signedIn}/><ActionMessage/><PickupNotices scope={scope}/><header data-business-name={business?.name||brand} className="gp-topbar"><div className="gp-brand" title={business?.name||brand}>{business?.id.startsWith("pilot_")?business.name:brand==="Poodle Me In"?<img className="pmi-wordmark" src="/icons/poodlemein-wordmark.png" alt="Poodle Me In"/>:brand}</div>{canReturnHome&&<button type="button" className="gp-module" disabled={returningHome} onClick={()=>void returnHome()}>Back to Poodle Me In</button>}<OfflineIndicator scope={scope} employeeId={employee?.id}/><button type="button" className="gp-switch gp-header-employee" title={employee?employeeName(employee):undefined} onClick={()=>void requestEmployeePin(employee?'SWITCH':'SIGN_IN')}>{employee&&<span className="gp-status-dot" aria-hidden="true"/>}<span>{employee?employeeName(employee):"PIN"}</span></button><AppNavigation featureCatalog={features} role={employee?.role} modules={allowed} active={active}
  onSelect={module=>{if(module==='Testing Guide'){setGuideVisited(true);setGuideOpen(true);return}setRequestsOnly(false);setActive(module)}}
  onCalendarView={view=>{setActive('Calendar');setCalendarShortcut({view})}}
  onRequests={()=>{setRequestsOnly(true);setActive('Tickets')}}/></header><main className="gp-main">{employee&&active!=='Whiteboard'&&allowed.includes('Tickets')&&<WaitlistNotices key={scope+':waitlist:'+employee.id} onOpen={()=>{setRequestsOnly(true);setActive('Tickets');requestAnimationFrame(()=>document.querySelector('[data-waitlist]')?.scrollIntoView({block:'start'}))}}/>}{employee&&active!=='Whiteboard'&&allowed.includes('Schedule')&&<StaffTaskNotices key={scope+':'+employee.id} employeeId={employee.id} onOpenTasks={()=>{setActive('Schedule');setTaskOwner(scope+':'+employee.id)}}/>}

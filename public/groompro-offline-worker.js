@@ -1,7 +1,7 @@
 const cacheName = 'groompro-app-shell-v1';
 const shellKey = '/__groompro_offline_shell';
 const staticAsset = url => url.origin === self.location.origin &&
-  (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') || url.pathname === '/manifest.webmanifest');
+  (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/favicon.ico');
 
 async function appDocument(response) {
   return response.ok && !response.redirected && response.headers.get('content-type')?.includes('text/html') &&

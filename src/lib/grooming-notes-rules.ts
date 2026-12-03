@@ -13,7 +13,7 @@ export function notesDeadline(appointment:Date,hours:DayHours[],zone:string,spec
  throw Error('Set at least two upcoming open business days before editing dated grooming notes.');
 }
 export function validInstructions(value:any):GroomingInstructions {
- if(!value||typeof value!=='object'||!['GR','FFT','FW',null].includes(value.classification))throw Error('Choose Grooming, FFT, or Full Wash.');
+ if(!value||typeof value!=='object'||(value.classification!==null&&!Object.hasOwn(groomingChoiceLabels,value.classification)))throw Error('Choose a listed grooming type.');
  const result:any={classification:value.classification};for(const key of noteFields.slice(1)){if(typeof value[key]!=='string'||value[key].length>4000)throw Error('Grooming instructions must be text of 4,000 characters or fewer per box.');result[key]=value[key]}return result;
 }
 export function groomingSummary(value:any){if(!value)return '';return [value.classification?groomingChoiceLabels[value.classification as keyof typeof groomingChoiceLabels]:'',value.body,value.tbf,value.ears,value.tail,value.specialNotes].filter(Boolean).join(' · ')}

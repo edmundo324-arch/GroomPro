@@ -22,14 +22,14 @@ function bundle(file){
 }
 const ids={};
 for(const [name,file] of Object.entries({react:'node_modules/'+aliases.react,dom:'node_modules/'+aliases['react-dom/client'],gate:'src/components/offline-shift-gate.tsx',pin:'src/components/action-pin.tsx',employee:'src/lib/employee-fetch.ts',device:'src/lib/offline-device.ts',auth:'src/lib/offline-pin-device.ts',store:'src/lib/offline-device-store.ts'}))ids[name]=bundle(file);
-const users={Abby:{id:'Abby',role:'MANAGER',pinHash:'test-only-verified-hash-one'},Anton:{id:'Anton',role:'BATHER',pinHash:'test-only-verified-hash-two'}};
+const users={Abby:{id:'Abby',role:'MANAGER',pinHash:'test-only-verified-hash-one'},'Zagla-M':{id:'Zagla-M',role:'BATHER',pinHash:'test-only-verified-hash-two'}};
 const scope={tenantId:'shop',locationId:'front'};
-const logged=[],saved=new Set();
+const logged=[],saved=new Set(),checks=[],disabled=new Set();
 require('./load-ts.cjs');
-const deps={'./db':{db:{user:{findFirst:async({where})=>users[where.id]}}},'./request-location':{requestLocation:async()=>scope.locationId},'./device-authorization':{deviceApprovalCookie:'groompro_device_approval',deviceApproved:async()=>true},'./roles':{isPlatformRole:()=>false},'./workflow-settings':{workflowSettings:async()=>({securityMode:'SESSION'})},'./platform-restrictions':{platformRestriction:async()=>false},'./offline-actions':require('../src/lib/offline-actions.ts'),'./offline-pin-proof':require('../src/lib/offline-pin-proof.ts')};
+const deps={'./db':{db:{user:{findFirst:async({where})=>disabled.has(where.id)?null:users[where.id]}}},'./request-location':{requestLocation:async()=>scope.locationId},'./device-authorization':{deviceApprovalCookie:'groompro_device_approval',deviceApproved:async()=>true},'./roles':{isPlatformRole:()=>false},'./workflow-settings':{workflowSettings:async()=>({securityMode:'SESSION'})},'./platform-restrictions':{platformRestriction:async()=>false},'./offline-actions':require('../src/lib/offline-actions.ts'),'./offline-pin-proof':require('../src/lib/offline-pin-proof.ts')};
 const verifier={};
 new Function('require','exports',ts.transpileModule(fs.readFileSync('src/lib/offline-pin-server.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(n=>deps[n]||require(n),verifier);
-let cloudEmployee;const trace=[];
+let cloudEmployee,documentOutage=false;const trace=[];
 function app(){
  const {createElement:h,useState,useEffect}=m.react;
  function Workspace(){
@@ -43,21 +43,24 @@ function app(){
    await m.store.saveDeviceSnapshot(scope,{scope,employee:{id:name,displayName:name,role:name==='Abby'?'MANAGER':'BATHER'},location:{id:'front',timezone:'America/Chicago'},start:new Date(now-86400000),through:new Date(now+86400000),fetchedAt:now,customers:[],tickets:[],drafts:[],notes:[],lookups:{}});
  };
  window.save=async(firstName)=>{
-   const r=await m.device.deviceFetch('/api/customers',{method:'POST',body:JSON.stringify({firstName,lastName:'Outage',phone:firstName.endsWith('Abby')?'5555550100':'5555550101'})});const data=await r.json();if(r.status!==202)throw Error(JSON.stringify(data));return [r.status,data];
+   const r=await m.device.deviceFetch('/api/customers',{method:'POST',body:JSON.stringify({firstName,lastName:'Outage',phone:firstName==='Tuesday Abby'?'5555550102':firstName==='Saved by Abby'?'5555550100':'5555550101'})});const data=await r.json();if(r.status!==202)throw Error(JSON.stringify(data));return [r.status,data];
  };
 }
-const html='<main id="root"></main><script>const modules=['+[...modules.values()].map(x=>'(require,exports,module)=>{'+x.code+'}').join(',')+']; const cache={};function require(i){if(!cache[i]){const m=cache[i]={exports:{}};modules[i](require,m.exports,m)}return cache[i].exports}const m=Object.fromEntries(Object.entries('+JSON.stringify(ids)+').map(([k,id])=>[k,require(id)]));('+app.toString()+')();</script>';
+const html='<script id="groompro-install-capture"></script><main id="root"></main><script>const modules=['+[...modules.values()].map(x=>'(require,exports,module)=>{'+x.code+'}').join(',')+']; const cache={};function require(i){if(!cache[i]){const m=cache[i]={exports:{}};modules[i](require,m.exports,m)}return cache[i].exports}const m=Object.fromEntries(Object.entries('+JSON.stringify(ids)+').map(([k,id])=>[k,require(id)]));('+app.toString()+')();</script>';
 const server=http.createServer(async(req,res)=>{
  try{
  const url=new URL(req.url,'http://localhost');let body='';for await(const c of req)body+=c;
+ if(url.pathname==='/groompro-offline-worker.js'){res.setHeader('Content-Type','text/javascript');return res.end(fs.readFileSync('public/groompro-offline-worker.js'))}
+ if(url.pathname==='/'&&documentOutage){res.writeHead(503);return res.end()}
  if(url.pathname==='/'){res.setHeader('Content-Type','text/html');res.setHeader('Set-Cookie','groompro_device=fixture; Path=/');return res.end(html)}
  trace.push([req.method,url.pathname]);
  const request=new NextRequest(url,{method:req.method,headers:req.headers,...(body?{body}:{})});
  const reply=(value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value))};
  if(url.pathname==='/api/employee/session' && req.method==='POST'){
    const b=JSON.parse(body);
+   if(b.mode==='CHECK_PREPARED_PIN'){checks.push(b.grant.employeeId);return reply({allowed:await verifier.checkPreparedPin(request,'shop',b.grant,b.proof)})}
    if(b.mode==='RESUME_OFFLINE'){cloudEmployee=await verifier.resumeShift(request,'shop',b.grant,b.key);return reply({employee:users[cloudEmployee]},cloudEmployee?200:403)}
-   const name=b.pin==='51234'?'Abby':b.pin==='72345'?'Anton':null;if(!name)return reply({error:'Wrong PIN'},401);
+   const name=b.pin==='51234'?'Abby':b.pin==='72345'?'Zagla-M':null;if(!name)return reply({error:'Wrong PIN'},401);
    cloudEmployee=name;const grant=await verifier.issueShiftGrant(request,'shop','fixture',users[name]);return reply({employee:{id:name,role:users[name].role},offlinePin:grant});
  }
  if(url.pathname==='/api/customers'&&req.method==='POST'){
@@ -88,28 +91,51 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
   const until=async(expr)=>{for(let i=0;i<120;i++){if(await evaluate(expr))return;await delay(80)}throw Error(expr+' timed out: '+await evaluate('document.body.innerText'))};
   const click=async name=>{const find='[...document.querySelectorAll("button")].find(b=>b.textContent==='+JSON.stringify(name)+')';await until('!!'+find);await evaluate(find+'.click()')};
-  const pin=async(value)=>{await until('!!document.querySelector("input[type=password]")');await evaluate('document.querySelector("input[type=password]").focus()');await call('Input.insertText',{text:value});await delay(100);await click('Continue')};
+  const pin=async(value)=>{await until('!!document.querySelector("input[type=password]")');await evaluate('document.querySelector("input[type=password]").focus()');await call('Input.insertText',{text:value});await evaluate('document.querySelector("input[type=password]")?.form?.requestSubmit()')};
   const offline=flag=>call('Network.emulateNetworkConditions',{offline:flag,latency:0,downloadThroughput:-1,uploadThroughput:-1});
   await call('Runtime.enable');await call('Network.enable');await call('Page.navigate',{url:origin});await until('typeof window.seed==="function"');
-  await evaluate('Promise.all([seed("Abby"),seed("Anton")])');
-  for(const [button,name,code] of [['PIN','Anton','72345'],['Anton','Abby','51234']]){await click(button);await pin(code);await until('document.querySelector("output")?.textContent==='+JSON.stringify(name))}
+  const monday=Date.parse('2026-11-30T15:00:00-06:00'),tuesday=Date.parse('2026-12-01T08:00:00-06:00');
+  const realNow=Date.now.bind(Date);let offset=monday-realNow();Date.now=()=>realNow()+offset;
+  await evaluate('window.realNow=Date.now.bind(Date);window.clockOffset='+monday+'-realNow();Date.now=()=>realNow()+clockOffset');
+  await evaluate('Promise.all([seed("Abby"),seed("Zagla-M")])');
+  for(const [button,name,code] of [['PIN','Zagla-M','72345'],['Zagla-M','Abby','51234']]){await click(button);await pin(code);await until('document.querySelector("output")?.textContent==='+JSON.stringify(name))}
   // The full shop prepares active-employee during snapshot refresh. Activate the same saved scope here.
-  await evaluate('m.device.activateLocalEmployee({...'+JSON.stringify(scope)+',employeeId:"Abby",expires:Date.now()+3600000})');
+  await evaluate('m.device.activateLocalEmployee({...'+JSON.stringify(scope)+',employeeId:"Abby",idleMinutes:30,issuedAt:Date.now()})');
+  await evaluate('navigator.serviceWorker.register("/groompro-offline-worker.js").then(()=>navigator.serviceWorker.ready).then(w=>w.active.postMessage({type:"prepare-shell",assets:[]}))');
+  await until('(async()=>!!(await caches.match("/__groompro_offline_shell")))()');
+  documentOutage=true;
   await offline(true);
   assert.equal(await evaluate('navigator.onLine'),false);
   assert.equal(await evaluate('fetch("/api/employee/session").then(()=>false,()=>true)'),true);
   assert.equal((await evaluate('save("Saved by Abby")'))[0],202);
+  await click('Abby');await click('Sign out');
+  offset=tuesday-realNow();
+  await call('Page.addScriptToEvaluateOnNewDocument',{source:'{const now=Date.now.bind(Date),offset='+tuesday+'-now();Date.now=()=>now()+offset}'});
+  await call('Page.reload');await until('typeof window.seed==="function" && Date.now()>='+tuesday);
+  assert.equal(await evaluate('navigator.onLine'),false);
+  await click('Sign in with PIN');await pin('51234');
+  await until('document.querySelector("output")?.textContent==="Abby"');
+  assert.equal((await evaluate('save("Tuesday Abby")'))[0],202);
   await click('Abby');await click('Sign out');await click('Sign in with PIN');await pin('77777');
   await until('document.body.innerText.includes("PIN unavailable")');
   await evaluate('document.querySelector("input[type=password]").select()');await pin('72345');
-  await until('document.querySelector("output")?.textContent==="Anton"');
+  await until('document.querySelector("output")?.textContent==="Zagla-M"');
   assert.equal(await evaluate('(async()=>(await m.device.offlineStatus()).pending.length)()'),0);
-  assert.equal((await evaluate('save("Saved by Anton")'))[0],202);
+  assert.equal((await evaluate('save("Saved by Zagla-M")'))[0],202);
   assert.deepEqual(logged,[]);
+  documentOutage=false;await offline(false);
+  for(let i=0;i<200 && (logged.length<3||cloudEmployee!=='Zagla-M');i++)await delay(100);
+  assert.equal(cloudEmployee,'Zagla-M',JSON.stringify({trace,logged}));
+  assert.deepEqual(logged.sort(),[['Saved by Abby','Abby'],['Saved by Zagla-M','Zagla-M'],['Tuesday Abby','Abby']]);
+  assert.ok(checks.includes('Abby') && checks.includes('Zagla-M'));
+  await until('typeof window.seed==="function" && !m.auth.localPinSession()');
+  await offline(true);
+  disabled.add('Abby');
   await offline(false);
-  for(let i=0;i<200 && (logged.length<2||cloudEmployee!=='Anton');i++)await delay(100);
-  assert.equal(cloudEmployee,'Anton',JSON.stringify({trace,logged}));
-  assert.deepEqual(logged.sort(),[['Saved by Abby','Abby'],['Saved by Anton','Anton']]);
-  console.log('PASS: one Chrome PC, network disconnected, Abby signed out, wrong PIN refused, Anton signed in, separate work queues, both changes verified under their original names.');
+  await until("(async()=>(await m.store.deviceRead('offline-pin-roster-v1'))?.some(row=>row.grant.employeeId==='Abby' && row.disabled))()");
+  await offline(true);
+  assert.equal(await evaluate("m.auth.unlockPin('51234').then(()=>true,()=>false)"),false);
+  console.log('PASS: revoked access was checked automatically and denied on the next outage.');
+  console.log('PASS: Monday 3 PM to Tuesday 8 AM, reopened offline, Abby and Zagla-M signed in and all three edits synced under their original names.');
  }finally{socket?.close();proc.kill();server.closeAllConnections();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

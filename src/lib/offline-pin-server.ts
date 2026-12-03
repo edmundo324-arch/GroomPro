@@ -9,9 +9,9 @@ import {platformRestriction} from './platform-restrictions';
 import {offlineAction,offlineTargetKey} from './offline-actions';
 import {shiftMaterial,type ShiftGrant,type ShiftSignature} from './offline-pin-proof';
 
-const duration=12*60*60*1000;
+
 function secret(pinHash:string,device:string,g:ShiftGrant){
-  return createHmac('sha256',pinHash).update(JSON.stringify(['shop PIN grant',device,g.tenantId,g.locationId,g.employeeId,g.role,g.expires,g.idleMinutes])).digest();
+  return createHmac('sha256',pinHash).update(JSON.stringify(['shop PIN grant',device,g.tenantId,g.locationId,g.employeeId,g.role,g.issuedAt??g.expires,g.idleMinutes])).digest();
 }
 function matches(hex:unknown,bytes:Buffer){
   return typeof hex==='string' && /^[a-f0-9]{64}$/.test(hex) && timingSafeEqual(Buffer.from(hex,'hex'),bytes);
@@ -21,12 +21,12 @@ export async function issueShiftGrant(request:NextRequest,tenantId:string,device
   const locationId=await requestLocation(request,tenantId);
   const settings=await workflowSettings(tenantId);
   if(!locationId || user.locationId && user.locationId!==locationId || settings.securityMode==='PER_ACTION')return;
-  const grant={tenantId,locationId,employeeId:user.id,role:user.role,expires:Date.now()+duration,idleMinutes:settings.inactivityMinutes||30};
+  const grant={tenantId,locationId,employeeId:user.id,role:user.role,issuedAt:Date.now(),idleMinutes:settings.inactivityMinutes||30};
   return {grant,key:secret(user.pinHash,device,grant).toString('hex')};
 }
 async function lookup(request:NextRequest,tenantId:string,g:ShiftGrant){
   const device=request.cookies.get('groompro_device')?.value;
-  if(!device || !g || g.tenantId!==tenantId || !Number.isSafeInteger(g.expires)||g.expires>Date.now()+duration||g.expires<=Date.now() ||
+  if(!device || !g || g.tenantId!==tenantId || !Number.isSafeInteger(g.issuedAt??g.expires) ||
     typeof g.employeeId!=='string'|| typeof g.locationId!=='string'||g.locationId!==await requestLocation(request,tenantId))return;
   const user=await db.user.findFirst({where:{id:g.employeeId,tenantId,active:true},select:{id:true,tenantId:true,locationId:true,firstName:true,lastName:true,displayName:true,role:true,pinHash:true,active:true}});
   if(!user?.pinHash || user.role!==g.role || isPlatformRole(user.role) || user.locationId && user.locationId!==g.locationId ||
@@ -34,6 +34,10 @@ async function lookup(request:NextRequest,tenantId:string,g:ShiftGrant){
     await platformRestriction(tenantId,user.id) || (await workflowSettings(tenantId)).securityMode==='PER_ACTION')return;
   const {pinHash,...identity}=user;
   return {device,user:identity,key:secret(pinHash,device,g)};
+}
+export async function checkPreparedPin(request:NextRequest,tenantId:string,g:ShiftGrant,proof:string){
+  const actor=await lookup(request,tenantId,g);
+  return !!actor && matches(proof,createHmac('sha256',actor.key).update('prepared-pin-access-check').digest());
 }
 export async function resumeShift(request:NextRequest,tenantId:string,g:ShiftGrant,key:string){
   const actor=await lookup(request,tenantId,g);

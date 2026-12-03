@@ -32,11 +32,11 @@ test('factory hides redundant Calendar heading and new-ticket button; tenants ma
 test('Calendar renders date/search/clear and overflow without the redundant heading or new-ticket button',()=>{
  const {CalendarWorkspace}=require('../src/components/calendar-workspace.tsx');
  const html=renderToStaticMarkup(React.createElement(CalendarWorkspace,{onNewTicket:()=>{},onOpenTicket:()=>{}}));
- for(const label of ['Calendar date','Search calendar','Calendar options','To Whiteboard','Time Block','Clear','Install PoodleMeIn'])assert.ok(html.includes(label),label);
+ for(const label of ['Calendar date','Search calendar','Calendar options','To Whiteboard','Time Block','Clear','Install Poodle Me In'])assert.ok(html.includes(label),label);
  assert.doesNotMatch(html,/>Refresh</);assert.doesNotMatch(html,/>New POS Ticket</);assert.doesNotMatch(html,/<h1/);
 });
 test('installed launch uses a stable root without preview tokens and supplies valid PNG icons',async()=>{
  const response=require('../app/manifest.webmanifest/route.ts').GET();assert.equal(response.headers.get('content-type'),'application/manifest+json');
- const manifest=await response.json();assert.equal(manifest.id,'/');assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'/');assert.equal(manifest.scope,'/');
- for(const size of [192,512]){const icon=manifest.icons.find(i=>i.sizes===`${size}x${size}`),bytes=fs.readFileSync('public'+icon.src);assert.equal(bytes.readUInt32BE(16),size);assert.equal(bytes.readUInt32BE(20),size);}
+ const manifest=await response.json();assert.equal(manifest.name,'Poodle Me In');assert.equal(manifest.short_name,'Poodle Me In');assert.equal(fs.readFileSync('public/favicon.ico').readUInt16LE(2),1);assert.equal(manifest.id,'/');assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'/');assert.equal(manifest.scope,'/');
+ for(const size of [192,512]){const icon=manifest.icons.find(i=>i.sizes===`${size}x${size}`),bytes=fs.readFileSync('public'+new URL(icon.src,'https://shop.test').pathname);assert.equal(bytes.readUInt32BE(16),size);assert.equal(bytes.readUInt32BE(20),size);}
 });

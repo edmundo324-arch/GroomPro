@@ -20,6 +20,7 @@ test('tenant date-format choice saves and reloads without changing schedules, ap
   '@/src/lib/business-ticket-timing':{applyBusinessTiming:async()=>{timingWrites++;return 0}},
   '@/src/lib/visual-layout-store':{saveLayoutVersion:async()=>[]},
   '@/src/lib/pos-layout':require('../src/lib/pos-layout.ts'),
+  '@/src/lib/feature-access':{isFeatureEnabled:async()=>true},
   '@/src/lib/request-policy':{withRequestPolicy:handler=>handler},
   '@/src/lib/platform-access':{isPlatformAdmin:()=>false},
   '@/src/lib/appearance-settings':{employeeAppearance:read,mayPersonalize:()=>false},

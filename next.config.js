@@ -2,6 +2,7 @@
 const path = require('node:path');
 
 module.exports = (phase) => ({
+  devIndicators: false,
   // Keep a running development preview out of production build artifacts.
   distDir: process.env.GROOMPRO_BUILD_DIR || (phase === "phase-development-server" ? ".next-dev" : ".next"),
   experimental: { cpus: 2 },

@@ -1,3 +1,4 @@
+import {petServiceTypesKey} from '@/src/lib/calendar-presentation';
 import {learnGroomingPicks} from '@/src/lib/learn-grooming-picks';
 import {zonedParts} from '@/src/lib/operating-hours';
 import {combinedCustomerNotes} from '@/src/lib/customer-notes';
@@ -57,6 +58,15 @@ async function handlePolicyPATCH(r:NextRequest){
  const instructions=validInstructions(source?.instructions||b.instructions),usual=b.usual===undefined?n.usual:b.usual;if(typeof usual!=='boolean')throw Error('Choose whether this is the usual haircut.');
  const changes=noteFields.filter(k=>(n.instructions as any)[k]!==instructions[k]).map(k=>({field:k,label:noteLabels[k],previous:(n.instructions as any)[k],value:instructions[k]}));
  if(usual!==n.usual)changes.push({field:'usual' as any,label:'Usual haircut',previous:n.usual,value:usual as any});
+ if(changes.some(c=>c.field==='classification')){
+  const settingKey=petServiceTypesKey(n.ticketId),where={tenantId_settingKey:{tenantId,settingKey}};
+  const row=await tx.tenantSetting.findUnique({where});
+  const values={...(row?.value as Record<string,string>||{})};
+  const type=instructions.classification;
+  if(type)values[n.petId]=({'VIP GR':'GR/FFT VIP','VIP FW':'FW VIP','VIP FFT':'FFT VIP'} as Record<string,string>)[type]||type;
+  else delete values[n.petId];
+  await tx.tenantSetting.upsert({where,create:{tenantId,settingKey,value:values},update:{value:values}});
+ }
  if(!source)await learnGroomingPicks(tx,tenantId,n.instructions,instructions);
  const record=await tx.groomingNote.update({where:{id:n.id},data:{instructions,usual,usualAt:usual?(n.usualAt||new Date()):null,revision:{increment:1}}});
  const pet=await tx.pet.findFirst({where:{id:n.petId,tenantId}});

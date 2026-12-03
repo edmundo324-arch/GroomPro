@@ -463,6 +463,10 @@
     "workflow/whiteboard": [
       "Bather also dries the dog",
       "Bather also prepares the dog",
+      "Meaning",
+      "Short label",
+      "Show waiting status",
+      "Whiteboard handoffs",
       "Whiteboard · Bath team"
     ]
   },

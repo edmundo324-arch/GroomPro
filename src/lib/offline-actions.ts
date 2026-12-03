@@ -46,7 +46,7 @@ export function offlineAction(url: URL, method: string, body: any): { create?: O
   if (path === '/api/tickets/visit-history' && method === 'PATCH') return target('ticket', body.ticketId);
   if (path === '/api/tickets' && method === 'PATCH' || ticketWrites.has(path) ||
       path === '/api/tickets/rebook' && method === 'POST' ||
-      path === '/api/whiteboard' && method === 'PATCH' && ['PRIORITY','ASSIGN'].includes(body.action)) {
+      path === '/api/whiteboard' && method === 'PATCH' && ['PRIORITY','ASSIGN','ANAL'].includes(body.action)) {
     return target('ticket', body.ticketId || url.searchParams.get('ticketId'));
   }
   return null;

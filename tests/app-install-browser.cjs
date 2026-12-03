@@ -22,7 +22,7 @@ async function main(){
  const send=(method,params={})=>new Promise((resolve,reject)=>{const requestId=++id,timer=setTimeout(()=>{pending.delete(requestId);reject(Error(method+' timed out'))},120000);pending.set(requestId,{resolve:r=>{clearTimeout(timer);resolve(r)},reject:e=>{clearTimeout(timer);reject(e)}});socket.send(JSON.stringify({id:requestId,method,params}))});
  const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text+' '+JSON.stringify(r.exceptionDetails.exception));return r.result.value};
  const wait=async expression=>{for(let i=0;i<180;i++){if(await evaluate(expression))return;await pause(500)}throw Error('Page condition timed out: '+expression)};
- const installButton=`[...document.querySelectorAll('button')].find(b=>b.textContent==='Install PoodleMeIn')`;
+ const installButton=`[...document.querySelectorAll('button')].find(b=>b.textContent==='Install Poodle Me In')`;
  const clickInstall=async()=>{
   await evaluate(`(()=>{const button=${installButton};if(!button.getClientRects().length)document.querySelector('.gp-calendar-overflow')?.click()})()`);
   await wait(`${installButton}.getClientRects().length>0`);
@@ -46,7 +46,8 @@ async function main(){
  await wait('!!window.__groomproInstall && !!window.__releaseSetup');
  assert.equal(await evaluate(`!!(${installButton})`),false,'Calendar has not mounted yet');
  assert.deepEqual(await evaluate(`[...document.querySelectorAll('link[rel="manifest"]')].map(link=>({href:link.getAttribute('href'),credentials:link.crossOrigin}))`),[{href:'/manifest.webmanifest',credentials:'use-credentials'}]);
- const manifest=await send('Page.getAppManifest');assert.equal(manifest.errors.length,0);assert.equal(JSON.parse(manifest.data).start_url,'/');
+ const manifest=await send('Page.getAppManifest');assert.equal(manifest.errors.length,0);assert.equal(JSON.parse(manifest.data).start_url,'/');assert.equal(JSON.parse(manifest.data).short_name,'Poodle Me In');assert.equal(await evaluate('document.title'),'Poodle Me In');
+ assert.equal(await evaluate("!!document.querySelector('nextjs-portal')?.shadowRoot?.querySelector('[data-next-mark],button[aria-label*=\"Dev Tools\" i]')"),false,'Tenant preview has no Next.js developer menu');
  assert.deepEqual((await send('Page.getInstallabilityErrors')).installabilityErrors,[]);
  assert.equal(await evaluate(`(()=>{window.__promptCalls=0;const event=new Event('beforeinstallprompt',{cancelable:true});event.prompt=async()=>{window.__promptCalls++};event.userChoice=Promise.resolve({outcome:'dismissed'});window.dispatchEvent(event);return event.defaultPrevented})()`),true);
  await evaluate('window.__releaseSetup()');await wait(`!!(${installButton})`);

@@ -19,7 +19,7 @@ test('staff can type directly and copy all six fields from a past groom in one c
   if(!options)return Response.json({pets:[pet],records,customer:{},defaults:{}});
   writes.push(JSON.parse(options.body));return Response.json({record:{revision:writes.length}});
  };
- const deps={'./family-pet-color':{PetTint:()=>null},'react':react,'react/jsx-runtime':require('react/jsx-runtime'),'./help-popup':{HelpPopup:()=>null},
+ const deps={'../lib/grooming-note-defaults':require('../src/lib/grooming-note-defaults.ts'),'./family-pet-color':{PetTint:()=>null},'react':react,'react/jsx-runtime':require('react/jsx-runtime'),'./help-popup':{HelpPopup:()=>null},
   '../lib/employee-fetch':{employeeFetch},'../lib/human-communication':{helpfulError:String},
   '../lib/grooming-notes-rules':require('../src/lib/grooming-notes-rules.ts')};
  const api={},code=ts.transpileModule(fs.readFileSync('src/components/grooming-notes.tsx','utf8'),

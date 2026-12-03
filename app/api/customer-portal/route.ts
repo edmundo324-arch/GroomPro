@@ -1,28 +1,27 @@
+import {portalView} from './view';
 import {readPublicHintSettings} from '@/src/lib/public-hint-settings';
-import {readReferralPolicy,referralInvitation,referralShare,claimPortalReferral} from '@/src/lib/referral-policy';
+import {claimPortalReferral} from '@/src/lib/referral-policy';
 import {readPortalBranding} from '@/src/lib/portal-branding';
-import {customerReportCardKey,readCustomerReportCard,customerReportCardHtml} from '@/src/lib/customer-report-card';
+import {readCustomerReportCard,customerReportCardHtml} from '@/src/lib/customer-report-card';
 import {listPetDocuments,readPetDocument,savePetDocument} from '@/src/lib/pet-documents';
-import {joinWaitlist,readWaitlist,changeWaitlist} from '@/src/lib/waitlist';
+import {joinWaitlist,changeWaitlist} from '@/src/lib/waitlist';
 import {bookingDraftChoices} from '@/src/lib/portal-booking-draft';
-import {recordBookingActivity,latestBookingDraft} from '@/src/lib/unfinished-bookings';
+import {recordBookingActivity} from '@/src/lib/unfinished-bookings';
 import {readPortalMessagePreferences,savePortalMessagePreferences} from '@/src/lib/portal-message-preferences';
-import {attendanceKey,attendanceFor,updateCustomerAttendance} from '@/src/lib/customer-attendance';
+import {updateCustomerAttendance} from '@/src/lib/customer-attendance';
 import {calendarInvitation} from '@/src/lib/calendar-invitation';
 import {onlineStartAllowed} from '@/src/lib/online-booking-time';
 import {isFeatureEnabled} from '@/src/lib/feature-access';
 import {createTicket} from '@/src/lib/actions/ticket-booking';
 import {portalSelections,portalAvailability} from '@/src/lib/portal-availability';
-import {localToInstant,zonedParts} from '@/src/lib/operating-hours';
+import {localToInstant} from '@/src/lib/operating-hours';
 import {agreementRevision} from '@/src/lib/customer-agreement-pdf';
 import {NextRequest,NextResponse} from 'next/server';
 import {db} from '@/src/lib/db';
 import {platformRestriction} from '@/src/lib/platform-restrictions';
-import {startPhoneVerification,verifyAgreementPhone,readAccess,isAgreementToken,validTenant,readableAgreement,agreementProfile,updateAgreementProfile,requireAgreementLocation,revokePortalAccess,readAgreementConfig,issueAgreement,agreementPicturePath,getAgreementPhoto} from '@/src/lib/customer-agreement-store';
-import {readPortalPolicy} from '@/src/lib/portal-policy-store';
+import {startPhoneVerification,verifyAgreementPhone,readAccess,isAgreementToken,validTenant,readableAgreement,agreementProfile,updateAgreementProfile,requireAgreementLocation,revokePortalAccess,issueAgreement,agreementPicturePath,getAgreementPhoto} from '@/src/lib/customer-agreement-store';
 import {getTenantNumberSetting} from '@/src/lib/customer-account';
-import {cancellationWarning,cancellationTiming} from '@/src/lib/cancellation-policy';
-import {requestCancellation,cancellationKey} from '@/src/lib/portal-requests';
+import {requestCancellation} from '@/src/lib/portal-requests';
 import {sharingKey,sharingScope,sharedLocations,type SharingConfig} from '@/src/lib/customer-sharing-context';
 import {parseAgreementPdf} from '@/src/lib/customer-agreement-signing';
 const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'};
@@ -47,19 +46,7 @@ export async function POST(r:NextRequest){
    if(!state.phone||state.proof)return reply({error:'Verify your mobile number first.'},401);
    if(b.action==='edit'){if(typeof b.expectedRevision!=='string')return reply({error:'Refresh your profile before editing.'},409);const profile=await updateAgreementProfile(tenantId,b.token,b.fields||{},undefined,b.expectedRevision);return reply({profile,revision:agreementRevision(profile,state.terms,state.quote)});}
    const profile=await agreementProfile(db,tenantId,state);
-   if(b.action==='view'){
-    const [policy,business,feeCents,appointments,documents,agreementConfig]=await Promise.all([
-     readPortalPolicy(tenantId),db.tenant.findUniqueOrThrow({where:{id:tenantId},select:{name:true}}),getTenantNumberSetting(tenantId,'NO_SHOW_FEE_CENTS',4500),
-     profile.id?db.ticket.findMany({where:{tenantId,customerId:profile.id},orderBy:{scheduledStart:'desc'},take:100,select:{id:true,orderNumber:true,scheduledStart:true,status:true,bookingDecision:true,location:{select:{name:true,timezone:true}},pets:{select:{pet:{select:{name:true}}}}}}):[],
-     profile.id?db.$queryRaw<any[]>`SELECT id,title,signedAt FROM SignedDocument WHERE tenantId=${tenantId} AND customerId=${profile.id} AND documentContent LIKE 'GROOMPRO_PDF_V1:%' ORDER BY signedAt DESC`:[],readAgreementConfig(tenantId)
-    ]);
-    const [services,packages]=await Promise.all([db.service.findMany({where:{tenantId,active:true,id:{in:policy.bookableItems.filter(k=>k.startsWith('SERVICE:')).map(k=>k.slice(8))}},select:{id:true,name:true,description:true}}),db.package.findMany({where:{tenantId,active:true,id:{in:policy.bookableItems.filter(k=>k.startsWith('PACKAGE:')).map(k=>k.slice(8))}},select:{id:true,name:true,description:true}})]);
-    const requests=await db.tenantSetting.findMany({where:{tenantId,settingKey:{in:appointments.flatMap(a=>[cancellationKey(a.id),attendanceKey(a.id),customerReportCardKey(a.id)])}},select:{settingKey:true,value:true}});
-    const bookingDraft=profile.id?await latestBookingDraft(tenantId,profile.id,locationId,profile.pets.map(p=>p.id)):null;
-    const waitlist=profile.id?(await readWaitlist(tenantId,profile.id,locationId)).map(v=>({id:v.id,revision:v.revision,from:v.from,through:v.through,state:v.state})):[];
-    const referral=await readReferralPolicy(tenantId);const invitation=profile.id&&referral.policy.enabled&&referral.policy.portalInvitation?{...referralInvitation(referral.policy,business.name),code:await referralShare(tenantId,profile.id)}:null;
-    return reply({referralInvitation:invitation,waitlist,bookingDraft,intakeAvailable:agreementConfig.channels.includes('online')&&agreementConfig.intake.clauses.length>0&&!!agreementConfig.shopEmail,profile,revision:agreementRevision(profile,state.terms,state.quote),business:business.name,approval:policy.approval,catalog:[...services.map(s=>({...s,key:'SERVICE:'+s.id})),...packages.map(p=>({...p,key:'PACKAGE:'+p.id}))],feeCents,warning:cancellationWarning(policy,business.name,feeCents),appointments:appointments.map(a=>({...a,hasReportCard:requests.some(q=>q.settingKey===customerReportCardKey(a.id)),attendance:attendanceFor(requests.find(q=>q.settingKey===attendanceKey(a.id))?.value,a.scheduledStart),late:a.scheduledStart?cancellationTiming(a.scheduledStart,new Date(),policy.notice).late:false,cancellationRequest:requests.find(q=>q.settingKey===cancellationKey(a.id))?.value||null})),documents});
-   }
+   if(b.action==='view')return reply(await portalView(tenantId,locationId,state,profile));
    if(!profile.id)return reply({error:'Complete your name and contact details first.'},400);
    if(b.action==='reportCard')return reply({html:customerReportCardHtml(await readCustomerReportCard(tenantId,String(b.ticketId||''),profile.id))});
    if(b.action==='petDocuments')return reply({documents:await listPetDocuments(tenantId,String(b.petId||''),profile.id)});
