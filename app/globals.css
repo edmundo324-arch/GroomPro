@@ -84,7 +84,7 @@
 .gp-pos-table td,.gp-pos-table th{height:30px;box-sizing:border-box;padding:3px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gp-pos-table th:nth-child(1){width:10%}.gp-pos-table th:nth-child(2){width:34%}.gp-pos-table th:nth-child(3){width:8%}.gp-pos-table th:nth-child(4){width:13%}.gp-pos-table th:nth-child(5){width:7%}.gp-pos-table th:nth-child(6){width:5%}.gp-pos-table th:nth-child(7),.gp-pos-table th:nth-child(8){width:8%}.gp-pos-table th:nth-child(9){width:7%}
 .gp-pos-table input,.gp-pos-table select,.gp-pos-table .gp-btn{height:23px;padding:2px 4px;font-size:12px;box-sizing:border-box}
-.gp-pos-package-heading td{background:#edf1f5!important;font-weight:400}
+.gp-pos-package-heading td{background:#edf1f5;font-weight:400}
 
 .gp-pos-header,.gp-pos-footer{line-height:16px}.gp-pos-header h2,.gp-pos-footer h2{line-height:16px;margin-bottom:2px}.gp-pos-header .gp-pos-progress{margin:2px 0}.gp-pos-header small,.gp-pos-footer small{line-height:13px}.gp-pos-header .gp-pos-card>small{margin:1px 0}.gp-pos-footer .gp-btn{padding:3px 7px}
 
