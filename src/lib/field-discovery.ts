@@ -23,7 +23,7 @@ export function describeField(element:HTMLElement){
  const amount=element.matches('.gp-pos-account-link')?element.textContent?.match(/\$[\d,.]+/)?.[0]:undefined;
  const business=document.querySelector<HTMLElement>('[data-business-name]')?.dataset.businessName||'the business';
  const customer=element.dataset.customerName||'This customer';
- const accountHelp=amount&&known?.name==='Balance Owed'?`${customer} owes ${business} ${amount}. Open Account & Rewards to review the balance.`:amount&&known?.name==='Customer Credit'?`${customer} has ${amount} in Customer Credit with ${business}. Open Account & Rewards to review it.`:undefined;
+ const accountHelp=amount&&known?.name==='Balance Owed'?`${customer} owes ${business} ${amount}. Open Account to review the balance.`:amount&&known?.name==='Customer Credit'?`${customer} has ${amount} in Customer Credit with ${business}. Open Account to review it.`:undefined;
  const appearance=!!element.closest('[data-settings-scroll="appearance-choices"]');
  const purpose:Record<string,string>={
   'Show helpful hints':'Show short explanations while staff work. Turn this off when they no longer need the guidance.',

@@ -493,7 +493,10 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
             for(const key of Object.keys(local)){
               if(key!=='updatedAt' && JSON.stringify(local[key])!==JSON.stringify(base[key]))merged[key]=local[key];
             }
-            if(local.arrivalPriorityPending && merged.checkedInAt && !row.checkedInAt)merged.arrivalPriority=local.localArrivalOrder;
+            if(local.arrivalPriorityPending && merged.checkedInAt){
+              merged.arrivalPriorityPending=!row.arrivalPriority;
+              merged.arrivalPriority=row.arrivalPriority??local.localArrivalOrder;
+            }
             if(board && merged.lines!==row.lines){
               const staff=new Map(result.employees.map((e:any)=>[e.id,e]));
               merged.lines=merged.lines.map((line:any)=>({...line,pet:merged.pets.find((p:any)=>p.petId===line.petId)?.pet||line.pet,assignedUser:staff.get(line.assignedUserId)||null}));

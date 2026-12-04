@@ -90,8 +90,10 @@ export function PosWindowFrame({children,active=true,className='',style}:{childr
  function start(e:React.PointerEvent<HTMLDivElement>){
   if(full)return;
   const target=e.target as Element,resize=!!target.closest('[data-pos-resize]');
+  const sheet=target.closest('[data-sheet-grip]');
+  if(root.current?.classList.contains('gp-pos-phone')&&window.matchMedia('(orientation:portrait), (max-width:700px)').matches&&!sheet)return;
   if(target.closest('.gp-editor-window'))return;
-  if(!resize&&(!target.closest('.gp-floating-head')||target.closest('button,input,select,textarea')))return;
+  if(!sheet&&!resize&&(!target.closest('.gp-floating-head,.gp-ticket-titlebar')||target.closest('button,input,select,textarea')))return;
   e.preventDefault();
   drag.current={...geometry(),x:e.clientX,y:e.clientY,resize,orientation:orientation(),moved:false};
   e.currentTarget.setPointerCapture(e.pointerId);
@@ -102,20 +104,25 @@ export function PosWindowFrame({children,active=true,className='',style}:{childr
   const dx=e.clientX-d.x,dy=e.clientY-d.y;
   if(!d.moved&&!dx&&!dy)return;
   d.moved=true;
-  if(d.resize){
+  if(root.current?.classList.contains('gp-pos-phone')&&window.matchMedia('(orientation:portrait), (max-width:700px)').matches){
+   root.current.style.setProperty('--pmi-sheet-height',Math.max(24,Math.min(window.innerHeight-12,d.height-dy))+'px');
+  }else if(d.resize){
    apply({...d,width:Math.max(Math.min(650,window.innerWidth-16),d.width+dx),height:Math.max(Math.min(400,window.innerHeight-16),d.height+dy)},true,false);
   }else apply({...d,left:d.left+dx,top:d.top+dy},true);
  }
  function finish(e:React.PointerEvent<HTMLDivElement>){
   const d=drag.current;
-  if(d?.moved&&d.orientation===orientation())rememberPlacement(scope,d.orientation,{geometry:geometry(),full:false});
+  const sheet=root.current?.querySelector('[data-sheet-grip]')?.getClientRects().length;
+  if(d&&!d.moved&&sheet&&e.type==='pointerup')root.current?.style.setProperty('--pmi-sheet-height',geometry().height>48?'24px':'74dvh');
+  if(d?.moved&&d.orientation===orientation()&&!sheet)rememberPlacement(scope,d.orientation,{geometry:geometry(),full:false});
   drag.current=null;
   if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
  }
 
  return <WindowContext.Provider value={{full,toggle}}>
-  <div ref={root} data-pos-active={active} data-floating-recoverable className={"gp-floating-window gp-ticket-window gp-pos-window gp-pos-adjustable "+className}
+  <div ref={root} data-pos-full={full} data-pos-active={active} data-floating-recoverable className={"gp-floating-window gp-ticket-window gp-pos-window gp-pos-adjustable "+className}
    tabIndex={-1} role="dialog" aria-label="POS Ticket" style={{...style,resize:'none'}} onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}>
+   {!full&&<button type="button" data-sheet-grip="" aria-label="Expand or collapse ticket" title="Drag to resize ticket" onClick={e=>{if(e.detail!==0)return;const el=root.current;if(el)el.style.setProperty('--pmi-sheet-height',geometry().height>48?'24px':'74dvh')}}/>}
    {children}{!full&&<span data-pos-resize="true" className="gp-pos-resize" title="Drag to resize POS Ticket" aria-hidden="true">◢</span>}
   </div>
  </WindowContext.Provider>;

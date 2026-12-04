@@ -22,3 +22,12 @@ test('authorized personal appearance overrides persist independently of business
  const personal=await appearance.employeeAppearance('business',{id:'front',role:'FRONT'});assert.equal(personal.showCalendarArrivalOrder,false);assert.equal(personal.hoverArrivalPosition,'DETAILS');
  const standard=await appearance.employeeAppearance('business',{id:'back',role:'BACK'});assert.equal(standard.showCalendarArrivalOrder,true);assert.equal(standard.hoverArrivalPosition,'TIME');
 });
+
+test('a saved shop VIP choice reaches personal color profiles unless the employee explicitly overrides VIP',async()=>{
+ const saved={hoverFields:['pet.name']};
+ const appearance=load('src/lib/appearance-settings.ts',{'./db':{db:{tenantSetting:{findUnique:async()=>({value:saved})}}},'./workflow-settings':{workflowSettings:async()=>({...workflowDefaults,appearanceRoles:['FRONT'],hoverFields:['pet.name','pet.vipEligible']})}});
+ const read=async()=>(await appearance.employeeAppearance('shop',{id:'e',role:'FRONT'})).hoverFields;
+ assert.ok((await read()).includes('pet.vipEligible'));
+ saved.popupVipOverride=false;
+ assert.deepEqual(await read(),['pet.name']);
+});

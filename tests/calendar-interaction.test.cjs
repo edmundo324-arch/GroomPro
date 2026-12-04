@@ -26,3 +26,11 @@ test('touching a grip on a narrow card opens on tap, previews on hold, and moves
  props.onPointerUp(pointer(24,125));assert.deepEqual(moved,[['narrow-ticket',new Date(0),'lisa']]);assert.equal(opened.length,1);
  props.onPointerDown(pointer());props.onPointerCancel(pointer());props.onPointerUp(pointer());assert.equal(opened.length,1);
 });
+
+test('a full-width appointment gets a scrollable preview above or below the card',()=>{
+ for(const rect of [{left:8,right:382,top:75,bottom:125},{left:8,right:382,top:520,bottom:600}]){
+  const p=popupPosition(rect,390,640,990);
+  assert.ok(p.top>=8&&p.top+p.maxHeight<=640);
+  assert.ok(p.top>=rect.bottom||p.top+p.maxHeight<=rect.top);
+ }
+});

@@ -406,6 +406,7 @@
       "Show short labels in the popup"
     ],
     "workflow/profiles": [
+      "Allow multiple Quick Picks per grooming note field",
       "Customer / Pet Profile Settings",
       "Customer Permanent Notes",
       "Grooming Notes",
@@ -447,7 +448,6 @@
       "Sales Tax ($)",
       "Search Items",
       "Search Offer Today",
-      "Search items",
       "Service type",
       "Show All",
       "Show Calendar heading",

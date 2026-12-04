@@ -17,3 +17,10 @@ test('spacing warns above the configured gap and overlap remains separate',async
 });
 const {resolvedStyle}=require('../src/lib/calendar-presentation.ts');
 test('text color persists and legacy dark backgrounds receive readable text',()=>{const saved=validateStyles({'CONFIRMED|GR':{...presetStyle('CONFIRMED|GR'),color:'#102030',textColor:'#ffffff'}});assert.equal(appointmentStyle({status:'CONFIRMED',lines:[{role:'GROOM'}]},{statusStyles:saved}).color,'#ffffff');assert.equal(resolvedStyle('CONFIRMED|FW',{statusStyles:{CONFIRMED:{color:'#102030'}}}).textColor,'#ffffff');assert.throws(()=>validateStyles({READY:{...presetStyle('READY'),textColor:'bad'}}));const copy=resolvedStyle('CONFIRMED|GR',{statusStyles:saved});assert.deepEqual(validateStyles({'READY|FW':copy})['READY|FW'],copy)});
+
+test('separate Account and Rewards keep the position of a saved combined POS tab',()=>{
+ const {ticketLayout}=require('../src/lib/pos-layout.ts');
+ const tabs=ticketLayout({tabs:['History','Account & Rewards','Notes']}).tabs;
+ assert.deepEqual(tabs.slice(0,4),['History','Account','Rewards','Notes']);
+ assert.deepEqual(ticketLayout({tabs}).tabs,tabs);
+});

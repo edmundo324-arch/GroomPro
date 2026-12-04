@@ -5,7 +5,7 @@ require.extensions['.tsx']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(
 const {calendarWidth,calendarDeviceKind,employeeCalendarPolicy}=require('../src/lib/calendar-preferences.ts'),{ticketWorkspace}=require('../src/lib/pos-layout.ts');
 test('touch defaults to 100px, valid saved choices always take priority',()=>{
  assert.equal(calendarWidth(null,true),'100');assert.equal(calendarWidth(null,false),'fit');
- for(const saved of ['fit','100','160','220'])for(const compact of [true,false])assert.equal(calendarWidth(saved,compact),saved);
+ for(const saved of ['fit','all','100','160','220'])for(const compact of [true,false])assert.equal(calendarWidth(saved,compact),saved);
  assert.equal(calendarWidth('broken',true),'100');
 });
 test('resizing a mouse-driven browser uses the narrow default instead of the PC default',()=>{
@@ -32,7 +32,7 @@ test('factory hides redundant Calendar heading and new-ticket button; tenants ma
 test('Calendar renders date/search/clear and overflow without the redundant heading or new-ticket button',()=>{
  const {CalendarWorkspace}=require('../src/components/calendar-workspace.tsx');
  const html=renderToStaticMarkup(React.createElement(CalendarWorkspace,{onNewTicket:()=>{},onOpenTicket:()=>{}}));
- for(const label of ['Calendar date','Search calendar','Calendar options','To Whiteboard','Time Block','Clear','Install Poodle Me In'])assert.ok(html.includes(label),label);
+ for(const label of ['Calendar date','Search calendar','Calendar options','Push to whiteboard','Time Block','Clear','Install Poodle Me In'])assert.ok(html.includes(label),label);
  assert.doesNotMatch(html,/>Refresh</);assert.doesNotMatch(html,/>New POS Ticket</);assert.doesNotMatch(html,/<h1/);
 });
 test('installed launch uses a stable root without preview tokens and supplies valid PNG icons',async()=>{

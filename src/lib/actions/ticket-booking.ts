@@ -1,3 +1,4 @@
+import {arrivalDay,arrivalScope,lockArrivalShop} from '../arrival-order';
 import {enforceTicketArrivalLimit,readTicketArrivalReservations} from '@/src/lib/employee-arrival-validation';
 import {refreshRebookingDiscounts} from '@/src/lib/rebooking-discount-store';
 import {vaccinationConcerns} from '@/src/lib/vaccination-policy';
@@ -87,6 +88,12 @@ export async function createTicket(request:NextRequest,portal?:PortalBookingCont
   const detailMap = new Map((body.petDetails || []).map(p => [p.petId, p]));
   let ticket;try{ticket = await db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM Tenant WHERE id=${tenantId} FOR UPDATE`;
+    if(body.arrivalPriority!=null){
+      await lockArrivalShop(tx,tenantId,locationId);
+      const shop=await tx.location.findUniqueOrThrow({where:{id:locationId},select:{timezone:true}});
+      const day=arrivalDay(scheduledStart||new Date(),shop.timezone||'America/Chicago');
+      if(await tx.ticket.findFirst({where:{...arrivalScope(tenantId,locationId,day),arrivalPriority:body.arrivalPriority},select:{id:true}}))throw schedulingException('Another ticket already has this arrival order. Choose an unused number.');
+    }
     if(source==='STAFF'&&scheduledStart){
       const current=await checkCustomerBookingRules(tenantId,customer.id,scheduledStart,durationMin,petIds,undefined,tx);
       const warning=current.conflicts.length?'Appointment spacing warning: '+current.conflicts.map(c=>c.message).join('\n'):'';

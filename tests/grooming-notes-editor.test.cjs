@@ -33,12 +33,14 @@ test('staff can type directly and copy all six fields from a past groom in one c
  let elements=nodes(render());
  assert.ok(elements.some(n=>n.props.label==='Customer'));
  assert.ok(!elements.some(n=>n.props.label==='Fluffy'));
+ assert.equal(elements.filter(n=>n.type==='textarea').length,0);
+ elements.find(n=>n.props.children==='View / Edit').props.onClick(); elements=nodes(render());
  assert.equal(elements.filter(n=>n.type==='select').length,5);
  assert.equal(elements.filter(n=>n.type==='textarea').length,5);
  elements.find(n=>n.props['aria-label']==='Body quick picks').props.onChange({target:{value:'factory-body-0'}});await settle();
- assert.equal(writes.shift().instructions.body,'#7 Body\n#1GC Body');
+ assert.equal(writes.shift().instructions.body,'#1GC Body');
  elements=nodes(render());
- elements.find(n=>n.type==='textarea'&&n.props.value==='#7 Body\n#1GC Body').props.onChange({target:{value:'Hand scissor'}});
+ elements.find(n=>n.type==='textarea'&&n.props.value==='#1GC Body').props.onChange({target:{value:'Hand scissor'}});
  nodes(render()).find(n=>n.type==='textarea'&&n.props.value==='Hand scissor').props.onBlur();await settle();
  assert.equal(writes[0].instructions.body,'Hand scissor');
  const copy=nodes(render()).find(n=>n.props.title?.includes('current appointment'));assert.ok(!copy.props.disabled);copy.props.onClick();await settle();
@@ -47,5 +49,9 @@ test('staff can type directly and copy all six fields from a past groom in one c
  const updated=nodes(render());assert.ok(updated.some(n=>n.props.label==='Fluffy'));assert.ok(!updated.some(n=>n.props.label==='Customer'));
  assert.equal(writes.length,2);assert.equal(writes[1].id,'current');assert.equal(writes[1].sourceId,'past');
  assert.deepEqual(writes[1].instructions,previous);
- assert.ok(nodes(render()).some(n=>n.type==='textarea'&&n.props.value==='#5 Body'));
+ businessSettings.multipleGroomingPicks=true;events.dispatchEvent(new Event('groompro:appearance-changed'));await settle();
+ nodes(render()).find(n=>n.props['aria-label']==='Body quick picks').props.onChange({target:{value:'factory-body-0'}});await settle();
+ assert.equal(writes.at(-1).instructions.body,'#5 Body\n#1GC Body');
+ assert.equal(writes.at(-1).instructions.ears,previous.ears);
+ assert.ok(nodes(render()).some(n=>n.type==='textarea'&&n.props.value==='#5 Body\n#1GC Body'));
 });

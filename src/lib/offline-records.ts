@@ -384,7 +384,11 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
     if(!lines.length)throw Error('Open the ticket again to refresh this service.');
     ticket.handoffs={...ticket.handoffs,[body.petId+':'+body.lineRole]:body.handoff||null};
     if(!body.handoff)for(const l of lines){l.assignedUserId=body.userId||null;l.assignedUser=state.lookups['/api/employees']?.employees?.find((e:any)=>e.id===body.userId)||null;l.assignedAt=body.userId?now:null}
-  } else if (path === '/api/whiteboard') { ticket.arrivalPriority = body.value; ticket.localArrivalOrder = null; ticket.arrivalPriorityPending = false; }
+  } else if (path === '/api/whiteboard' && body.action==='PRIORITY') {
+    const zone=state.location.timezone;
+    const day=(row:any)=>zonedParts(new Date(row.scheduledStart||row.checkedInAt||now),zone).date;
+    if(body.value!=null && state.tickets.some(t=>t.id!==ticket.id && t.locationId===ticket.locationId && day(t)===day(ticket) && Number(t.arrivalPriority??t.localArrivalOrder)===Number(body.value)))throw Error('Another ticket already has that arrival order.');
+    ticket.arrivalPriority = body.value; ticket.localArrivalOrder = null; ticket.arrivalPriorityPending = false; }
   else if (path === '/api/tickets/presentation') {
     if(body.petId){
       ticket.petServiceTypes={...ticket.petServiceTypes};
@@ -467,8 +471,7 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
     const staff=board.employees||[];
     const byId=new Map(staff.map((e:any)=>[e.id,e]));
     const pushed = new Map<string,number>((board.pushedIds || []).map((id:string,index:number) => [id,index]));
-    const tickets=state.tickets.filter(t=>t.locationId===state.scope.locationId && (pushed.has(t.id) ||
-      t.scheduledStart && t.status!=='CANCELLED' && zonedParts(new Date(t.scheduledStart),zone).date===day))
+    const tickets=state.tickets.filter(t=>t.locationId===state.scope.locationId && (t.scheduledStart && t.status!=='CANCELLED' && zonedParts(new Date(t.scheduledStart),zone).date===day))
       .sort((a,b)=>(pushed.get(a.id) ?? Infinity) - (pushed.get(b.id) ?? Infinity) || +new Date(a.scheduledStart)-+new Date(b.scheduledStart)||a.orderNumber-b.orderNumber)
       .map(t=>({...t,customer:customerRecord(state,t.customerId),handoffs:{...board.handoffsByTicket?.[t.id],...t.handoffs},petServiceTypes:t.petServiceTypes??board.petTypesByTicket?.[t.id],arrivalPriority:t.arrivalPriority??t.localArrivalOrder,
         lines:(t.lines||[]).map((line:any)=>({...line,assignedUser:byId.get(line.assignedUserId)||line.assignedUser||null}))}));

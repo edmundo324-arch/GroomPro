@@ -28,6 +28,6 @@ export function buildHoverDetails(ticket:any,fields:string[]):HoverDetail[]{
  if(group==='pet')for(const {pet} of ticket.pets)add(key,field==='vipEligible'?petVipStatus(pet).label:field==='vaccinations'?pet.vaccinations.map((v:any)=>v.vaccineName+(v.expiresAt?' ('+hoverValue('date',v.expiresAt)+')':'')).join(', '):pet[field],pet.id);
  if(group==='line')for(const line of ticket.lines)add(key,line[field],line.petId||undefined,line.id);
  if(key==='payments')add(key,ticket.payments.map((p:any)=>p.paymentType+' $'+Number(p.amount).toFixed(2)).join(' · '));
- if(key==='assignments')add(key,ticket.assignments.map((a:any)=>employeeName(a.user)).join(' · '));
+ if(key==='assignments')add(key,[...new Set(ticket.assignments.map((a:any)=>employeeName(a.user)).filter(Boolean))].join(' · '));
  }return result;
 }

@@ -7,10 +7,10 @@ test('Offer Today stays available when there are no promoted services',()=>{cons
 
 test('rendered service table places loose services and offers beneath the correct dog package',()=>{const {PosItems}=require('../src/components/pos-items.tsx');const base={lineType:'SERVICE',quantity:1,unitPriceCents:1000,totalCents:1000,role:'ADD_ON'};const lines=[{...base,id:'f-extra',petId:'fluffy',description:'Fluffy massage'},{...base,id:'c-extra',petId:'coco',description:'Coco massage'},{...base,id:'f-pkg',petId:'fluffy',packageId:'f',packageName:'Fluffy package',description:'Fluffy package · Bath'},{...base,id:'c-offer',petId:'coco',description:'Coco brushing',sourceKey:'offer-today:brush'},{...base,id:'c-pkg',petId:'coco',packageId:'c',packageName:'Coco package',description:'Coco package · Groom'}];const html=renderToStaticMarkup(React.createElement(PosItems,{lines,pets:[{id:'coco',name:'Coco'},{id:'fluffy',name:'Fluffy'}],employees:[],catalog:{services:[]},disabled:true,selectedPet:'coco',onAdd:()=>{},onEdit:()=>{},onRemove:()=>{},onPet:()=>{}}));const table=html.slice(html.indexOf('<tbody'));assert.ok(table.indexOf('Coco package')<table.indexOf('Coco massage'));assert.ok(table.indexOf('Coco massage')<table.indexOf('Coco brushing'));assert.ok(table.indexOf('Coco brushing')<table.indexOf('Fluffy package'));assert.ok(table.indexOf('Fluffy package')<table.indexOf('Fluffy massage'));});
 
-test('the workbar shows active offers and their prices next to the searchable picker',()=>{
+test('the workbar opens Offer Today and keeps the offers inside the picker',()=>{
  const offer={id:'brush',name:'Extra Brushing',priceCents:650,active:true,customFields:{promotingServices:true}};
  const html=renderToStaticMarkup(React.createElement(PromotingServices,{services:[offer,{...offer,id:'old',name:'Retired offer',active:false}],pets:[{id:'astro',name:'Astro'}],petId:'astro',lines:[{petId:'astro',lineType:'SERVICE'}],pending:[],disabled:false,onPetChange:()=>{},onToggle:()=>{}}));
- assert.match(html,/Offer Today<\/button>.*Extra Brushing.*\$6\.50/);assert.doesNotMatch(html,/Retired offer/);
+ assert.match(html,/Offer Today<\/button>/);assert.doesNotMatch(html,/Extra Brushing|Retired offer|\$6\.50/);
 });
 
 test('Gizmo’s activation fee appears once in his section of a multi-dog ticket',()=>{

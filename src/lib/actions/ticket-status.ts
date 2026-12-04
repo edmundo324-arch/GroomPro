@@ -1,4 +1,4 @@
-import {localToInstant,zonedParts} from '@/src/lib/operating-hours';
+import {arrivalDay,arrivalScope} from '@/src/lib/arrival-order';
 import {requestLocation} from '@/src/lib/request-location';
 import {recordStaffAttendance} from '@/src/lib/customer-attendance';
 import {workflowSettings} from '@/src/lib/workflow-settings';
@@ -70,11 +70,9 @@ async function updateStatus(request: NextRequest) {
         if(repairOnly&&(!live.checkedInAt||live.arrivalPriority||!['CHECKED_IN','IN_PROGRESS','READY'].includes(live.status)))return live;
         if(live.checkedInAt&&live.arrivalPriority){assignedArrivalPriority=live.arrivalPriority;return tx.ticket.update({where:{id:live.id,status:live.status},data:{status}});}
         const location=await tx.location.findFirst({where:{id:ticket.locationId,tenantId},select:{timezone:true}});
-        const zone=location?.timezone||'America/Chicago',day=zonedParts(live.scheduledStart||now,zone).date;
-        const next=new Date(day+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+1);
-        const start=localToInstant(day+'T00:00',zone),end=localToInstant(next.toISOString().slice(0,10)+'T00:00',zone);
+        const day=arrivalDay(live.scheduledStart||live.checkedInAt||offlineCheckedInAt()||now,location?.timezone||'America/Chicago');
         const max = await tx.ticket.aggregate({
-          where: { tenantId, locationId: ticket.locationId, scheduledStart: { gte: start, lt: end }, arrivalPriority: { not: null }, id: { not: ticket.id } },
+          where: { ...arrivalScope(tenantId,ticket.locationId,day), arrivalPriority: { not: null }, id: { not: ticket.id } },
           _max: { arrivalPriority: true }
         });
         assignedArrivalPriority = (max._max.arrivalPriority || 0) + 1;

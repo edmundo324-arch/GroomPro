@@ -348,10 +348,6 @@
 .gp-pos-phone .gp-ticket-control-row .gp-inline-item-value.is-editing input,
 .gp-pos-phone .gp-ticket-control-row .gp-inline-item-value.is-editing select{min-height:38px;font-size:16px}
 .gp-pos-phone .gp-pos-item-tools input,.gp-pos-phone .gp-pos-item-tools select{min-height:36px;padding:3px 5px}
-@media(pointer:coarse) and (orientation:landscape) and (min-width:920px) and (max-width:1000px){
- body:has(.gp-shell[data-module=Calendar] .gp-pos-phone[data-pos-active=true]:not([data-pos-custom-placement])) .gp-shell[data-module=Calendar]>.gp-main{width:36vw}
- .gp-shell[data-module=Calendar] .gp-pos-phone[data-pos-active=true]:not([data-pos-custom-placement]){left:36vw!important;right:0!important;top:var(--gp-topbar-height,64px)!important;width:64vw!important;height:calc(100dvh - var(--gp-topbar-height,64px))!important}
-}
 
 /* Paper-ticket controls share the same resting and focus states. */
 .gp-ticket-titlebar .gp-pos-customer-title,.gp-pos-picker-title{display:flex;align-items:center;gap:4px;min-width:0}
@@ -519,8 +515,6 @@
 .gp-pos-phone .gp-flat-items .gp-pos-pet-heading>td,.gp-pos-phone .gp-flat-items .gp-pos-secondary-package>td{padding-block:2.5px}
 .gp-pos-phone .gp-flat-items .gp-inline-item-value>.gp-inline-value-text{padding-block:1px}
 
-.gp-pos-body .gp-flat-items tbody[style*="--gp-family-surface"] .gp-pos-component-row:not([data-selected=true])>td{background:var(--gp-family-surface)}
-.gp-pos-body .gp-flat-items tbody[style*="--gp-family-surface"] .gp-pos-component-row[data-line-band="1"]:not([data-selected=true])>td{background:color-mix(in srgb,var(--gp-family-surface) 65%,white)}
 .gp-pos-pet-chip[data-selected=true]{box-shadow:inset 0 -2px #527a98}
 .gp-pet-palette,.gp-pet-area-options,.gp-pet-preview{display:flex;gap:.6rem;flex-wrap:wrap;margin:.6rem 0}
 .gp-pet-palette label,.gp-pet-area-options label{display:inline-flex;align-items:center;gap:.4rem}
@@ -552,4 +546,106 @@
 @media(max-width:380px){
  .gp-pos-phone .gp-pos-visit-stamps>.gp-pos-stamp-action[data-check-in]{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;margin-right:0;padding-right:4px}
  .gp-pos-phone .gp-pos-visit-stamps>.gp-pos-stamp-action:first-child time{grid-column:1/-1}
+}
+
+/* Dock the existing ticket editor and keep its full-size control available. */
+.pmi-mobile-card{display:none}
+@media (orientation:portrait),(max-width:700px){.gp-ticket-window.gp-pos-phone:not([data-pos-full=true]){
+ position:fixed!important;inset:auto 0 0!important;width:100%!important;height:var(--pmi-sheet-height,74dvh)!important;
+ min-width:0!important;min-height:0!important;max-width:none!important;max-height:100dvh!important;
+ margin:0!important;border-radius:12px 12px 0 0
+}}
+.gp-pos-phone .gp-pos-resize{display:none}
+.gp-pos-phone>.gp-phone-ticket-summary{align-items:center;justify-content:space-between;gap:4px}
+.gp-pos-phone .pmi-dock-details,.gp-pos-phone .pmi-manage-pets{flex:none;white-space:nowrap}
+.gp-pos-phone .gp-pos-pet-chip>.gp-btn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.gp-pos-phone .gp-pos-pet-chip small{display:block;white-space:nowrap}
+@media (orientation:landscape) and (min-width:701px) and (min-height:500px){
+ .gp-ticket-window.gp-pos-phone:not([data-pos-full=true]):not([data-pos-custom-placement]){
+  inset:0 0 0 auto!important;width:48vw!important;height:100dvh!important;border-radius:12px 0 0 12px
+ }
+ .gp-pos-phone .gp-pos-resize{display:block;touch-action:none}
+ .gp-pos-phone .gp-ticket-titlebar{touch-action:none;cursor:move}
+}
+@media (max-width:1024px),(pointer:coarse) and (max-width:1400px){
+ .gp-day-grid{grid-template-columns:48px repeat(var(--pmi-resource-count),minmax(max-content,1fr))!important}
+ .gp-day-column{min-width:var(--pmi-track-width)}
+ .gp-appointment-view .pmi-mobile-card{display:block;white-space:normal;line-height:1.18}
+ .gp-appointment-view .pmi-mobile-card>span,.gp-appointment-view .pmi-mobile-card>strong{display:block}
+ .gp-appointment-view .pmi-mobile-card+.gp-appointment-summary{display:block}
+ .gp-appointment-view[style*="--pmi-stage-color"]{background:var(--pmi-stage-color)!important;color:#193748!important}
+}
+
+.pmi-dog-actions{display:flex;align-items:center;gap:8px;padding:2px 6px;flex-wrap:wrap}
+.gp-pos-phone .gp-pos-pet-instructions{order:-1}
+@media(max-width:1024px),(pointer:coarse) and (max-width:1400px){
+ .gp-appointment-view .pmi-mobile-card+.gp-appointment-summary{display:block}
+ .gp-appointment-view .pmi-mobile-card+.gp-appointment-summary :is([data-appointment-field="pet.name"],[data-appointment-field="customer"]){display:none}
+}
+
+.gp-pos-phone>.gp-ticket-titlebar{padding:0 3.5px;gap:1.5px}
+.gp-pos-phone>.gp-ticket-titlebar .gp-btn,
+.gp-pos-phone>.gp-ticket-titlebar .gp-pos-stamp-action{min-height:32px;padding-block:0}
+.gp-pos-phone>.gp-pos-pet-strip{display:flex;flex-direction:column;gap:0;padding:0 4px}
+.gp-pos-phone .gp-pos-pet-instructions{min-height:28px;padding-block:0}
+.gp-pos-phone .gp-pos-pet-row,.gp-pos-phone .gp-pos-pet-scroll{min-height:34px;gap:2px;padding:0}
+.gp-pos-phone .gp-pos-pet-scroll{overflow-x:auto;overscroll-behavior-x:contain}
+.gp-pos-phone .gp-pos-pet-chip>.gp-btn{padding:1px 3px;min-height:34px;gap:1px;line-height:1.15}
+.gp-pos-phone .pmi-pet-vip{margin-inline-start:4px;font-size:.85em;white-space:nowrap}
+
+.pmi-note-toggle{min-inline-size:10ch;text-align:center;white-space:nowrap}
+.pmi-note-summary{padding:2px 4px}
+.gp-pos-phone .pmi-dog-actions{gap:4px;padding:0 4px;flex-wrap:nowrap}
+.gp-pos-phone .pmi-dog-actions>.gp-btn{flex:none;min-height:26px;padding:0 3px}
+.gp-pos-phone .pmi-dog-actions .gp-pos-pet-instructions{flex:1;min-width:0;min-height:26px;overflow-x:auto;border:0}
+.gp-pos-phone .pmi-dog-actions .gp-pos-pet-instructions>.gp-btn{min-height:26px;padding:0 3px}
+:is(.gp-pos-phone,.gp-pos-desktop) .gp-ticket-workbar.gp-pet-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:1px 5px}
+.gp-pet-actions>fieldset,.gp-pet-actions .gp-pos-item-tools,.gp-pet-actions>.gp-pos-promotions{margin:0;padding:0;border:0;min-width:0}
+:is(.gp-pos-phone,.gp-pos-desktop) .gp-ticket-workbar.gp-pet-actions>.gp-pos-promotions{height:auto;min-height:0}
+.gp-pet-actions .gp-pos-item-tools>.gp-btn,.gp-pet-actions .gp-pos-promotions>.gp-btn{width:100%;min-height:26px;height:26px;padding:1px 4px}
+.gp-pos-phone .gp-fitting-tabs .gp-btn{min-height:26px;padding-block:1px}
+.gp-pos-body:has(>.gp-flat-item-workspace){overflow:hidden}
+.gp-pos-body>.gp-flat-item-workspace{height:100%;min-height:0;overflow:auto}
+.gp-flat-items thead th{position:sticky;top:0;z-index:2;background:#e9eff5}
+.gp-pos-phone .gp-flat-items tbody[data-dog-items] td{height:var(--pmi-line-height,24px);padding-block:0}
+.gp-pos-phone .gp-flat-items tbody[data-dog-items] :is(.gp-btn,.gp-inline-value-text,select,input){height:calc(var(--pmi-line-height,24px) - 2px);min-height:0;padding-block:0}
+
+@media (orientation:landscape) and (min-width:701px){
+ .gp-pos-phone .gp-flat-items tbody{--pmi-line-height:15px;font-size:12px;line-height:1}
+ .gp-pos-phone .gp-flat-items tbody .gp-dog-package-summary{min-height:0;line-height:1}
+}
+
+[data-sheet-grip]{display:none}
+@media (orientation:portrait),(max-width:700px){
+ .gp-pos-phone>[data-sheet-grip]{display:grid;place-items:center;width:100%;height:24px;min-height:24px;padding:0;border:0;background:#eff3f6;touch-action:none;cursor:ns-resize}
+ [data-sheet-grip]::after{content:"";width:42px;height:4px;border-radius:3px;background:#788b9b}
+}
+.gp-calendar-sidebar:not(.is-collapsed){width:130px}
+@media(pointer:coarse) and (max-width:1100px){.gp-calendar-sidebar:not(.is-collapsed){width:231px}}
+@media(min-width:1025px) and (pointer:fine),(min-width:1401px){.gp-calendar .gp-cal-whiteboard{display:none}}
+@media(max-width:1024px),(pointer:coarse) and (max-width:1400px){.gp-calendar-sidebar [data-calendar-action="whiteboard"]{display:none}}
+.pmi-push-toast{position:fixed;right:1rem;bottom:1rem;z-index:1500;max-width:calc(100vw - 2rem);box-shadow:0 3px 12px #2343}
+.pmi-push-toast button{background:transparent;border:0;color:inherit;font-size:1.3em}
+.gp-day-grid[data-show-all=true] .gp-day-column{min-width:var(--pmi-show-width,150px)}
+.pmi-card-content{display:contents}
+.gp-day-grid[data-show-all=true] .pmi-card-content{display:block;width:max-content;text-align:left}
+.gp-day-grid[data-show-all=true] .pmi-card-content *{max-width:none;white-space:nowrap;text-overflow:clip}
+.gp-flat-items .pmi-package-details dl{display:grid;grid-template-columns:max-content auto;gap:2px 10px;width:max-content;margin:3px 8px}
+.gp-flat-items .pmi-package-details dd{margin:0}
+.gp-pos-body .gp-flat-items tbody[data-dog-items] .gp-pos-pet-heading>td{background:var(--gp-family-surface,#eef3f7)}
+.gp-pos-body .gp-flat-items tbody[data-dog-items] tr[data-line-band="0"]:not([data-selected=true])>td{background:#f5f8fc}
+.gp-pos-body .gp-flat-items tbody[data-dog-items] tr[data-line-band="1"]:not([data-selected=true])>td{background:#fcfdff}
+
+.gp-pos-visit-stamps>.gp-pos-stamp-action[data-check-in],
+.gp-pos-phone .gp-pos-visit-stamps>.gp-pos-stamp-action[data-check-in]{display:inline-flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;margin-right:0;padding:2px 4px;border-right:0}
+.gp-check-in-caption{display:none}
+
+/* Ticket modules use the same compact spacing and preserve the shop's colors. */
+.pmi-ticket-module .gp-editor-content{min-width:0;overflow:auto;overscroll-behavior:contain}
+.pmi-ticket-module .gp-pos-panel{padding:4px 6px}
+.pmi-ticket-module .gp-editor-content :is(h3,h4){margin-block:6px 3px}
+@media (max-width:700px),(orientation:portrait) and (max-width:1024px){
+ .pmi-ticket-module:not([data-maximized=true]){max-width:calc(100vw - 12px);max-height:78dvh}
+ .pmi-ticket-module .gp-responsive-form-grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))!important}
+ .pmi-ticket-module .gp-editor-content :is(input,select,textarea){max-width:100%}
 }

@@ -31,3 +31,12 @@ test('arrival display fixture uses the actual popup component and CSS',()=>{
  const html=render(['time','ticket.arrivalPriority','customer','pet.name','pet.weightLbs','pet.breed','package']);
  fs.writeFileSync(process.env.GROOMPRO_ARRIVAL_PREVIEW,'<!doctype html><html><meta charset="utf-8"><style>'+css+'body{font-family:Arial;background:#eef3f7;padding:32px}.gp-appointment-hover{position:relative!important;left:auto!important;top:auto!important}</style><body><h2>Calendar Appointment Preview</h2>'+html+'</body></html>');
 });
+
+test('identical earlier and current notes appear once per dog while a distinct earlier cut stays visible',()=>{
+ const ticket=structuredClone(sample);
+ for(const {pet} of ticket.pets){pet.todaysGroomingNotes='Trim ears';pet.groomingNotes='Trim ears'}
+ ticket.pets[1].pet.groomingNotes='Leave ears long';
+ const html=render(['pet.name','todayNotes','notes'],ticket);
+ assert.equal(html.split('Trim ears').length-1,2);
+ assert.match(html,/Leave ears long/);
+});

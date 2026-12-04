@@ -25,3 +25,10 @@ test('service types are dog specific and an override never changes the other dog
  const override={...ticket,petServiceTypes:{fluffy:'FFT'}};
  assert.equal(petServiceType(override,'fluffy'),'FFT');assert.equal(petServiceType(override,'coco'),'FW');
 });
+
+test('mobile pastels respect shop and employee appointment colors',()=>{
+ const {mobileStageColor}=require('../src/lib/mobile-ticket-display.ts');
+ const ticket={status:'CONFIRMED',presentationCategory:'FW'};
+ assert.equal(mobileStageColor(ticket,{}),'#e0edfb');
+ for(const settings of [{statusStyles:{CONFIRMED:{color:'#226633'}}},{statusStyles:{'CONFIRMED|FW':{textColor:'#223344'}}},{manufacturerStyles:{'CONFIRMED|FW':{gradient:true}}}])assert.equal(mobileStageColor(ticket,settings),undefined);
+});

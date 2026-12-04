@@ -11,7 +11,8 @@ import {useFittingTabs} from './fitting-tabs';
 import {Children,cloneElement,isValidElement,useEffect,useLayoutEffect,useRef,useState,type ReactElement,type ReactNode} from 'react';
 import {InlineItemValue} from './inline-item-value';
 import {ticketLayout,ticketControls,ticketBottomControls,TicketDeviceLayout} from '../lib/pos-layout';
-export function usePhoneTicket(){const [phone,setPhone]=useState(false);useLayoutEffect(()=>{const media=window.matchMedia('(max-width:700px), (pointer:coarse) and (max-width:1000px)'),update=()=>setPhone(media.matches);update();media.addEventListener('change',update);return()=>media.removeEventListener('change',update)},[]);return phone}
+import {mobileTicketMedia} from '../lib/mobile-ticket-display';
+export function usePhoneTicket(){const [phone,setPhone]=useState(false);useLayoutEffect(()=>{const media=window.matchMedia(mobileTicketMedia),update=()=>setPhone(media.matches);update();media.addEventListener('change',update);return()=>media.removeEventListener('change',update)},[]);return phone}
 
 type DetailProps = { children?: ReactNode; type?: string; value?: string | number; disabled?: boolean; 'aria-label'?: string };
 function detailEditor(node: ReactNode, label: string): ReactNode {
@@ -32,7 +33,7 @@ function detailEditor(node: ReactNode, label: string): ReactNode {
 }
 export function TicketTopLayout({layout,controls,children,onMove,textFirst=false,afterRow}:{afterRow?:(index:number)=>React.ReactNode;textFirst?:boolean;layout:TicketDeviceLayout;controls:Record<string,React.ReactNode>;children?:React.ReactNode;onMove?:(id:keyof typeof ticketControls,row:number,index:number)=>void}){return <>{layout.rows.map((row,index)=><Fragment key={index}><section className={'gp-ticket-control-row gp-ticket-control-row-'+index} key={index} aria-label={['Appointment details','Visit progress','Customer information'][index]} onDragOver={onMove?e=>e.preventDefault():undefined} onDrop={onMove?e=>{e.preventDefault();const id=e.dataTransfer.getData('application/groompro-ticket-control');if(Object.hasOwn(ticketControls,id))onMove(id as keyof typeof ticketControls,index,row.length)}:undefined}>{row.filter(id=>controls[id]!=null&&controls[id]!==false).map((id,i)=><div key={id} data-pos-control={id} draggable={!!onMove&&id!=='move'} onDragStart={onMove&&id!=='move'?e=>e.dataTransfer.setData('application/groompro-ticket-control',id):undefined} onDragOver={onMove?e=>e.preventDefault():undefined} onDrop={onMove?e=>{e.preventDefault();e.stopPropagation();const item=e.dataTransfer.getData('application/groompro-ticket-control');if(Object.hasOwn(ticketControls,item))onMove(item as keyof typeof ticketControls,index,i)}:undefined}>{textFirst?detailEditor(controls[id],String(ticketControls[id])):controls[id]}</div>)}</section>{afterRow?.(index)}</Fragment>)}{children}</>}
 export function ticketTabLabel(name:string){
- return name==="VIP Memberships"?"VIP":name==="Message"?"Messages":name;
+ return name==="VIP Memberships"?"VIP":name==="Message"?"Messages":name==="History"?"Ledger":name;
 }
 export function TicketTabs({tabs,panel,onChange}:{tabs:string[];panel:string;onChange:(name:string)=>void}){
  const [more,setMore]=useState(false),toggle=useRef<HTMLButtonElement>(null);

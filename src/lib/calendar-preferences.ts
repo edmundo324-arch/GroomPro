@@ -1,4 +1,4 @@
-export const calendarWidths=['fit','100','160','220'];
+export const calendarWidths=['fit','all','100','160','220'];
 export function calendarWidth(saved:string|null,compact:boolean){return saved&&calendarWidths.includes(saved)?saved:compact?'100':'fit';}
 
 export const calendarDeviceKinds = ['phone', 'tablet', 'narrow', 'pc'] as const;

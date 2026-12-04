@@ -23,7 +23,7 @@ async function handlePolicyGET(r:NextRequest){
  ]);
  const full=attendingPets({...withMemberships,pets:withMemberships.pets.map((entry:any)=>({...entry,pet:{...entry.pet,todaysGroomingNotes:groomingSummary(notes.find(note=>note.petId===entry.pet.id)?.instructions)}}))});
  const details=buildHoverDetails(full,fields);
- return NextResponse.json({details,ticket:appointmentPreviewTicket(full,fields,location?.timezone)},{headers:{'Cache-Control':'no-store'}});
+ return NextResponse.json({showVip,details,ticket:appointmentPreviewTicket(full,fields,location?.timezone)},{headers:{'Cache-Control':'no-store'}});
 }
 
 export const GET=withRequestPolicy(handlePolicyGET, {feature:'CALENDAR'});

@@ -6,8 +6,7 @@ import {matchesCatalogSearch} from '../lib/catalog-search';
 
 export function PosItemSearch({query,onQuery,kinds,onKinds,catalog,disabled,petName,onAdd,onClose}:{query:string;onQuery:(value:string)=>void;kinds:string[];onKinds:(value:string[])=>void;catalog:any;disabled:boolean;petName?:string;onAdd:(item:any)=>void;onClose:()=>void}){
  const input=useRef<HTMLInputElement>(null);
- // Continue the typing that opened this search; this is not automatic form-opening focus.
- useEffect(()=>{const frame=requestAnimationFrame(()=>{input.current?.focus();const end=input.current?.value.length||0;input.current?.setSelectionRange(end,end)});return()=>cancelAnimationFrame(frame)},[]);
+ useEffect(()=>{const frame=requestAnimationFrame(()=>{input.current?.focus();input.current?.select()});return()=>cancelAnimationFrame(frame)},[]);
  const names:Record<string,string>={services:'Service / Add-on',packages:'Package',products:'Product'};
  const results=kinds.flatMap(kind=>(catalog[kind]||[]).map((item:any)=>({...item,_kind:kind}))).filter((item:any)=>item.active&&matchesCatalogSearch(item,query));
  return <FloatingEditorWindow windowKey="pos-item-search" title="Find Items to Add" onClose={onClose} style={{zIndex:1600}}>
