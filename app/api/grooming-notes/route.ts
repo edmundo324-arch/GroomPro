@@ -1,3 +1,4 @@
+import {familyPetOrderBy} from '@/src/lib/family-pet-order';
 import {petServiceTypesKey} from '@/src/lib/calendar-presentation';
 import {learnGroomingPicks} from '@/src/lib/learn-grooming-picks';
 import {zonedParts} from '@/src/lib/operating-hours';
@@ -20,7 +21,7 @@ async function handlePolicyGET(r:NextRequest){
  const customer=await tx.customer.findFirst({where:{id:customerId,tenantId},select:{id:true,notes:true,popupNotes:true}});if(!customer)throw Error('Customer not found.');
  const booked=ticketId?await tx.ticket.findFirst({where:{id:ticketId,tenantId,customerId},select:{pets:{select:{petId:true}},lines:{select:{petId:true}}}}):null;
  const bookedPetIds=booked?[...booked.pets,...booked.lines].map(p=>p.petId).filter((id):id is string=>!!id):[];
- const pets=await tx.pet.findMany({where:{tenantId,OR:[{customerId},{id:{in:bookedPetIds}}]},select:{id:true,name:true,breed:true,breedId:true,notes:true,groomingNotes:true}});
+ const pets=await tx.pet.findMany({where:{tenantId,OR:[{customerId},{id:{in:bookedPetIds}}]},orderBy:familyPetOrderBy,select:{id:true,name:true,breed:true,breedId:true,notes:true,groomingNotes:true}});
  if(ticketId){await tx.$queryRaw`SELECT id FROM Ticket WHERE id=${ticketId} AND tenantId=${tenantId} FOR UPDATE`;const t=await tx.ticket.findFirst({where:{id:ticketId,tenantId,customerId},include:{pets:true,lines:{select:{petId:true}}}});if(!t)throw Error('Appointment not found.');await ensureGroomingNotes(tx,attendingPets(t));}
  const notes=await tx.groomingNote.findMany({where:{tenantId,OR:[{customerId},{petId:{in:pets.map(p=>p.id)}}]},orderBy:[{appointmentAt:'desc'},{createdAt:'desc'}]});
  const tickets=await tx.ticket.findMany({where:{tenantId,id:{in:notes.map(n=>n.ticketId)}},select:{id:true,scheduledStart:true,orderNumber:true,status:true,lines:{select:{petId:true}}}}),ticketMap=new Map(tickets.map(t=>[t.id,t]));

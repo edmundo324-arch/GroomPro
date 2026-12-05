@@ -72,6 +72,22 @@ export function PosWindowFrame({children,sheetSummary,active=true,className='',s
   window.addEventListener('resize',resize);
   return()=>{observer.disconnect();window.removeEventListener('resize',resize)};
  },[active,scope]);
+ useLayoutEffect(()=>{
+  const el=root.current;
+  if(!el||!active||full)return;
+  const page=document.documentElement;
+  const media=window.matchMedia('(orientation:portrait),(max-width:700px)');
+  function measure(){
+   if(media.matches&&el?.classList.contains('gp-pos-phone')&&el.getClientRects().length)
+    page.style.setProperty('--pmi-ticket-sheet-top',el.getBoundingClientRect().top+'px');
+   else page.style.removeProperty('--pmi-ticket-sheet-top');
+  }
+  const observer=new ResizeObserver(measure);
+  observer.observe(el);measure();
+  media.addEventListener('change',measure);
+  window.addEventListener('resize',measure);
+  return ()=>{observer.disconnect();media.removeEventListener('change',measure);window.removeEventListener('resize',measure);page.style.removeProperty('--pmi-ticket-sheet-top')};
+ },[active,full]);
  useNeutralFormFocus(root,active);
  useWindowRecovery(root,()=>{
   const direction=orientation();

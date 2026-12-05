@@ -19,9 +19,10 @@ export function PosCustomerTitle({name,onEdit,onReplace,disabled=false}:{
  </div>;
 }
 
-export function PosVisitStamps({arrival,onCheckedIn,onCompleted,onCalled,onTexted,checkedIn,completed,called,texted,timezone,contactNeeded=false}:{
- arrival?:React.ReactNode;onCheckedIn?:()=>void;onCompleted?:()=>void;onCalled?:()=>void;onTexted?:()=>void;checkedIn?:string|null;completed?:string|null;called?:string|null;texted?:string|null;timezone:string;contactNeeded?:boolean
+export function PosVisitStamps({arrival,onEditTime,onCheckedIn,onCompleted,onCalled,onTexted,checkedIn,completed,called,texted,timezone,contactNeeded=false}:{
+ onEditTime?:(field:'checkedInAt'|'pickupAt',at:string,time:string)=>Promise<boolean>;arrival?:React.ReactNode;onCheckedIn?:()=>void;onCompleted?:()=>void;onCalled?:()=>void;onTexted?:()=>void;checkedIn?:string|null;completed?:string|null;called?:string|null;texted?:string|null;timezone:string;contactNeeded?:boolean
 }){
+ const [editing,setEditing]=useState<string|null>(null);
  const format=(value:string)=>new Date(value).toLocaleTimeString(undefined,{timeZone:timezone,hour:'numeric',minute:'2-digit'});
  const stamps=[
   ['Checked in',checkedIn,'M3 12h11m-4-4 4 4-4 4M16 4h5v16h-5'],
@@ -30,9 +31,12 @@ export function PosVisitStamps({arrival,onCheckedIn,onCompleted,onCalled,onTexte
   ['Texted',texted,'M3 5h18v12H9l-6 4V5Zm4 5h10m-10 3h6'],
  ] as const;
  return <div className="gp-pos-visit-stamps" aria-label="Visit times">
-  {arrival}
-  {stamps.map(([label,at,path])=>{const content=<><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path||''}/></svg>{label==='Checked in'&&<span className="gp-check-in-caption">In @ </span>}{at&&<time dateTime={at}>{format(at)}</time>}</>;
-   return <button key={label} type="button" className="gp-btn gp-pos-stamp-action" data-check-in={label==='Checked in'?true:undefined} disabled={label==='Checked in'?!onCheckedIn:label==='Called'?!onCalled:label==='Texted'?!onTexted:!onCompleted} title={at?label+' '+format(at):label==='Checked in'?'Check In This Appointment':label==='Called'?'Call Customer or Record Call':label==='Texted'?'Open Text Message':'Mark Ready for Pickup'} aria-label={label} onClick={label==='Checked in'?onCheckedIn:label==='Called'?onCalled:label==='Texted'?onTexted:onCompleted}>{content}</button>;
+  {stamps.map(([label,at,path])=>{const content=<><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path||''}/></svg>{label==='Checked in'&&<span className="gp-check-in-caption">In @ </span>}{at&&(!onEditTime||label==='Called'||label==='Texted')&&<time dateTime={at}>{format(at)}</time>}</>;
+   const field=label==='Checked in'?'checkedInAt':label==='Completed'?'pickupAt':null;
+   const canEdit=at&&field&&onEditTime;
+   return <div key={label} className="gp-visit-control">{label==='Completed'&&!completed&&arrival}<div className="gp-visit-icon-time"><button type="button" className="gp-btn gp-pos-stamp-action" data-check-in={label==='Checked in'?true:undefined} disabled={label==='Checked in'?!onCheckedIn:label==='Called'?!onCalled:label==='Texted'?!onTexted:!onCompleted} aria-pressed={field?!!at:undefined} title={at&&field?"Undo "+label.toLowerCase():at?label+' '+format(at):label==='Checked in'?'Check In This Appointment':label==='Called'?'Call Customer or Record Call':label==='Texted'?'Open Text Message':'Mark Ready for Pickup'} aria-label={label} onClick={label==='Checked in'?onCheckedIn:label==='Called'?onCalled:label==='Texted'?onTexted:onCompleted}>{content}</button>
+    {canEdit&&(editing===field?<input key={at} aria-label={'Edit '+label.toLowerCase()+' time'} type="time" autoFocus defaultValue={new Date(at).toLocaleTimeString('en-GB',{timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'})} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();if(e.key==='Escape')setEditing(null)}} onBlur={async e=>{const time=e.currentTarget.value;if(time&&time!==e.currentTarget.defaultValue)await onEditTime(field,at,time);setEditing(null)}}/>:<button type="button" className="gp-visit-time" aria-label={'Edit '+label.toLowerCase()+' time'} onClick={()=>setEditing(field)}><time dateTime={at}>{format(at)}</time></button>)}
+   </div></div>;
   })}
   {contactNeeded&&<strong className="gp-pos-contact-needed" role="status" tabIndex={0} data-help="The dogs are ready, but no pickup call or sent pickup message is recorded. Use the phone icon to call or record a call, or the text icon to review and send their pickup message."><span aria-hidden="true">!</span> Call and text</strong>}
  </div>;

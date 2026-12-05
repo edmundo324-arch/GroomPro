@@ -359,7 +359,7 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
  // The last labeled slot starts half an hour after closing.
  const lastMinute=fullDay?1440:Math.min(1440,Math.ceil((closeMinute+30)/30)*30+30);
  const visibleMinutes=lastMinute-firstMinute;
- const dayGridVisible=visible&&!loading&&!mapOpen&&view==="Day"&&!dayList;
+ const dayGridVisible=visible&&!mapOpen&&view==="Day"&&!dayList;
  useLayoutEffect(()=>{
   const scroll=gridScroll.current;
   if(!dayGridVisible||!scroll)return;
@@ -367,9 +367,11 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
   const heading=scroll.querySelector<HTMLElement>('.gp-day-corner');
   const legend=scroll.querySelector<HTMLElement>('.gp-calendar-legend');
   const measure=()=>{
+   scroll.style.setProperty('--pmi-grid-top',scroll.getBoundingClientRect().top+'px');
+   const hasSheet=!!document.documentElement.style.getPropertyValue('--pmi-ticket-sheet-top');
    const available=scroll.clientHeight-(heading?.offsetHeight??0)-(legend?.offsetHeight??0);
    setPixelsPerMinute(desktop.matches||width==="all"||width==="fit"
-    ? Math.max(0.15,Math.floor(available)/visibleMinutes)
+    ? Math.max(hasSheet?DEFAULT_CALENDAR_PIXELS_PER_MINUTE:0.15,Math.floor(available)/visibleMinutes)
     : DEFAULT_CALENDAR_PIXELS_PER_MINUTE);
   };
   const observer=new ResizeObserver(measure);

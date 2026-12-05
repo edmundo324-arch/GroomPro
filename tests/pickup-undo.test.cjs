@@ -32,3 +32,15 @@ test('repair fills the missing shared order once and preserves the visit',async(
  assert.equal((await f.call(request)).status,200);
  assert.equal(f.updates.length,1);
 });
+
+test('staff can correct both visit times without changing status and stale edits are rejected', async () => {
+ const f = fixture();
+ for (const [field, value] of [['checkedInAt','2030-01-01T09:15:00Z'],['pickupAt','2030-01-01T10:15:00Z']]) {
+  const edit = {status:'READY',action:'EDIT_VISIT_TIME',field,value,expectedAt:f.ticket[field].toISOString()};
+  assert.equal((await f.call(edit)).status,200);
+  assert.equal(+f.ticket[field],Date.parse(value));
+  assert.equal(f.ticket.status,'READY');
+  assert.equal((await f.call(edit)).status,409);
+ }
+ assert.equal((await f.call({status:'READY',action:'EDIT_VISIT_TIME',field:'pickupAt',value:'2030-01-01T08:00:00Z',expectedAt:f.ticket.pickupAt.toISOString()})).status,400);
+});

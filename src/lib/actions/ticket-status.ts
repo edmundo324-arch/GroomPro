@@ -36,6 +36,16 @@ async function updateStatus(request: NextRequest) {
     if (ticket.status === "CLOSED" && status !== "CLOSED") return NextResponse.json({ error: "A closed ticket cannot be reopened." }, { status: 409 });
     if (ticket.status === "CANCELLED" && status !== "CANCELLED") return NextResponse.json({ error: "A cancelled ticket cannot be reopened." }, { status: 409 });
 
+    if(body.action==='EDIT_VISIT_TIME'){
+      const field:unknown=body.field;
+      if(field!=='checkedInAt'&&field!=='pickupAt')return NextResponse.json({error:'Choose a visit time.'},{status:400});
+      const previous=ticket[field], value=new Date(body.value);
+      if(!previous||previous.getTime()!==Date.parse(body.expectedAt)||['CLOSED','CANCELLED','NO_SHOW'].includes(ticket.status))return NextResponse.json({error:'The visit changed. Reopen the ticket to edit its time.'},{status:409});
+      if(!Number.isFinite(value.getTime())||(field==='checkedInAt'&&ticket.pickupAt&&value>ticket.pickupAt)||(field==='pickupAt'&&ticket.checkedInAt&&value<ticket.checkedInAt))return NextResponse.json({error:'Completion must be at or after check-in.'},{status:400});
+      const updated=await db.ticket.update({where:{id:ticket.id,status:ticket.status,checkedInAt:ticket.checkedInAt,pickupAt:ticket.pickupAt},data:{[field]:value}});
+      await writeAudit({tenantId,actorUserId:session.user.id,entityType:'TICKET',entityId:ticket.id,customerId:ticket.customerId,action:'EDIT_VISIT_TIME',summary:'Corrected '+field+' from '+previous.toISOString()+' to '+value.toISOString()});
+      return NextResponse.json({ticket:updated});
+    }
     if(repairOnly&&(!ticket.checkedInAt||ticket.arrivalPriority||!['CHECKED_IN','READY','IN_PROGRESS'].includes(ticket.status)))return NextResponse.json({ticket});
     if(['UNDO_CHECK_IN','UNDO_READY'].includes(body.action)){
       if(['CLOSED','CANCELLED','NO_SHOW'].includes(ticket.status))return NextResponse.json({error:'This visit cannot be changed.'},{status:409});
@@ -104,5 +114,5 @@ async function updateStatus(request: NextRequest) {
   }
 }
 
-export async function PATCH(request:NextRequest){const tenantId=tenantFrom(request);const body=await request.clone().json().catch(()=>null);if(!body)return NextResponse.json({error:'Invalid status request.'},{status:400});const settings=await workflowSettings(tenantId),custom=settings.customStatuses.includes(body.status);const payload=custom?{...body,status:settings.customStatusStages[body.status]||'OPEN',recordAttendance:false}:{...body,recordAttendance:body.status==='CONFIRMED'&&!body.action};const response=await updateStatus(new NextRequest(request.url,{method:'PATCH',headers:request.headers,body:JSON.stringify(payload)}));if(response.ok&&body.action!=='REPAIR_ARRIVAL'){const data=await response.json();await db.ticket.updateMany({where:{id:body.ticketId,tenantId,status:data.ticket?.status},data:{displayStatus:body.action==='UNDO_READY'?data.ticket?.displayStatus||null:custom?body.status:null}});return NextResponse.json({...data,...(data.ticket?{ticket:{...data.ticket,displayStatus:body.action==='UNDO_READY'?data.ticket?.displayStatus||null:custom?body.status:null}}:{})},{status:response.status})}return response}
+export async function PATCH(request:NextRequest){const tenantId=tenantFrom(request);const body=await request.clone().json().catch(()=>null);if(!body)return NextResponse.json({error:'Invalid status request.'},{status:400});const settings=await workflowSettings(tenantId),custom=settings.customStatuses.includes(body.status);const payload=custom?{...body,status:settings.customStatusStages[body.status]||'OPEN',recordAttendance:false}:{...body,recordAttendance:body.status==='CONFIRMED'&&!body.action};const response=await updateStatus(new NextRequest(request.url,{method:'PATCH',headers:request.headers,body:JSON.stringify(payload)}));if(response.ok&&!['REPAIR_ARRIVAL','EDIT_VISIT_TIME'].includes(body.action)){const data=await response.json();await db.ticket.updateMany({where:{id:body.ticketId,tenantId,status:data.ticket?.status},data:{displayStatus:body.action==='UNDO_READY'?data.ticket?.displayStatus||null:custom?body.status:null}});return NextResponse.json({...data,...(data.ticket?{ticket:{...data.ticket,displayStatus:body.action==='UNDO_READY'?data.ticket?.displayStatus||null:custom?body.status:null}}:{})},{status:response.status})}return response}
 

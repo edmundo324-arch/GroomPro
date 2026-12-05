@@ -1,3 +1,4 @@
+import {familyPetOrderBy} from '@/src/lib/family-pet-order';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/src/lib/db';
 import { getActiveEmployeeSession } from '@/src/lib/employee-session';
@@ -45,7 +46,7 @@ async function snapshot(request: NextRequest) {
       { tickets: { some: { locationId, status: 'CLOSED', OR: [{ closedAt: { gte: since, lte: now } }, { scheduledStart: { gte: since, lte: now } }] } } },
       { tickets: { some: { locationId, scheduledStart: { gte: start, lt: through } } } },
     ] },
-    include: { phones: { orderBy: { isPrimary: 'desc' } }, pets: { include: { vaccinations: true }, orderBy: { name: 'asc' } }, communications: true },
+    include: { phones: { orderBy: { isPrimary: 'desc' } }, pets: { include: { vaccinations: true }, orderBy: familyPetOrderBy }, communications: true },
     orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
   });
   const customerIds = customers.map(customer => customer.id);

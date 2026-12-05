@@ -669,3 +669,39 @@
 .gp-grooming-boxes textarea,.gp-permanent-notes textarea{min-height:1.7em;resize:vertical;field-sizing:content}
 .gp-grooming-notes nav{margin-top:6px;align-items:center}
 @container (max-width:560px){.gp-grooming-notes .gp-grooming-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+@media (orientation:portrait),(max-width:700px){
+ .gp-calendar-primary>.gp-calendar-scroll:has(>.gp-day-grid){
+  max-height:max(0px,calc(var(--pmi-ticket-sheet-top, 100000px) - var(--pmi-grid-top, 0px)));
+  box-sizing:border-box;
+ }
+}
+
+.gp-ticket-titlebar>.gp-pos-visit-stamps{justify-content:flex-start;flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;gap:3px}
+.gp-visit-control,.gp-visit-icon-time{display:flex;align-items:center;flex:none}
+.gp-visit-icon-time{flex-direction:column;justify-content:center}
+.gp-visit-icon-time>.gp-pos-stamp-action,.gp-visit-icon-time>.gp-visit-time{display:inline-flex;flex-direction:column;align-items:center;background:transparent;color:inherit;border:0;padding:1px 4px;min-height:0;font:inherit;cursor:pointer}
+.gp-visit-icon-time input{width:8em;font:inherit}
+.gp-pos-phone .gp-visit-icon-time>.gp-pos-stamp-action{min-height:24px}
+.gp-pos-visit-stamps .gp-pos-contact-needed{white-space:nowrap}
+.gp-pos-desktop>.gp-ticket-titlebar{flex-wrap:nowrap}
+
+.gp-pos-phone>.gp-ticket-titlebar{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"customer customer close" "replace visit menu"}
+.gp-pos-phone>.gp-ticket-titlebar>.gp-pos-customer-title{display:contents}
+.gp-pos-phone .gp-ticket-titlebar .gp-pos-edit-customer{grid-area:customer;justify-self:start;max-width:100%}
+.gp-pos-phone .gp-ticket-titlebar .gp-pos-customer-title>button:last-child{grid-area:replace;justify-self:start}
+.gp-pos-phone .gp-visit-icon-time>.gp-visit-time{min-height:0;line-height:1.1}
+.gp-ticket-titlebar .gp-visit-icon-time{min-height:34px}
+.gp-pos-phone .gp-visit-icon-time{min-height:48px}
+
+.gp-editor-window.gp-pos-status-picker{--gp-choice-padding:2px 7px;--gp-choice-list-height:none}
+.gp-pos-status-picker>.gp-floating-head{min-height:30px;padding:2px 7px;gap:5px;background:#e9eff5}
+.gp-pos-status-picker>.gp-floating-head :is(.gp-floating-title,.gp-btn){font-size:inherit;line-height:1.2}
+.gp-pos-status-picker .gp-editor-content{padding:0;min-height:0;overflow:auto}
+.gp-pos-status-picker [role=combobox]{font:inherit;padding:3px 7px}
+.gp-pos-status-picker [role=option]{font:inherit;line-height:1.2;min-height:24px}
+.gp-pos-status-picker [role=option]>strong{font-weight:normal}
+.gp-pos-status-picker [role=option]:nth-child(odd){--gp-choice-background:#f5f8fc}
+.gp-pos-status-picker [role=option]:nth-child(even){--gp-choice-background:#fcfdff}
+.gp-pos-status-picker [role=option][aria-selected=true]>strong{font-weight:700}
+.gp-pos-status-picker [role=option]:hover{--gp-choice-background:#e5eff7}

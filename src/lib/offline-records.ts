@@ -264,6 +264,13 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
     return { ticket: rebooked };
   }
   if (path === '/api/tickets/status' || body.kind === 'STATUS') {
+    if(details.action==='EDIT_VISIT_TIME'){
+      const {field,value,expectedAt}=details;
+      if((field!=='checkedInAt'&&field!=='pickupAt')||!ticket[field]||Date.parse(ticket[field])!==Date.parse(expectedAt)||['CLOSED','CANCELLED','NO_SHOW'].includes(ticket.status))throw Error('The visit changed. Reopen the ticket to edit its time.');
+      const at=Date.parse(value);
+      if(!Number.isFinite(at)||(field==='checkedInAt'&&at>Date.parse(ticket.pickupAt))||(field==='pickupAt'&&at<Date.parse(ticket.checkedInAt)))throw Error('Completion must be at or after check-in.');
+      ticket[field]=value;
+    }else{
     const priorStatus=ticket.status;
     if (details.status) ticket.status = details.status;
     if(priorStatus==='READY'&&details.status&&details.status!=='READY'&&details.status!=='READY_FOR_PICKUP')ticket.pickupAt=null;
@@ -280,6 +287,7 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
     if (details.status === 'READY'||details.status === 'READY_FOR_PICKUP') ticket.pickupAt = priorStatus==='READY'?ticket.pickupAt||now:now;
     if (!ticket.pickupAt) Object.assign(ticket, {pickupCalledAt:null,pickupTextedAt:null,readyContacted:false});
     if (details.status === 'OPEN' || details.checkedIn === false) Object.assign(ticket, { checkedInAt: null, arrivalPriority: null, localArrivalOrder:null, arrivalPriorityPending: false });
+    }
   } else if (path === '/api/tickets/visit-history') {
     if(ticket.status!=='READY'||!ticket.pickupAt||ticket.pickupCompletedAt)throw Error('Mark the ticket ready for pickup before recording a call.');
     if(body.action==='CONTACT'){

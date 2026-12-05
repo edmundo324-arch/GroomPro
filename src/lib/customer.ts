@@ -1,3 +1,4 @@
+import {familyPetOrderBy} from './family-pet-order';
 import {readCustomerTags,taggedCustomerIds} from './customer-tags';
 import {combinedCustomerNotes} from './customer-notes';
 import {popupPetMemberships} from './popup-pet-memberships';
@@ -38,7 +39,7 @@ export async function searchCustomers(tenantId: string, query: string, limit: nu
     include: {
       phones: { orderBy: { isPrimary: "desc" } },
       tickets:{where:{scheduledStart:{gte:new Date()},status:{notIn:["CANCELLED","NO_SHOW","CLOSED"]}},orderBy:{scheduledStart:"asc"},take:1,select:{scheduledStart:true}},
-      pets: { where: { active: true }, orderBy: { name: "asc" } },
+      pets: { where: { active: true }, orderBy: familyPetOrderBy },
     },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
     take: limit === "all" ? undefined : limit,
@@ -64,7 +65,7 @@ export async function getCustomerProfile(tenantId: string, customerId: string) {
       pets: {
 
         include: { vaccinations: { orderBy: { expiresAt: "desc" } } },
-        orderBy: { name: "asc" },
+        orderBy: familyPetOrderBy,
       },
       tickets: {
         orderBy: [{ scheduledStart: "desc" }, { createdAt: "desc" }],

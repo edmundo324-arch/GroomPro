@@ -1,4 +1,5 @@
 "use client";
+import {inFamilyOrder} from '../lib/family-pet-order';
 import {groomingChoiceLabels} from "../lib/grooming-note-defaults";
 import {PetTint,PetSurface} from './family-pet-color';
 import {helpfulError} from '../lib/human-communication';
@@ -41,7 +42,7 @@ function PermanentNoteField({label,hideLabel=false,value,available,onSave}:{labe
   }}/>{draft&&available&&draft.previous!==value&&draft.value!==value&&<span role="alert">Saved notes differ from your text. <button type="button" onClick={()=>setDraft(current=>current?{...current,previous:value}:null)}>Keep my text</button><button type="button" onClick={()=>setDraft(null)}>Use saved notes</button></span>}</label>;
 }
 
-export function GroomingNotes({customerId,ticketId='',petId='',petName='',petIds=[],draftNotes={},onDraftChange}:{customerId:string;ticketId?:string;petId?:string;petName?:string;petIds?:string[];draftNotes?:Record<string,any>;onDraftChange?:(v:Record<string,any>)=>void}){
+export function GroomingNotes({familyOrder,customerId,ticketId='',petId='',petName='',petIds=[],draftNotes={},onDraftChange}:{familyOrder?:string[];customerId:string;ticketId?:string;petId?:string;petName?:string;petIds?:string[];draftNotes?:Record<string,any>;onDraftChange?:(v:Record<string,any>)=>void}){
  const[loaded,setLoaded]=useState<{scope:string;payload:any}|null>(null),[filter,setFilter]=useState(petId),[error,setError]=useState(''),[editing,setEditing]=useState(''),[profileRecord,setProfileRecord]=useState('');
  const visibility=useGroomingNoteVisibility();
  const [picks,setPicks]=useState<any[]>([]);
@@ -69,13 +70,14 @@ export function GroomingNotes({customerId,ticketId='',petId='',petName='',petIds
  if(value.length>4000){setError('Shorten the notes before adding this quick pick.');return}change(n,k,value,true);
  }}><option value="">Quick Picks</option>{picks.filter(p=>p.field===k).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}<textarea aria-label={noteLabels[k]} rows={1} maxLength={4000} disabled={locked} value={n.instructions[k]} onChange={e=>change(n,k,e.target.value)} onBlur={()=>{if(!n.draft)save(n)}}/></label>)}</div><label><input type="checkbox" disabled={locked} checked={!!n.usual} onChange={e=>change(n,'usual',e.target.checked,true)}/>Save as this dog's usual haircut</label>{n.deadline&&<small style={{display:'block'}}>{locked?'Locked':'Editable until'} {new Date(n.deadline).toLocaleString()}</small>}{error&&!n.draft&&!locked&&<button type="button" className="gp-btn" onClick={()=>save(n)}>Retry saving these notes</button>}</div>}
  if(!customerId)return <p>Choose a customer to view grooming notes.</p>;
- const pets=data?data.pets.filter((p:any)=>!filter||p.id===filter):petId?[{id:petId,name:petName}]:[],records=(data?.records||[]).filter((n:any)=>!filter||n.petId===filter),name=(id:string)=>pets.find((p:any)=>p.id===id)?.name||'Pet';
+ const roster=inFamilyOrder<any>(data?.pets||[],familyOrder);
+ const pets=data?roster.filter((p:any)=>!filter||p.id===filter):petId?[{id:petId,name:petName}]:[],records=(data?.records||[]).filter((n:any)=>!filter||n.petId===filter),name=(id:string)=>pets.find((p:any)=>p.id===id)?.name||'Pet';
  const history=records.filter((n:any)=>n.ticketId!==ticketId);
  const historyDates=[...new Set(history.map((n:any)=>n.appointmentAt?new Date(n.appointmentAt).toLocaleDateString():''))];
  function profileNote(id:string){const today=new Date().toLocaleDateString();const own=records.filter((r:any)=>r.petId===id&&!r.imported);return own.find((r:any)=>r.id===profileRecord)||own.find((r:any)=>r.appointmentAt&&new Date(r.appointmentAt).toLocaleDateString()===today)||own.filter((r:any)=>r.appointmentAt&&+new Date(r.appointmentAt)>Date.now()).sort((a:any,b:any)=>+new Date(a.appointmentAt)-+new Date(b.appointmentAt))[0]||own[0]}
  return <section className="gp-grooming-notes" aria-busy={!data&&!error}><h3>Grooming notes</h3>{error&&<p role="alert">{helpfulError(error)} {!data&&<button type="button" onClick={()=>setReadAttempt(v=>v+1)}>Retry</button>}</p>}
  {visibility.customer&&<div className="gp-permanent-notes" key={customerId}><h4 className="gp-note-heading gp-note-permanent">Important Customer's Notes</h4>{noteField("Important Customer's Notes",data?.customer,'CUSTOMER')}</div>}
- {!petId&&<nav aria-label="Filter grooming notes by pet"><button type="button" className="gp-btn" aria-pressed={!filter} onClick={()=>setFilter('')}>All dogs</button>{(data?.pets||[]).map((p:any)=><PetSurface key={p.id} id={p.id} area="notes"><button type="button" className="gp-btn" aria-pressed={filter===p.id} onClick={()=>setFilter(p.id)}>{p.name}</button></PetSurface>)}</nav>}
+ {!petId&&<nav aria-label="Filter grooming notes by pet"><button type="button" className="gp-btn" aria-pressed={!filter} onClick={()=>setFilter('')}>All dogs</button>{roster.map((p:any)=><PetSurface key={p.id} id={p.id} area="notes"><button type="button" className="gp-btn" aria-pressed={filter===p.id} onClick={()=>setFilter(p.id)}>{p.name}</button></PetSurface>)}</nav>}
  {petId&&<strong className="pmi-note-dog-name">{pets[0]?.name||petName}</strong>}
  {visibility.pet&&pets.map((p:any)=><PetSurface key={p.id} id={p.id} area="notes"><div>{noteField(p.name,data?p:null,'PET')}</div></PetSurface>)}
  {visibility.today&&<><h4 className="gp-note-heading gp-note-appointment">Today’s Grooming Notes</h4>{pets.map((p:any)=>{let n=records.find((n:any)=>n.ticketId===ticketId&&n.petId===p.id);if(!ticketId&&!onDraftChange){n=profileNote(p.id)}if(!n&&onDraftChange&&petIds.includes(p.id))n={draft:true,petId:p.id,instructions:draftNotes[p.id]?.instructions||data?.defaults[p.id]||emptyInstructions,usual:draftNotes[p.id]?.usual||false};const key='today:'+p.id,expanded=editing===key;
