@@ -450,7 +450,7 @@
 .gp-pos-account-link[data-balance=owed]{color:#9e1c2e}
 .gp-pos-account-link[data-balance=credit]{color:#19643e}
 .gp-pos-account-link[data-balance]>span{display:inline-grid;place-items:center;border:1px solid currentColor;border-radius:50%;min-width:1em;height:1em;font-weight:700}
-.gp-pos-grooming-popup{position:fixed;z-index:70;width:min(320px,calc(100vw - 16px));padding:9px 12px;border:1px solid #aebecd;border-radius:5px;background:#fff;color:#142b43;box-shadow:0 4px 14px #17202a29;overflow-wrap:anywhere;pointer-events:none}
+.gp-pos-grooming-popup{position:fixed;z-index:2147482400;width:min(320px,calc(100vw - 16px));padding:9px 12px;border:1px solid #aebecd;border-radius:5px;background:#fff;color:#142b43;box-shadow:0 4px 14px #17202a29;overflow-wrap:anywhere;pointer-events:none}
 .gp-pos-grooming-popup>div{margin-top:4px}
 .gp-pos-grooming-popup[data-tap=true]{pointer-events:auto}
 .gp-pos-grooming-popup>header{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -551,7 +551,7 @@
 /* Dock the existing ticket editor and keep its full-size control available. */
 .pmi-mobile-card{display:none}
 @media (orientation:portrait),(max-width:700px){.gp-ticket-window.gp-pos-phone:not([data-pos-full=true]){
- position:fixed!important;inset:auto 0 0!important;width:100%!important;height:var(--pmi-sheet-height,74dvh)!important;
+ position:fixed!important;inset:auto 0 0!important;width:100%!important;height:var(--pmi-sheet-height,50dvh)!important;
  min-width:0!important;min-height:0!important;max-width:none!important;max-height:100dvh!important;
  margin:0!important;border-radius:12px 12px 0 0
 }}
@@ -649,3 +649,23 @@
  .pmi-ticket-module .gp-responsive-form-grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))!important}
  .pmi-ticket-module .gp-editor-content :is(input,select,textarea){max-width:100%}
 }
+
+.gp-time-rail>div{white-space:nowrap}
+.gp-time-rail[data-full-day=true]>div{font-size:min(10px,.68rem);padding-inline:1px}
+.gp-day-grid .gp-day-column{overflow:clip}
+.gp-day-grid[data-show-all=true] .pmi-card-content{display:flex;align-items:center;gap:.45em}
+.gp-day-grid[data-show-all=true] .pmi-card-content :is(.gp-appointment-summary,.pmi-mobile-card):not([hidden])>*{display:inline-block;margin-inline-end:.4em}
+@media(min-width:1025px) and (pointer:fine),(min-width:1401px){.gp-day-appointment .pmi-card-content .pmi-mobile-card{display:none}}
+@media (orientation:portrait),(max-width:700px){
+ .gp-pos-phone>[data-sheet-grip]{position:relative;display:flex;justify-content:center;gap:8px;overflow:hidden}
+ .gp-pos-phone>[data-sheet-grip]::after{order:-1;flex:none}
+ .gp-pos-phone>[data-sheet-grip]>span{max-width:75%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+
+.gp-grooming-notes{container-type:inline-size}
+.gp-grooming-notes .gp-grooming-boxes{grid-template-columns:7.5em repeat(4,minmax(0,1fr));align-items:start;gap:4px 8px}
+.gp-grooming-boxes>label{min-width:0}
+.gp-grooming-boxes>[data-grooming-field="specialNotes"]{grid-column:1/-1}
+.gp-grooming-boxes textarea,.gp-permanent-notes textarea{min-height:1.7em;resize:vertical;field-sizing:content}
+.gp-grooming-notes nav{margin-top:6px;align-items:center}
+@container (max-width:560px){.gp-grooming-notes .gp-grooming-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}

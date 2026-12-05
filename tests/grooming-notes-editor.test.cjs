@@ -31,7 +31,7 @@ test('staff can type directly and copy all six fields from a past groom in one c
  const settle=()=>new Promise(resolve=>setImmediate(resolve));
  render();await settle();
  let elements=nodes(render());
- assert.ok(elements.some(n=>n.props.label==='Customer'));
+ assert.ok(elements.some(n=>n.props.label==="Important Customer's Notes"&&n.props.hideLabel));
  assert.ok(!elements.some(n=>n.props.label==='Fluffy'));
  assert.equal(elements.filter(n=>n.type==='textarea').length,0);
  elements.find(n=>n.props.children==='View / Edit').props.onClick(); elements=nodes(render());
@@ -46,7 +46,7 @@ test('staff can type directly and copy all six fields from a past groom in one c
  const copy=nodes(render()).find(n=>n.props.title?.includes('current appointment'));assert.ok(!copy.props.disabled);copy.props.onClick();await settle();
  businessSettings={showPetPermanentNotes:true,showCustomerPermanentNotes:false};
  events.dispatchEvent(new Event('groompro:appearance-changed'));await settle();
- const updated=nodes(render());assert.ok(updated.some(n=>n.props.label==='Fluffy'));assert.ok(!updated.some(n=>n.props.label==='Customer'));
+ const updated=nodes(render());assert.ok(updated.some(n=>n.props.label==='Fluffy'));assert.ok(!updated.some(n=>n.props.label==="Important Customer's Notes"&&n.props.hideLabel));
  assert.equal(writes.length,2);assert.equal(writes[1].id,'current');assert.equal(writes[1].sourceId,'past');
  assert.deepEqual(writes[1].instructions,previous);
  businessSettings.multipleGroomingPicks=true;events.dispatchEvent(new Event('groompro:appearance-changed'));await settle();

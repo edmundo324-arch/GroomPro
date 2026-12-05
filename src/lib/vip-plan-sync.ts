@@ -30,6 +30,14 @@ export async function syncVipPlanMembers(tx:any,tenantId:string,actorId:string,p
    const charges=await tx.$queryRaw`SELECT id,amountCents,taxCents FROM MembershipPayment WHERE tenantId=${tenantId} AND membershipId=${membershipId} AND status='PENDING' AND processedAt IS NULL AND scheduledFor>${now} AND paymentType<>'START_VIP' FOR UPDATE`;
    for(const charge of charges){
     if(charge.amountCents!==member.recurringPriceCents||charge.taxCents!==0){chargesForReview++;continue;}
+    const billing=(await tx.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:'MEMBERSHIP_BILLING:'+membershipId}}}))?.value;
+    if(billing?.ticketId===charge.id){
+     const linkedTicket=await tx.ticket.findFirst({where:{tenantId,id:charge.id},include:{payments:true,lines:true}});
+     const line=linkedTicket?.lines.find((item:any)=>item.sourceKey==='MEMBERSHIP_BILLING:'+charge.id);
+     if(!line||linkedTicket.status!=='OPEN'||linkedTicket.payments.length||linkedTicket.lines.length!==1||line.totalCents!==charge.amountCents){chargesForReview++;continue;}
+     await tx.ticketLine.update({where:{id:line.id},data:{unitPriceCents:after.priceCents,totalCents:after.priceCents}});
+     await tx.ticket.update({where:{id:charge.id},data:{totalCents:after.priceCents}});
+    }
     scheduledChargesUpdated+=Number(await tx.$executeRaw`UPDATE MembershipPayment SET amountCents=${after.priceCents} WHERE id=${charge.id} AND tenantId=${tenantId} AND membershipId=${membershipId} AND status='PENDING' AND processedAt IS NULL AND scheduledFor>${now}`);
    }
    await tx.$executeRaw`UPDATE Membership SET recurringPriceCents=${after.priceCents},updatedAt=NOW(3) WHERE id=${membershipId} AND tenantId=${tenantId}`;

@@ -40,3 +40,9 @@ test('identical earlier and current notes appear once per dog while a distinct e
  assert.equal(html.split('Trim ears').length-1,2);
  assert.match(html,/Leave ears long/);
 });
+
+test('Rebook history preview opens immediately with an incomplete cached ticket',()=>{
+ const html=renderToStaticMarkup(React.createElement(CalendarHover,{hover:{ticket:{id:'cached',scheduledStart:'2026-12-05T15:00:00Z',pets:[{pet:null},{pet:{id:'dog',name:'Buddy'}}]},x:0,y:0,width:320},fields:['customer','time','pet.name','package'],details:[]}));
+ assert.match(html,/Buddy/);
+ assert.match(html,/gp-hover-time/);
+});

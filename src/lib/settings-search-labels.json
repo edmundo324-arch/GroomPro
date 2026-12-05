@@ -356,6 +356,8 @@
       "Require manager approval for commission qualification changes"
     ],
     "workflow/billing": [
+      "Salesperson payout on the starting fee (%)",
+      "Start at the agreed plan price today instead of $1",
       "VIP billing choices"
     ],
     "workflow/booking": [

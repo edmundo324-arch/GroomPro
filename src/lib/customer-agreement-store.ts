@@ -76,7 +76,12 @@ export async function issueAgreement(tenantId:string,kind:AgreementKind,channel:
  const locationId=await requireAgreementLocation(tenantId,shopLocationId);
  const config=await readAgreementConfig(tenantId);
  if(!config.channels.includes(channel))throw agreementError('The shop has turned off this form channel.');
- const terms=config[kind];
+ const terms={...config[kind]};
+ if(kind==='vip'&&quote.some(dog=>dog.startFeeCents!==undefined&&dog.startFeeCents!==100)){
+  const factoryClause=rubberDoggiesTemplates.vip.clauses.find(clause=>clause.title==='Membership Activation and Fees');
+  terms.clauses=terms.clauses.map(clause=>clause.text===factoryClause?.text
+    ?{...clause,text:'The starting fee shown for each selected dog is due at enrollment. Membership benefits begin immediately. The recurring amount is due on the billing schedule agreed for that dog.'}:clause);
+ }
  if(!terms.clauses.length||!config.shopEmail)throw agreementError('The shop must set up this agreement and its copy email first.');
  const token=newToken();
  const tabletStation=kind==='intake'&&channel==='tablet'&&!customerId;

@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
 
     let orderNumber=0;
     const eligibleSourceLines=mainRebookingLineIds(source);
-    const serviceLines = source.lines.filter(line => line.lineType === "SERVICE"&&!isPrepaidPurchaseLine(line));
+    const serviceLines = source.lines.filter(line => line.lineType === "SERVICE"&&!isPrepaidPurchaseLine(line)&&!line.sourceKey?.startsWith("MEMBERSHIP_START:")&&!line.sourceKey?.startsWith("MEMBERSHIP_BILLING:"));
 
     let copiedPlans:any[]=[];
     if(body.copyAssignments===true){

@@ -28,7 +28,12 @@ export async function finalizeTicketCommissions(tx:any,tenantId:string,ticketId:
  const lines=await tx.ticketLine.findMany({where:{ticketId,ticket:{tenantId}},include:{service:true,product:true},orderBy:{sortOrder:'asc'}});
  const employees=new Map<string,Awaited<ReturnType<typeof employeeQualification>>>();const perDog=new Set<string>();
  for(const line of lines){
-  if(!line.assignedUserId||isPrepaidPurchaseLine(line)||line.sourceKey?.startsWith('MEMBERSHIP_START:')){await tx.ticketLine.update({where:{id:line.id},data:{commissionCents:0}});continue}
+  if(line.sourceKey?.startsWith('MEMBERSHIP_START:')){
+   const percent=line.assignedUserId?Number(line.commissionPct||0):0;
+   await tx.ticketLine.update({where:{id:line.id},data:{commissionCents:Math.round(line.totalCents*percent/100)}});
+   continue;
+  }
+  if(!line.assignedUserId||isPrepaidPurchaseLine(line)){await tx.ticketLine.update({where:{id:line.id},data:{commissionCents:0}});continue}
   let context=employees.get(line.assignedUserId);
   if(!context){context=await employeeQualification(tenantId,line.assignedUserId,new Date(),tx);employees.set(line.assignedUserId,context)}
   const {employee,rules,qualification}=context;

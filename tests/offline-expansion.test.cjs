@@ -76,3 +76,25 @@ test('offline message history uses only the prepared messaging view and filters 
  assert.match(queued.message,/Queued/);
  assert.equal(offlineReadRecords(s,url).communications.length,1);
 });
+
+test('prepared Rebook history includes the owner for past and future visits at this shop',()=>{
+ const s=state();s.customers=[{id:'owner',firstName:'Philip',lastName:'Test'}];
+ const row={customerId:'owner',locationId:'shop',scheduledStart:'2020-01-01T12:00:00Z'};
+ s.tickets=[{...row,id:'past'},{...row,id:'future',scheduledStart:'2090-01-01T12:00:00Z'},{...row,id:'elsewhere',locationId:'other'}];
+ const {tickets}=offlineReadRecords(s,new URL('https://test/api/tickets/upcoming?customerId=owner'));
+ assert.deepEqual(tickets.map(t=>t.id),['past','future']);
+ assert.deepEqual(tickets[0].customer,{firstName:'Philip',lastName:'Test'});
+});
+
+test('saving Daisy’s VIP assessment updates the device profile and preserves her other details',()=>{
+ const s=state();
+ s.customers.push({id:'owner',pets:[{id:'daisy',customerId:'owner',name:'Daisy',careFlags:{gentle:true}}]});
+ const edit=vipAssessment=>projectOffline(s,command('assessment','/api/pets','PATCH',{id:'daisy',customerId:'owner',vipAssessmentOnly:true,vipAssessment}));
+ edit('ELIGIBLE');
+ const pet=offlineReadRecords(s,new URL('https://test/api/customers/owner')).customer.pets[0];
+ assert.equal(pet.vipEligible,true);
+ assert.equal(pet.name,'Daisy');
+ assert.deepEqual(pet.careFlags,{gentle:true,vipDoNotOffer:false});
+ assert.throws(()=>edit('DO_NOT_OFFER'),/reason/);
+ assert.equal(s.customers[0].pets[0].vipEligible,true);
+});

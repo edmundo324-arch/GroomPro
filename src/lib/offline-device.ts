@@ -347,7 +347,7 @@ export function preparedCalendar(scope: string, range: (timezone: string) => URL
     const start = Date.parse(url.searchParams.get('start') || '');
     const end = Date.parse(url.searchParams.get('end') || '');
     if (start >= Date.parse(snapshot.start) && end <= Date.parse(snapshot.through)) {
-      return {zone, data: offlineReadRecords(snapshot, url)};
+      return {zone, hours:snapshot.lookups['/api/operating-hours'], data: offlineReadRecords(snapshot, url)};
     }
   });
 }

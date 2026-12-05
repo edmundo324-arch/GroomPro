@@ -180,10 +180,20 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
     return { customer };
   }
   if (path === '/api/pets') {
-    if (!body.name?.trim()) throw Error('Pet name is required.');
     const customer = customerRecord(state, body.customerId);
     const old = action.target && findRecord(state, 'pet', action.target.id);
     if (action.target && (!old || old.customerId !== customer.id)) throw Error('Pet not found for this customer.');
+    if (old && body.vipAssessmentOnly === true) {
+      const status = body.vipAssessment;
+      const notes = String(body.vipEligibilityNotes || '').trim();
+      if (!['ASSESS', 'ELIGIBLE', 'DO_NOT_OFFER'].includes(status)) throw Error('Choose a VIP eligibility status.');
+      if (status === 'DO_NOT_OFFER' && !notes) throw Error('Enter the reason this dog is not eligible for VIP.');
+      const pet = {...old, vipEligible: status === 'ELIGIBLE', vipEligibilityNotes: notes || null,
+        careFlags: {...old.careFlags, vipDoNotOffer: status === 'DO_NOT_OFFER'}};
+      replace(customer.pets, pet);
+      return { pet };
+    }
+    if (!body.name?.trim()) throw Error('Pet name is required.');
     const pet = { active: true, vaccinations: [], createdAt: now, ...old, ...body, id: old?.id || id };
     replace(customer.pets, pet);
     return { pet };
@@ -518,7 +528,13 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
     const ticket = findRecord(state, 'ticket', ticketId || '');
     if (ticket) return { lines: ticket.lines };
   }
-  if (path === '/api/tickets/upcoming') return { tickets: state.tickets.filter(ticket => ticket.customerId === customerId && +new Date(ticket.scheduledStart) >= Date.now()) };
+  if (path === '/api/tickets/upcoming') {
+    const customer=findRecord(state,'customer',customerId||'');
+    return {tickets:state.tickets.filter(t=>t.customerId===customerId&&t.locationId===state.scope.locationId&&t.scheduledStart).map(t=>({
+      ...t, customer:customer?{firstName:customer.firstName,lastName:customer.lastName}:t.customer,
+      appointmentTimezone:state.location.timezone
+    }))};
+  }
   if (path === '/api/tickets/checkout') {
     const ticket = findRecord(state, 'ticket', ticketId || '');
     if (ticket) {

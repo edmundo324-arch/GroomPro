@@ -35,7 +35,7 @@ export function PosFullSizeButton(){
  return <button className="gp-btn" onClick={ctx.toggle}>{ctx.full?'Restore Size':'Full Size'}</button>;
 }
 
-export function PosWindowFrame({children,active=true,className='',style}:{children:React.ReactNode;active?:boolean;className?:string;style?:React.CSSProperties}){
+export function PosWindowFrame({children,sheetSummary,active=true,className='',style}:{children:React.ReactNode;sheetSummary?:string;active?:boolean;className?:string;style?:React.CSSProperties}){
  const scope=usePreferenceScope(),root=useRef<HTMLDivElement>(null),drag=useRef<Drag|null>(null);
  const [full,setFull]=useState(false);
  useVisualRoot(root,'POS Ticket',active);
@@ -113,7 +113,7 @@ export function PosWindowFrame({children,active=true,className='',style}:{childr
  function finish(e:React.PointerEvent<HTMLDivElement>){
   const d=drag.current;
   const sheet=root.current?.querySelector('[data-sheet-grip]')?.getClientRects().length;
-  if(d&&!d.moved&&sheet&&e.type==='pointerup')root.current?.style.setProperty('--pmi-sheet-height',geometry().height>48?'24px':'74dvh');
+  if(d&&!d.moved&&sheet&&e.type==='pointerup')root.current?.style.setProperty('--pmi-sheet-height',geometry().height>48?'24px':'50dvh');
   if(d?.moved&&d.orientation===orientation()&&!sheet)rememberPlacement(scope,d.orientation,{geometry:geometry(),full:false});
   drag.current=null;
   if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
@@ -122,7 +122,7 @@ export function PosWindowFrame({children,active=true,className='',style}:{childr
  return <WindowContext.Provider value={{full,toggle}}>
   <div ref={root} data-pos-full={full} data-pos-active={active} data-floating-recoverable className={"gp-floating-window gp-ticket-window gp-pos-window gp-pos-adjustable "+className}
    tabIndex={-1} role="dialog" aria-label="POS Ticket" style={{...style,resize:'none'}} onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}>
-   {!full&&<button type="button" data-sheet-grip="" aria-label="Expand or collapse ticket" title="Drag to resize ticket" onClick={e=>{if(e.detail!==0)return;const el=root.current;if(el)el.style.setProperty('--pmi-sheet-height',geometry().height>48?'24px':'74dvh')}}/>}
+   {!full&&<button type="button" data-sheet-grip="" aria-label="Expand or collapse ticket" title="Drag to resize ticket" onClick={e=>{if(e.detail!==0)return;const el=root.current;if(el)el.style.setProperty('--pmi-sheet-height',geometry().height>48?'24px':'50dvh')}}><span>{sheetSummary}</span></button>}
    {children}{!full&&<span data-pos-resize="true" className="gp-pos-resize" title="Drag to resize POS Ticket" aria-hidden="true">◢</span>}
   </div>
  </WindowContext.Provider>;

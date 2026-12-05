@@ -17,10 +17,12 @@ function addDays(date: Date, days: number) { const d = new Date(date); d.setDate
 
 
 async function withBillingSchedules(tenantId:string,memberships:any[]){
+ if (!memberships.length) return [];
+ const payments=await db.$queryRaw<{membershipId:string;amountCents:number;taxCents:number;status:string;scheduledFor:Date;processedAt:Date|null;id:string}[]>`SELECT p.id,p.membershipId,p.amountCents,p.taxCents,p.status,p.scheduledFor,p.processedAt FROM MembershipPayment p JOIN Membership m ON m.tenantId=p.tenantId AND m.id=p.membershipId WHERE p.tenantId=${tenantId} AND m.customerId=${memberships[0].customerId} ORDER BY p.scheduledFor DESC,p.id`;
  const rows=await db.tenantSetting.findMany({where:{tenantId,settingKey:{in:memberships.flatMap(m=>['MEMBERSHIP_BILLING:'+m.id,'MEMBERSHIP_PLAN:'+m.id])}}});
  const serviceIds=[...new Set<string>(rows.filter(r=>r.settingKey.startsWith('MEMBERSHIP_PLAN:')).flatMap(r=>((r.value as any)?.items||[]).map((i:any)=>i.serviceId)))];
  const services=serviceIds.length?await db.service.findMany({where:{tenantId,id:{in:serviceIds}},select:{id:true,name:true}}):[];
- return memberships.map(m=>{const plan=rows.find(r=>r.settingKey==='MEMBERSHIP_PLAN:'+m.id)?.value as any;return {...m,billingSchedule:rows.find(r=>r.settingKey==='MEMBERSHIP_BILLING:'+m.id)?.value||{cadence:'MONTHLY',days:[m.billingDay,m.billingDaySecond].filter(Boolean)},planSnapshot:plan?{...plan,items:(plan.items||[]).map((i:any)=>({...i,serviceName:services.find(s=>s.id===i.serviceId)?.name||'Service No Longer Available'}))}:null}});
+ return memberships.map(m=>{const plan=rows.find(r=>r.settingKey==='MEMBERSHIP_PLAN:'+m.id)?.value as any;return {...m,payments:payments.filter(p=>p.membershipId===m.id),billingSchedule:rows.find(r=>r.settingKey==='MEMBERSHIP_BILLING:'+m.id)?.value||{cadence:'MONTHLY',days:[m.billingDay,m.billingDaySecond].filter(Boolean)},planSnapshot:plan?{...plan,items:(plan.items||[]).map((i:any)=>({...i,serviceName:services.find(s=>s.id===i.serviceId)?.name||'Service No Longer Available'}))}:null}});
 }
 export async function GET(request: NextRequest) {
   const tenantId=tenantFrom(request); const customerId=request.nextUrl.searchParams.get("customerId"); const petId=request.nextUrl.searchParams.get("petId");
@@ -38,7 +40,7 @@ export async function POST(request: NextRequest) {
     if(!customerId||!petId||!Number.isInteger(recurringPriceCents)||recurringPriceCents<0)return NextResponse.json({error:"Customer, dog, and recurring price are required."},{status:400});
     const customer=await db.customer.findFirst({where:{id:customerId,tenantId},select:{id:true}}); const pet=await db.pet.findFirst({where:{id:petId,customerId,tenantId}}); if(!customer||!pet)return NextResponse.json({error:"Customer or dog could not be found."},{status:404});
     if(planSnapshot){const eligibility=groomingEligibility(pet,planSnapshot,await loadBreeds(db,tenantId));if(eligibility.status!=='eligible')throw Error(eligibility.reason);}
-    const options=await workflowSettings(tenantId);const cadence=b.billingCadence==='WEEKLY'?'WEEKLY':'MONTHLY';const day=Number(b.billingDay);if(!(cadence==='WEEKLY'?(options.vipBillingWeekdays||[]):options.vipBillingDays).includes(day))throw Error('Choose a billing day supported by this business.');const billingDays=[day],id=randomUUID();let enrollmentTicketId=String(b.ticketId||'');const locationId=await requestLocation(request,tenantId);if(!locationId)throw Error('Location required.');const location=await db.location.findFirst({where:{id:locationId,tenantId},select:{timezone:true}});if(!location)throw Error('Location not found.');const firstBilling=nextMembershipBilling(new Date(),billingDays,location.timezone||'America/Chicago',cadence);
+    const options=await workflowSettings(tenantId);const cadence=b.billingCadence==='WEEKLY'?'WEEKLY':'MONTHLY';const day=Number(b.billingDay);if(!(cadence==='WEEKLY'?(options.vipBillingWeekdays||[]):options.vipBillingDays).includes(day))throw Error('Choose a billing day supported by this business.');const billingDays=[day],id=randomUUID();let enrollmentTicketId=String(b.ticketId||'');const locationId=await requestLocation(request,tenantId);if(!locationId)throw Error('Location required.');const location=await db.location.findFirst({where:{id:locationId,tenantId},select:{timezone:true}});if(!location)throw Error('Location not found.');let startFeeCents=options.vipStartAtPlanPrice?recurringPriceCents:100;let firstBilling=nextMembershipBilling(new Date(),billingDays,location.timezone||'America/Chicago',cadence);
     const activationLine=await db.$transaction(async tx=>{
     const [assessment]=await tx.$queryRaw<{careFlags:unknown}[]>`SELECT careFlags FROM Pet WHERE id=${petId} AND tenantId=${tenantId} FOR UPDATE`;
     const flags=typeof assessment?.careFlags==="string"?JSON.parse(assessment.careFlags):assessment?.careFlags;
@@ -49,24 +51,33 @@ export async function POST(request: NextRequest) {
       const [document]=await tx.$queryRaw<{signatureData:string|null;membershipId:string|null}[]>`SELECT signatureData,membershipId FROM SignedDocument WHERE id=${agreementId} AND tenantId=${tenantId} AND customerId=${customerId} AND documentType='VIP_SIGNUP' AND status='SIGNED' FOR UPDATE`;
       const quote=document?.signatureData?JSON.parse(document.signatureData).quote?.find((q:any)=>q.petId===petId&&q.planId===b.planId&&q.billing===cadence+':'+day):null;
       if(!quote||document?.membershipId||!Number.isSafeInteger(quote.priceCents)||quote.priceCents<0)throw Error('Sign a VIP agreement for this dog, plan and billing day first.');
-      recurringPriceCents=quote.priceCents;
+      recurringPriceCents=quote.priceCents;startFeeCents=quote.startFeeCents??100;
       if(typeof quote.planName==='string'&&quote.planName)name=quote.planName;
       if(planSnapshot)planSnapshot={...planSnapshot,priceCents:recurringPriceCents};
     }
-    await tx.$executeRaw`INSERT INTO Membership (id,tenantId,customerId,petId,name,status,startFeeCents,recurringPriceCents,billingDay,billingDaySecond,billingInArrears,startedAt) VALUES (${id},${tenantId},${customerId},${petId},${name},'ACTIVE',100,${recurringPriceCents},${cadence==='MONTHLY'?day:1},${billingDays[1]||null},true,NOW(3))`;
+    if(startFeeCents===recurringPriceCents && firstBilling.getTime()<=Date.now()){
+      firstBilling=nextMembershipBilling(new Date(firstBilling.getTime()+86400000),billingDays,location.timezone||'America/Chicago',cadence);
+    }
+    await tx.$executeRaw`INSERT INTO Membership (id,tenantId,customerId,petId,name,status,startFeeCents,recurringPriceCents,billingDay,billingDaySecond,billingInArrears,startedAt) VALUES (${id},${tenantId},${customerId},${petId},${name},'ACTIVE',${startFeeCents},${recurringPriceCents},${cadence==='MONTHLY'?day:1},${billingDays[1]||null},true,NOW(3))`;
     if(agreementId)await tx.$executeRaw`UPDATE SignedDocument SET membershipId=${id} WHERE id=${agreementId} AND tenantId=${tenantId}`;
     if(enrollmentTicketId){await tx.$queryRaw`SELECT id FROM Ticket WHERE id=${enrollmentTicketId} AND tenantId=${tenantId} FOR UPDATE`;const ticket=await tx.ticket.findFirst({where:{id:enrollmentTicketId,tenantId,customerId,status:{notIn:['CLOSED','CANCELLED','NO_SHOW']}}});if(!ticket)throw Error('Choose an open POS ticket for this customer.');}
     else{await tx.$queryRaw`SELECT id FROM Tenant WHERE id=${tenantId} FOR UPDATE`;const draft=b.draftId?await tx.posDraft.findFirst({where:{id:String(b.draftId),tenantId,locationId,promotedAt:null}}):null;if(b.draftId&&!draft)throw Error('Draft not found.');const number=draft?.orderNumber||await nextTicketNumber(tx,tenantId);const ticket=await tx.ticket.create({data:{...(draft?{id:draft.id,createdAt:draft.createdAt}:{}),tenantId,locationId,customerId,orderNumber:number,status:'OPEN',pets:{create:{petId}}}});enrollmentTicketId=ticket.id;if(draft)await tx.posDraft.update({where:{id:draft.id},data:{promotedAt:new Date()}});}
     await tx.ticketPet.upsert({where:{ticketId_petId:{ticketId:enrollmentTicketId,petId}},create:{ticketId:enrollmentTicketId,petId},update:{}});
-    const fee=await tx.ticketLine.create({data:{ticketId:enrollmentTicketId,petId,lineType:'SERVICE',role:'ADD_ON',description:name+' — VIP activation',quantity:1,unitPriceCents:100,totalCents:100,durationMin:0,assignedUserId:session.user.id,assignedAt:new Date(),sourceKey:'MEMBERSHIP_START:'+id}});
+    const fee=await tx.ticketLine.create({data:{ticketId:enrollmentTicketId,petId,lineType:'SERVICE',role:'ADD_ON',description:name+' — VIP activation',quantity:1,unitPriceCents:startFeeCents,totalCents:startFeeCents,commissionPct:options.vipActivationPayoutPercent||0,durationMin:0,assignedUserId:session.user.id,assignedAt:new Date(),sourceKey:'MEMBERSHIP_START:'+id}});
     await tx.pet.update({where:{id:petId},data:{vipEligible:false}});
-    await tx.$executeRaw`INSERT INTO MembershipPayment (id,tenantId,membershipId,amountCents,taxCents,paymentType,status,scheduledFor) VALUES (${randomUUID()},${tenantId},${id},${recurringPriceCents},0,'CARD_ON_FILE','PENDING',${firstBilling})`;
-    await tx.tenantSetting.create({data:{tenantId,settingKey:'MEMBERSHIP_BILLING:'+id,value:{cadence,days:billingDays,timezone:location.timezone||'America/Chicago',monthEndPolicy:'LAST_DAY'}}});
+    const paymentId=randomUUID();
+    await tx.$queryRaw`SELECT id FROM Tenant WHERE id=${tenantId} FOR UPDATE`;
+    const recurring=await tx.ticket.create({data:{id:paymentId,tenantId,locationId,customerId,orderNumber:await nextTicketNumber(tx,tenantId),
+      scheduledStart:firstBilling,status:'OPEN',totalCents:recurringPriceCents,pets:{create:{petId}},
+      lines:{create:{petId,lineType:'SERVICE',role:'ADD_ON',description:name+' — recurring billing',sourceKey:'MEMBERSHIP_BILLING:'+paymentId,
+        quantity:1,unitPriceCents:recurringPriceCents,totalCents:recurringPriceCents,durationMin:0}}}});
+    await tx.$executeRaw`INSERT INTO MembershipPayment (id,tenantId,membershipId,amountCents,taxCents,paymentType,status,scheduledFor) VALUES (${paymentId},${tenantId},${id},${recurringPriceCents},0,'POS','PENDING',${firstBilling})`;
+    await tx.tenantSetting.create({data:{tenantId,settingKey:'MEMBERSHIP_BILLING:'+id,value:{ticketId:recurring.id,cadence,days:billingDays,timezone:location.timezone||'America/Chicago',monthEndPolicy:'LAST_DAY'}}});
     if(planSnapshot)await tx.tenantSetting.create({data:{tenantId,settingKey:"MEMBERSHIP_PLAN:"+id,value:{...planSnapshot,planId:String(b.planId)}}});
     return fee;
     });
     await writeAudit({tenantId,actorUserId:session.user.id,entityType:"MEMBERSHIP",entityId:id,customerId,action:"MEMBERSHIP_STARTED",summary:`Started ${name} for ${pet.name}.`,details:{petId,recurringPriceCents,firstBilling:firstBilling.toISOString(),billingDays,billingCadence:cadence}});
-    return NextResponse.json({ticketId:enrollmentTicketId,activationLine,membershipId:id,benefitsActiveImmediately:true,startFeeCents:100,firstBillingAt:firstBilling.toISOString(),billingCadence:cadence,billingDays},{status:201});
+    return NextResponse.json({ticketId:enrollmentTicketId,activationLine,membershipId:id,benefitsActiveImmediately:true,startFeeCents,firstBillingAt:firstBilling.toISOString(),billingCadence:cadence,billingDays},{status:201});
   }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Unable to start membership."},{status:400});}
 }
 

@@ -72,9 +72,11 @@ async function issue(r:NextRequest){
      if(!value?.active||!value.name||typeof billing!=='string'||!/^(MONTHLY|WEEKLY):[0-9]{1,2}$/.test(billing))return json({error:'Choose an active VIP plan and billing day.'},400);
      planName=value.name;
     }
+    const settings=await db.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:'WORKFLOW'}}});
+    const fullPrice=(settings?.value as any)?.vipStartAtPlanPrice===true;
     for(const [petId,price] of Object.entries(prices)){
      if(!customer.pets.some(p=>p.id===petId))return json({error:'Choose dogs on this customer’s profile.'},400);
-     quote.push({petId,priceCents:quotePrice(price),...(planName?{planId:String(planId),planName,billing}:{})});
+     quote.push({petId,startFeeCents:fullPrice?quotePrice(price):100,priceCents:quotePrice(price),...(planName?{planId:String(planId),planName,billing}:{})});
     }
    }
   }

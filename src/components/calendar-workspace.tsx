@@ -25,7 +25,7 @@ import {appointmentStyle,petServiceType,presentationKey} from "../lib/calendar-p
 import {useEffect,useLayoutEffect,useMemo,useState,useRef} from "react";
 import {DateOverride,effectiveShift} from "../lib/schedule-dates";
 import {employeeFetch} from "../lib/employee-fetch";
-import {localToInstant,wallTime} from "../lib/operating-hours";
+import {defaultHours,localToInstant,wallTime,type DayHours} from "../lib/operating-hours";
 import {appointmentLayout,clockMinutes,minutesAt} from "../lib/calendar-layout";
 type Employee={id:string;firstName:string;lastName:string;role:string;active:boolean};
 type Asset={id:string;name:string;category:string;active:boolean};
@@ -255,6 +255,7 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
  const[pushing,setPushing]=useState(false),[pushMessage,setPushMessage]=useState(""),[pushError,setPushError]=useState("");
  async function pushSelectedDate(){const selectedDate=dateInput(date);setPushing(true);setPushMessage("");setPushError("");try{const r=await employeeFetch("/api/whiteboard",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({date:selectedDate})});const result=await r.json();if(!r.ok)throw new Error(result.error||"Whiteboard could not be prepared.");onWhiteboardPrepared?.(selectedDate);setPushMessage(`${result.ticketCount} appointments pushed to Whiteboard for ${selectedDate}.`)}catch(e){setPushError(e instanceof Error?e.message:"Whiteboard could not be prepared.")}finally{setPushing(false)}}
  const[overrides,setOverrides]=useState<DateOverride[]>([]);
+ const [shopHours,setShopHours]=useState<{hours:DayHours[];specialHours?:Array<{date:string;closed:boolean;open:string;close:string}>}>({hours:defaultHours()});
  const[timezone,setTimezone]=useState("America/Chicago");
  const ticketRevision=useRef(0),changedTickets=useRef(new Map<string,number>());const loadedRange=useRef('');const[date,setDate]=useState(()=>dayStart(new Date())),[view,setView]=useState<"Day"|"Week">("Day"),[employees,setEmployees]=useState<Employee[]>([]),[tickets,setTickets]=useState<Ticket[]>([]),[assets,setAssets]=useState<Asset[]>([]),[employeeSchedules,setEmployeeSchedules]=useState<Schedule[]>([]),[assetSchedules,setAssetSchedules]=useState<Schedule[]>([]),[loading,setLoading]=useState(true),[error,setErrorState]=useState(""),[workingOnly,setWorkingOnly]=useState(false),[query,setQuery]=useState(""),[show,setShow]=useState("all"),[reload,setReload]=useState(0),[now,setNow]=useState(()=>new Date());
 
@@ -279,7 +280,8 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
    try{
     const hours=await employeeFetch('/api/operating-hours',{cache:'no-store',signal});
     if(!hours.ok)throw Error('Location hours could not load.');
-    const {timezone:zone}=await hours.json();
+    const config=await hours.json(),zone=config.timezone;
+    if(!signal.aborted&&Array.isArray(config.hours))setShopHours(config);
     const url=range(zone);
     const response=await employeeFetch(url.pathname+url.search,{cache:'no-store',signal});
     const data=await response.json();
@@ -298,7 +300,7 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
     setLoading(true);
     const version=ticketRevision.current;
     const local=await preparedCalendar(scope,range).catch(()=>undefined);
-    if(!signal.aborted&&local?.data){setTimezone(local.zone);display(local.data,local.zone,version);}
+    if(!signal.aborted&&local?.data){setTimezone(local.zone);if(Array.isArray(local.hours?.hours))setShopHours(local.hours);display(local.data,local.zone,version);}
    }
    if(signal.aborted)return;
    await refresh();
@@ -349,8 +351,13 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
  const layout=appointmentLayout(calendarPetCards(filtered),date);
  const weekThrough=new Date(date);weekThrough.setDate(weekThrough.getDate()+6);
  const agenda=view==='Day'?layout:Array.from({length:7},(_,i)=>{const day=new Date(date);day.setDate(day.getDate()+i);return appointmentLayout(calendarPetCards(filtered),day)}).flat();
- const firstMinute=Math.min(480,...layout.map(x=>Math.floor(x.start/60)*60),...resources.flatMap(r=>r.schedules.map(s=>Math.floor(clockMinutes(s.startTime)/60)*60)));
- const lastMinute=Math.min(1440,Math.max(1080,...layout.map(x=>Math.ceil(x.end/60)*60),...resources.flatMap(r=>r.schedules.map(s=>Math.ceil(clockMinutes(s.endTime)/60)*60))));
+ const hoursForDate=shopHours.specialHours?.find(h=>h.date===dateInput(date))??shopHours.hours.find(h=>h.day===date.getDay());
+ const openMinute=hoursForDate&&!hoursForDate.closed?clockMinutes(hoursForDate.open):480;
+ const closeMinute=hoursForDate&&!hoursForDate.closed?clockMinutes(hoursForDate.close):1020;
+ const fullDay=closeMinute<=openMinute||closeMinute-openMinute>=1439;
+ const firstMinute=fullDay?0:Math.max(0,Math.floor((openMinute-30)/30)*30);
+ // The last labeled slot starts half an hour after closing.
+ const lastMinute=fullDay?1440:Math.min(1440,Math.ceil((closeMinute+30)/30)*30+30);
  const visibleMinutes=lastMinute-firstMinute;
  const dayGridVisible=visible&&!loading&&!mapOpen&&view==="Day"&&!dayList;
  useLayoutEffect(()=>{
@@ -361,8 +368,8 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
   const legend=scroll.querySelector<HTMLElement>('.gp-calendar-legend');
   const measure=()=>{
    const available=scroll.clientHeight-(heading?.offsetHeight??0)-(legend?.offsetHeight??0);
-   setPixelsPerMinute(desktop.matches
-    ? Math.max(0.6,Math.floor(available)/visibleMinutes)
+   setPixelsPerMinute(desktop.matches||width==="all"||width==="fit"
+    ? Math.max(0.15,Math.floor(available)/visibleMinutes)
     : DEFAULT_CALENDAR_PIXELS_PER_MINUTE);
   };
   const observer=new ResizeObserver(measure);
@@ -383,18 +390,18 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
  useLayoutEffect(()=>{
   const grid=gridScroll.current;
   if(width!=="all"||!dayGridVisible||!grid)return;
-  let scale=0;
+
   for(const column of grid.querySelectorAll<HTMLElement>(".gp-day-column")){
    let track=140;
    for(const card of column.querySelectorAll<HTMLElement>("[data-lanes]")){
     const content=card.querySelector<HTMLElement>(".pmi-card-content");
     if(!content)continue;
     track=Math.max(track,(content.offsetWidth+18)*Number(card.dataset.lanes));
-    scale=Math.max(scale,(content.offsetHeight+12)/Math.max(1,Number(card.dataset.minutes)));
+
    }
    column.style.setProperty("--pmi-show-width",track+"px");
   }
-  setPixelsPerMinute(current=>Math.max(current,scale));
+
  });
  const move=(n:number)=>{const d=new Date(date);d.setDate(d.getDate()+n);setDate(d)};
  const describe=(t:Ticket)=>`${t.pets.map(p=>p.pet.name).join(", ")||"Appointment"} · ${t.customer.firstName} ${t.customer.lastName} · #${t.orderNumber} · ${t.scheduledStart?new Date(t.scheduledStart).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""} · ${t.lines.map(l=>l.description).join(", ")}`;
@@ -428,7 +435,7 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
   {view==='Week'&&ticket.scheduledStart&&<time>{new Date(ticket.scheduledStart).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</time>}{renderCard(ticket)}
 
  </button>)}
- </div>:view==="Day"?<><div ref={gridScroll} tabIndex={0} aria-label="Appointment calendar" className="gp-calendar-scroll"><div className="gp-day-grid" data-show-all={width==="all"} style={{"--pmi-resource-count":Math.max(1,resources.length),gridTemplateColumns:`48px repeat(${Math.max(1,resources.length)},${width==="fit"?"minmax(0,1fr)":width==="all"?"minmax(max-content,1fr)":width+"px"})`,minWidth:width==="fit"||width==="all"?undefined:48+resources.length*Number(width),"--gp-calendar-row-height":pixelsPerMinute*30+"px"} as React.CSSProperties}><div className="gp-day-corner">Time</div>{resources.map(r=><div key={r.id} className={`gp-day-heading ${r.kind}`} title={r.name}><strong>{r.name}</strong></div>)}{!resources.length&&<div className="gp-day-heading">No resources match this filter</div>}<div className="gp-time-rail" style={{height}}>{Array.from({length:(lastMinute-firstMinute)/30},(_,i)=>firstMinute+i*30).map(m=><div key={m} style={{top:(m-firstMinute)*pixelsPerMinute}}>{timeLabel(m)}</div>)}</div>{resources.map(r=>{const resourceTickets=r.kind==="asset"?filtered.filter(t=>t.bookingAssetId===r.id):filtered.flatMap(t=>{if(visibleAssetIds.has(t.bookingAssetId||''))return [];const card=plannedCalendarCard(t,r.id,employeeIds,(id,pet)=>planFits(t,id,pet));return card?[card]:[]});
+ </div>:view==="Day"?<><div ref={gridScroll} tabIndex={0} aria-label="Appointment calendar" className="gp-calendar-scroll"><div className="gp-day-grid" data-show-all={width==="all"} style={{"--pmi-resource-count":Math.max(1,resources.length),gridTemplateColumns:`48px repeat(${Math.max(1,resources.length)},${width==="fit"?"minmax(0,1fr)":width==="all"?"minmax(max-content,1fr)":width+"px"})`,minWidth:width==="fit"||width==="all"?undefined:48+resources.length*Number(width),"--gp-calendar-row-height":pixelsPerMinute*30+"px"} as React.CSSProperties}><div className="gp-day-corner">Time</div>{resources.map(r=><div key={r.id} className={`gp-day-heading ${r.kind}`} title={r.name}><strong>{r.name}</strong></div>)}{!resources.length&&<div className="gp-day-heading">No resources match this filter</div>}<div className="gp-time-rail" data-full-day={fullDay} style={{height}}>{Array.from({length:(lastMinute-firstMinute)/30},(_,i)=>firstMinute+i*30).map(m=><div key={m} style={{top:(m-firstMinute)*pixelsPerMinute}} title={timeLabel(m)}>{fullDay?timeLabel(m):String(Math.floor(m/60)%12||12)+":"+String(m%60).padStart(2,"0")}</div>)}</div>{resources.map(r=>{const resourceTickets=r.kind==="asset"?filtered.filter(t=>t.bookingAssetId===r.id):filtered.flatMap(t=>{if(visibleAssetIds.has(t.bookingAssetId||''))return [];const card=plannedCalendarCard(t,r.id,employeeIds,(id,pet)=>planFits(t,id,pet));return card?[card]:[]});
  const positioned=appointmentLayout(calendarPetCards(resourceTickets),date);
  const trackWidth=positioned.reduce((size,card)=>Math.max(size,card.lanes*142),Number(width)||100);
  return <div key={r.id} className={`gp-day-column ${r.kind}`} data-resource-id={r.id} data-kind={r.kind} style={{height,"--pmi-track-width":trackWidth+"px"} as React.CSSProperties} onClick={e=>{if(activateCalendarCell(e))emptySlot(e,r)}} onContextMenu={e=>{

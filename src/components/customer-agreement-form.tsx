@@ -332,7 +332,7 @@ export function CustomerAgreementForm(){
     return <section key={dog.id}><h2>{dog.name}</h2>
      <DogPhoto dog={dog} request={request} save={photo=>save({petId:dog.id,photo})}/>
      {quote&&<label><input data-customer-help="Select this dog only if you want to enroll them at the plan and recurring price shown. Review each selected dog before signing." type="checkbox" checked={selected.includes(dog.id)} onChange={e=>setSelected(e.target.checked?[...selected,dog.id]:selected.filter(id=>id!==dog.id))}/>
-      Enroll {dog.name}{quote.planName?' · '+quote.planName:''} · {formatAgreementPrice(quote.priceCents)} recurring</label>}
+      Enroll {dog.name}{quote.planName?' · '+quote.planName:''} · {formatAgreementPrice(quote.startFeeCents??100)} today · {formatAgreementPrice(quote.priceCents)} recurring</label>}
      <div className="gp-agreement-grid">{Object.entries(dogFields).map(([key,label])=><LiveField key={key} label={label} value={dog[key as keyof typeof dogFields]}
       save={value=>save({petId:dog.id,[key]:value})}/>)}</div>
     </section>;
