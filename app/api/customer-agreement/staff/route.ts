@@ -25,6 +25,18 @@ async function read(r:NextRequest){
   try{const state=await readAccess(db,tenantId,token);return json({documentId:state.documentId||null});}
   catch{return json({error:'This agreement has expired.'},404);}
  }
+ const enrollmentCustomer=r.nextUrl.searchParams.get('enrollmentCustomer');
+ if(enrollmentCustomer){
+  const docs=await db.$queryRaw<{id:string;petId:string;signatureData:string;signedAt:Date}[]>`SELECT d.id,d.petId,d.signatureData,d.signedAt
+   FROM SignedDocument d JOIN Pet p ON p.tenantId=d.tenantId AND p.customerId=d.customerId AND p.id=d.petId
+   WHERE d.tenantId=${tenantId} AND d.customerId=${enrollmentCustomer} AND d.documentType='VIP_SIGNUP'
+   AND d.status='SIGNED' AND d.membershipId IS NULL AND p.active=true ORDER BY d.signedAt DESC`;
+  return json({agreements:docs.flatMap(doc=>{
+   let quotes;try{quotes=JSON.parse(doc.signatureData)?.quote}catch{return []}
+   const q=Array.isArray(quotes)&&quotes.find(q=>q?.petId===doc.petId&&q.planId&&/^(MONTHLY|WEEKLY):\d{1,2}$/.test(q.billing));
+   return q?[{documentId:doc.id,signedAt:doc.signedAt,petId:doc.petId,planId:q.planId,planName:q.planName,priceCents:q.priceCents,billing:q.billing}]:[];
+  })});
+ }
  const id=r.nextUrl.searchParams.get('document');
  if(id){
   const [row]=await db.$queryRaw<{documentContent:string|null;documentType:string}[]>`SELECT documentContent,documentType FROM SignedDocument WHERE tenantId=${tenantId} AND id=${id}`;

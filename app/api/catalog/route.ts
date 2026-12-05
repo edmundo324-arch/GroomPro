@@ -13,6 +13,7 @@ import {db} from "@/src/lib/db";
 import {getActiveEmployeeSession} from "@/src/lib/employee-session";
 import {catalogInput} from "@/src/lib/catalog-input";
 const tenant=(r:NextRequest)=>r.headers.get("x-tenant-id")||r.cookies.get("groompro_tenant")?.value||process.env.GROOMPRO_DEV_TENANT_ID||"";
+import {membershipGroup} from '@/src/lib/vip-activation-payout';
 const prefix="VIP_PLAN:";
 async function handlePolicyGET(r:NextRequest){
  const tenantId=tenant(r);if(!tenantId)return NextResponse.json({error:"Business context is required."},{status:401});
@@ -81,7 +82,7 @@ async function save(r:NextRequest){
  if(r.method==="PATCH"&&!await tx.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey}}}))throw new Error("Item not found.");
  const ids=data.items.map(i=>i.serviceId);if((await tx.service.count({where:{tenantId,id:{in:ids}}}))!==ids.length)throw new Error("Every VIP service must belong to this business.");
  const prior=await tx.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey}}});
- const value={...(prior?.value as any||{}),...common,...(data.minimumWeightLbs!==undefined?{minimumWeightLbs:data.minimumWeightLbs}:{}),...(data.maximumWeightLbs!==undefined?{maximumWeightLbs:data.maximumWeightLbs}:{}),...(data.groomingRules!==undefined?{groomingRules:data.groomingRules}:{}),priceCents:data.priceCents,items:data.items,billingDay:data.billingDay,billingDaySecond:data.billingDaySecond};
+ const value={...(prior?.value as any||{}),...common,...(body.membershipGroup!==undefined?{membershipGroup:membershipGroup(body.membershipGroup)}:{}),...(data.minimumWeightLbs!==undefined?{minimumWeightLbs:data.minimumWeightLbs}:{}),...(data.maximumWeightLbs!==undefined?{maximumWeightLbs:data.maximumWeightLbs}:{}),...(data.groomingRules!==undefined?{groomingRules:data.groomingRules}:{}),priceCents:data.priceCents,items:data.items,billingDay:data.billingDay,billingDaySecond:data.billingDaySecond};
  await tx.tenantSetting.upsert({where:{tenantId_settingKey:{tenantId,settingKey}},create:{tenantId,settingKey,value},update:{value}});return{id,...value};
  };
  const item=await writeItem();

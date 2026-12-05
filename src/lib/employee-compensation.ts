@@ -29,8 +29,11 @@ export async function finalizeTicketCommissions(tx:any,tenantId:string,ticketId:
  const employees=new Map<string,Awaited<ReturnType<typeof employeeQualification>>>();const perDog=new Set<string>();
  for(const line of lines){
   if(line.sourceKey?.startsWith('MEMBERSHIP_START:')){
-   const percent=line.assignedUserId?Number(line.commissionPct||0):0;
-   await tx.ticketLine.update({where:{id:line.id},data:{commissionCents:Math.round(line.totalCents*percent/100)}});
+   const id=line.sourceKey.slice('MEMBERSHIP_START:'.length);
+   const billing=await tx.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:'MEMBERSHIP_BILLING:'+id}}});
+   const agreed=billing?.value?.activationPayout?.amountCents;
+   const payout=agreed??Math.round(line.totalCents*Number(line.commissionPct||0)/100);
+   await tx.ticketLine.update({where:{id:line.id},data:{commissionCents:line.assignedUserId?payout:0}});
    continue;
   }
   if(!line.assignedUserId||isPrepaidPurchaseLine(line)){await tx.ticketLine.update({where:{id:line.id},data:{commissionCents:0}});continue}

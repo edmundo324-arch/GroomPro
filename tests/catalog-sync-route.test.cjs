@@ -14,6 +14,7 @@ function fixture({role='MANAGER',signedIn=true,failSync=false}={}){
  };
  const db={$transaction:async(fn,options)=>{assert.equal(options.timeout,120000);assert.equal(options.isolationLevel,'ReadCommitted','Locked appointment reads must see changes committed while waiting');const prior=structuredClone({row,plan,audits});try{return await fn(tx)}catch(error){row=prior.row;plan=prior.plan;audits.splice(0,audits.length,...prior.audits);throw error}}};
  const deps={
+  '@/src/lib/vip-activation-payout':require('../src/lib/vip-activation-payout.ts'),
   '@/src/lib/stock-history':{},'@/src/lib/offline-transaction':{offlineCreateId:()=>undefined},'@/src/lib/catalog-version':{catalogVersion},
   '@/src/lib/catalog-sync':sync,
   '@/src/lib/catalog-sync-store':{

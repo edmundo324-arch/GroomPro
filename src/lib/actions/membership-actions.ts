@@ -1,3 +1,4 @@
+import {enrollmentPayout} from '@/src/lib/vip-activation-payout';
 import {groomingEligibility} from '@/src/lib/breed-classification';
 import {loadBreeds} from '@/src/lib/breed-store';
 import {nextTicketNumber} from '@/src/lib/ticket-number';
@@ -63,7 +64,8 @@ export async function POST(request: NextRequest) {
     if(enrollmentTicketId){await tx.$queryRaw`SELECT id FROM Ticket WHERE id=${enrollmentTicketId} AND tenantId=${tenantId} FOR UPDATE`;const ticket=await tx.ticket.findFirst({where:{id:enrollmentTicketId,tenantId,customerId,status:{notIn:['CLOSED','CANCELLED','NO_SHOW']}}});if(!ticket)throw Error('Choose an open POS ticket for this customer.');}
     else{await tx.$queryRaw`SELECT id FROM Tenant WHERE id=${tenantId} FOR UPDATE`;const draft=b.draftId?await tx.posDraft.findFirst({where:{id:String(b.draftId),tenantId,locationId,promotedAt:null}}):null;if(b.draftId&&!draft)throw Error('Draft not found.');const number=draft?.orderNumber||await nextTicketNumber(tx,tenantId);const ticket=await tx.ticket.create({data:{...(draft?{id:draft.id,createdAt:draft.createdAt}:{}),tenantId,locationId,customerId,orderNumber:number,status:'OPEN',pets:{create:{petId}}}});enrollmentTicketId=ticket.id;if(draft)await tx.posDraft.update({where:{id:draft.id},data:{promotedAt:new Date()}});}
     await tx.ticketPet.upsert({where:{ticketId_petId:{ticketId:enrollmentTicketId,petId}},create:{ticketId:enrollmentTicketId,petId},update:{}});
-    const fee=await tx.ticketLine.create({data:{ticketId:enrollmentTicketId,petId,lineType:'SERVICE',role:'ADD_ON',description:name+' — VIP activation',quantity:1,unitPriceCents:startFeeCents,totalCents:startFeeCents,commissionPct:options.vipActivationPayoutPercent||0,durationMin:0,assignedUserId:session.user.id,assignedAt:new Date(),sourceKey:'MEMBERSHIP_START:'+id}});
+    const payout=enrollmentPayout(options,planSnapshot?.membershipGroup,recurringPriceCents);
+    const fee=await tx.ticketLine.create({data:{ticketId:enrollmentTicketId,petId,lineType:'SERVICE',role:'ADD_ON',description:name+' — VIP activation',quantity:1,unitPriceCents:startFeeCents,totalCents:startFeeCents,commissionPct:payout.method==='PERCENT'?payout.value:null,durationMin:0,assignedUserId:session.user.id,assignedAt:new Date(),sourceKey:'MEMBERSHIP_START:'+id}});
     await tx.pet.update({where:{id:petId},data:{vipEligible:false}});
     const paymentId=randomUUID();
     await tx.$queryRaw`SELECT id FROM Tenant WHERE id=${tenantId} FOR UPDATE`;
@@ -72,7 +74,7 @@ export async function POST(request: NextRequest) {
       lines:{create:{petId,lineType:'SERVICE',role:'ADD_ON',description:name+' — recurring billing',sourceKey:'MEMBERSHIP_BILLING:'+paymentId,
         quantity:1,unitPriceCents:recurringPriceCents,totalCents:recurringPriceCents,durationMin:0}}}});
     await tx.$executeRaw`INSERT INTO MembershipPayment (id,tenantId,membershipId,amountCents,taxCents,paymentType,status,scheduledFor) VALUES (${paymentId},${tenantId},${id},${recurringPriceCents},0,'POS','PENDING',${firstBilling})`;
-    await tx.tenantSetting.create({data:{tenantId,settingKey:'MEMBERSHIP_BILLING:'+id,value:{ticketId:recurring.id,cadence,days:billingDays,timezone:location.timezone||'America/Chicago',monthEndPolicy:'LAST_DAY'}}});
+    await tx.tenantSetting.create({data:{tenantId,settingKey:'MEMBERSHIP_BILLING:'+id,value:{activationPayout:payout,ticketId:recurring.id,cadence,days:billingDays,timezone:location.timezone||'America/Chicago',monthEndPolicy:'LAST_DAY'}}});
     if(planSnapshot)await tx.tenantSetting.create({data:{tenantId,settingKey:"MEMBERSHIP_PLAN:"+id,value:{...planSnapshot,planId:String(b.planId)}}});
     return fee;
     });
