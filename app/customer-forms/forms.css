@@ -1,4 +1,4 @@
-.gp-agreement{max-width:720px;margin:0 auto;padding:16px;color:#142b43}
+.gp-agreement{--gp-primary:#17324d;max-width:720px;margin:0 auto;padding:16px;color:#142b43}
 .gp-agreement section,.gp-agreement form{padding:14px;margin:12px 0;border:1px solid #cad7e1;border-radius:8px;background:#fff}
 .gp-agreement h1,.gp-agreement h2,.gp-agreement h3{margin:0 0 8px}
 .gp-agreement label{display:block;margin:8px 0}

@@ -353,7 +353,7 @@ export function CustomerAgreementForm(){
     <label>Printed name<input required maxLength={191} value={name} onChange={e=>{setName(e.target.value);setAdopted(false);}}/></label>
     {name&&<p className="gp-agreement-signature">{name}</p>}
     <label><input type="checkbox" checked={adopted} onChange={e=>setAdopted(e.target.checked)}/> I adopt this signature and agree to the terms above</label>
-    <button className="gp-btn primary" disabled={busy||pending>0||!adopted}>Sign and submit</button>
+    <button type="submit" className="gp-btn primary" disabled={busy||pending>0||!adopted}>Sign and submit</button>
     {!tabletDraft.current&&<button type="button" className="gp-btn" disabled={busy||pending>0} onClick={()=>void action(async()=>{apply(await request('view'));setAdopted(false);failedFields.current.clear();})}>Reload profile</button>}
    </form>
   </>}
