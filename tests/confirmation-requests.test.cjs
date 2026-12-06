@@ -16,5 +16,5 @@ test('POS sent history includes confirmation and reminder deliveries for this ti
  const f=fixture();
  f.client.communication.findMany=async q=>{assert.equal(q.where.ticketId,'t');assert.deepEqual(q.where.sentAt,{not:null});return ['text','email','pickup'].map(id=>({id,channel:id==='text'?'SMS':'EMAIL',sentAt:f.input.scheduledStart}));};
  for(const id of ['text','email'])f.rows.set('APPOINTMENT_REPLY:'+id,{kind:id==='text'?'CONFIRMATION':'REMINDER',ticketId:'t'});
- const notice=await f.api.confirmationNotice(f.client,'tenant','t');assert.deepEqual(notice.sentHistory.map(row=>row.id),['text','email']);
+ const notice=await f.api.confirmationNotice(f.client,'tenant','t');assert.deepEqual(notice.sentHistory.map(row=>row.id),['text','email']);assert.deepEqual(notice.sentHistory.filter(row=>row.confirmationRequest).map(row=>row.id),['text']);
 });

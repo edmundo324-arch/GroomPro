@@ -20,8 +20,8 @@ export async function confirmationNotice(client:any,tenantId:string,ticketId:str
  const bounced=ticket.customer.email?await client.communication.findFirst({where:{tenantId,customerId:ticket.customerId,channel:'EMAIL',direction:'OUTBOUND',deliveryStatus:'BOUNCED',toAddress:ticket.customer.email},orderBy:{createdAt:'desc'}}):null;
  const sent=await client.communication.findMany({where:{tenantId,ticketId,customerId:ticket.customerId,direction:'OUTBOUND',sentAt:{not:null},channel:{in:['SMS','EMAIL']}},orderBy:[{sentAt:'desc'},{id:'asc'}],select:{id:true,channel:true,sentAt:true,subject:true}});
  const contexts=sent.length?await client.tenantSetting.findMany({where:{tenantId,settingKey:{in:sent.map((row:{id:string})=>attendanceReplyKey(row.id))}},select:{settingKey:true,value:true}}):[];
- const confirmations=new Map<string,string|undefined>(contexts.filter((row:any)=>['CONFIRMATION','REMINDER'].includes(row.value?.kind)&&row.value.ticketId===ticketId).map((row:any)=>[row.settingKey,row.value.source]));
- const sentHistory=sent.filter((row:any)=>(row.id.startsWith('appt_')&&row.subject==='Appointment reminder')||confirmations.has(attendanceReplyKey(row.id))).map((row:any)=>({id:row.id,channel:row.channel,sentAt:row.sentAt,source:confirmations.get(attendanceReplyKey(row.id))}));
+ const confirmations=new Map<string,{source?:string;kind:string}>(contexts.filter((row:any)=>['CONFIRMATION','REMINDER'].includes(row.value?.kind)&&row.value.ticketId===ticketId).map((row:any)=>[row.settingKey,row.value]));
+ const sentHistory=sent.filter((row:any)=>(row.id.startsWith('appt_')&&row.subject==='Appointment reminder')||confirmations.has(attendanceReplyKey(row.id))).map((row:any)=>({id:row.id,channel:row.channel,sentAt:row.sentAt,confirmationRequest:confirmations.get(attendanceReplyKey(row.id))?.kind==='CONFIRMATION',source:confirmations.get(attendanceReplyKey(row.id))?.source}));
  return {sentHistory,customerId:ticket.customerId,scheduledStart:ticket.scheduledStart?.toISOString()||'',canRequest:!reason,reason,bouncedEmail:bounced?ticket.customer.email:null};
 }
 
