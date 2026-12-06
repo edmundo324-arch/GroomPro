@@ -26,3 +26,10 @@ test('break boundaries remain inside the recorded shift',()=>{
  let s=action(emptyClock(),'IN','08:00');s=action(s,'OUT','10:00');
  assert.throws(()=>applyClock(s,{action:'CORRECT',revision:s.revision,shiftId:'shift',start:at('08:00'),end:at('10:00'),breaks:[{start:at('09:30'),end:at('10:30')}],reason:'Check'},at('12:00'),'id','shop'),/beyond/);
 });
+
+test('date shortcuts use shop dates and Monday to Sunday across year boundaries',()=>{
+ const {dateRangeShortcut}=require('../src/lib/date-range-shortcuts.ts');
+ assert.deepEqual(dateRangeShortcut('Last Week','2026-01-04'),{from:'2025-12-22',through:'2025-12-28'});
+ assert.deepEqual(dateRangeShortcut('Yesterday','2026-01-01'),{from:'2025-12-31',through:'2025-12-31'});
+ assert.deepEqual(dateRangeShortcut('Tomorrow','2026-01-31'),{from:'2026-02-01',through:'2026-02-01'});
+});

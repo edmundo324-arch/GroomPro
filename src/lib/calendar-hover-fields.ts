@@ -1,5 +1,6 @@
 import {popupFields} from './calendar-popup-layout';
 export const calendarHoverFields:Record<string,string>={
+  "date": "Appointment date",
   "time": "Appointment time",
   "pet": "Pet name",
   "package": "Packages",
@@ -144,3 +145,12 @@ export const calendarHoverFields:Record<string,string>={
 export const calendarHoverChoices=Object.keys(calendarHoverFields).filter(key=>!['pet.groomingNotes','pet.name','customer.vipStatus'].includes(key));
 export function hoverChoiceSelected(fields:string[],key:string){return popupFields(fields).includes(key==='pet'?'pet.name':key)}
 export function updateHoverChoice(fields:string[],key:string,selected:boolean){const canonical=key==='pet'?'pet.name':key;const next=popupFields(fields).filter(field=>field!==canonical);return selected?[...next,canonical]:next}
+
+export const informationGroups=[{name:'Ticket information',help:'Appointment time, services, assigned employees, progress and payment details.',match:(key:string)=>!key.startsWith('customer.')&&!key.startsWith('pet.')&&!['customer','pet','notes','todayNotes'].includes(key)},{name:'Customer information',help:'Owner contact details, account information and preferences from the Customer profile.',match:(key:string)=>key==='customer'||key.startsWith('customer.')},{name:'Pet information',help:'Dog details, grooming notes, health information and preferences from the Pet profile.',match:(key:string)=>['pet','notes','todayNotes'].includes(key)||key.startsWith('pet.')}];
+export const informationLabel=(key:string)=>calendarHoverFields[key].replace(/^(Ticket|Customer|Pet|Service line) — /,'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\bCents\b/g,'($)').replace(/\bPct\b/g,'percent').replace(/\bId\b|\bid\b/g,'ID');
+
+export const canonicalChoice=(key:string)=>key==='pet'?'pet.name':key;
+export function selectedInformation(fields:string[],group:typeof informationGroups[number]){
+ return popupFields(fields).filter(key=>Object.hasOwn(calendarHoverFields,key)&&group.match(key));
+}
+export const defaultPopupBold=['time','ticket.arrivalPriority','customer','pet.name'];

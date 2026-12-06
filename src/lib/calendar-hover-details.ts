@@ -23,11 +23,15 @@ export function buildHoverDetails(ticket:any,fields:string[]):HoverDetail[]{
  const result:HoverDetail[]=[];
  const add=(key:string,v:any,petId?:string,lineId?:string)=>{const value=hoverValue(key,v);if(value)result.push({key,label:friendlyHoverLabel(key),value,petId,lineId});};
  for(const key of popupFields(fields)){if(!Object.hasOwn(calendarHoverFields,key))continue;const [group,field]=key.split('.');
+ if(key==='date'&&ticket.scheduledStart){
+  const start=new Date(ticket.scheduledStart);
+  if(Number.isFinite(+start))add(key,start.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric',timeZone:ticket.appointmentTimezone||'UTC'}));
+ }
  if(group==='ticket')add(key,field==='status'?ticketStatusLabel(ticket):field==='daycareStatus'?ticketDaycareLabel(ticket):field==='arrivalPriority'?(ticket.arrivalPriority||(ticket.arrivalPriorityPending?ticket.localArrivalOrder:null)):ticket[field]);
- if(group==='customer')add(key,field==='phones'?ticket.customer.phones.map((p:any)=>p.number).join(' · '):ticket.customer[field]);
- if(group==='pet')for(const {pet} of ticket.pets)add(key,field==='vipEligible'?petVipStatus(pet).label:field==='vaccinations'?pet.vaccinations.map((v:any)=>v.vaccineName+(v.expiresAt?' ('+hoverValue('date',v.expiresAt)+')':'')).join(', '):pet[field],pet.id);
- if(group==='line')for(const line of ticket.lines)add(key,line[field],line.petId||undefined,line.id);
- if(key==='payments')add(key,ticket.payments.map((p:any)=>p.paymentType+' $'+Number(p.amount).toFixed(2)).join(' · '));
- if(key==='assignments')add(key,[...new Set(ticket.assignments.map((a:any)=>employeeName(a.user)).filter(Boolean))].join(' · '));
+ if(group==='customer'&&field&&ticket.customer)add(key,field==='phones'?(ticket.customer.phones||[]).map((p:any)=>p.number).join(' · '):ticket.customer[field]);
+ if(group==='pet')for(const pet of (ticket.pets||[]).map((item:any)=>item.pet||item))add(key,field==='vipEligible'?petVipStatus(pet).label:field==='vaccinations'?(pet.vaccinations||[]).map((v:any)=>v.vaccineName+(v.expiresAt?' ('+hoverValue('date',v.expiresAt)+')':'')).join(', '):pet[field],pet.id);
+ if(group==='line')for(const line of ticket.lines||[])add(key,line[field],line.petId||undefined,line.id);
+ if(key==='payments')add(key,(ticket.payments||[]).map((p:any)=>p.paymentType+' $'+Number(p.amount).toFixed(2)).join(' · '));
+ if(key==='assignments')add(key,[...new Set((ticket.assignments||[]).map((a:any)=>employeeName(a.user)).filter(Boolean))].join(' · '));
  }return result;
 }

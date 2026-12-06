@@ -23,7 +23,25 @@ test('PIN punches share the manager clock record, preserve the cashier session a
  assert.equal((await post('IN','9999')).status,401);
  approved=false;assert.equal((await post('IN')).status,401);approved=true;
  assert.equal((await post('IN')).status,200);assert.equal((await post('IN')).status,409);
+ assert.equal((await post('BREAK_START')).status,200);assert.equal((await post('BREAK_START')).status,409);
+ assert.equal((await post('BREAK_END')).status,200);assert.equal((await post('BREAK_END')).status,409);
  assert.equal((await post('OUT')).status,200);assert.equal(row.settingKey,'TIME_CLOCK:worker');
  assert.equal(row.value.shifts.length,1);assert.ok(row.value.shifts[0].end);
- assert.deepEqual(audits.map(a=>[a.actorUserId,a.action]),[['worker','TIME_CLOCK_IN'],['worker','TIME_CLOCK_OUT']]);
+ assert.deepEqual(audits.map(a=>[a.actorUserId,a.action]),[['worker','TIME_CLOCK_IN'],['worker','TIME_CLOCK_BREAK_START'],['worker','TIME_CLOCK_BREAK_END'],['worker','TIME_CLOCK_OUT']]);
+});
+
+test('team hours require a fresh verified manager approval and an authorized working employee',async()=>{
+ let session={id:'session',userId:'lead',user:{id:'lead',role:'MANAGER'}};
+ let where,viewerRole='GROOMER';
+ const db={user:{findFirst:async()=>({role:viewerRole}),findMany:async args=>{where=args.where;return []}},location:{findMany:async()=>[]},tenantSetting:{findMany:async()=>[]}};
+ const api=load('app/api/time-clock/route.ts',{
+  'next/server':{NextResponse:{json:(body,opts)=>({body,status:opts?.status||200})}},
+  '@/src/lib/save-time-clock':{},'@/src/lib/db':{db},'@/src/lib/employee-session':{getActiveEmployeeSession:async()=>session},
+  '@/src/lib/request-policy':{withRequestPolicy:fn=>fn,hidePlatformOwners:async()=>true},'@/src/lib/request-location':{},'@/src/lib/time-clock':{emptyClock:()=>({shifts:[]})}
+ });
+ const get=team=>api.GET({method:'GET',nextUrl:new URL('https://shop/api/time-clock'+(team?'?team=1':'')),headers:new Headers(),cookies:{get:()=>({value:'test'})}});
+ assert.equal((await get(false)).status,200);assert.equal(where.id,'lead');
+ assert.equal((await get(true)).status,403);
+ session.approvedAction=true;assert.equal((await get(true)).status,200);assert.equal(where.id,undefined);
+ session.userId='cashier';assert.equal((await get(true)).status,403);
 });

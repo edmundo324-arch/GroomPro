@@ -1,9 +1,11 @@
+import {appointmentDetailValue} from './appointment-display';
 import {popupFields} from './calendar-popup-layout';
 import {appointmentServiceType,presentationKey} from './calendar-presentation';
 
-export function appointmentSummaryTicket(ticket:any,timezone?:string){
+export function appointmentSummaryTicket(ticket:any,timezone?:string,fields:string[]=[]){
  const name=(user:any)=>user?{displayName:user.displayName,firstName:user.firstName,lastName:user.lastName}:null;
  return {
+  displayValues:Object.fromEntries(fields.map(key=>[key,appointmentDetailValue({...ticket,appointmentTimezone:timezone},key)])),
   id:ticket.id,orderNumber:ticket.orderNumber,status:ticket.status,displayStatus:ticket.displayStatus,bookingDecision:ticket.bookingDecision,
   scheduledStart:ticket.scheduledStart,arrivalPriority:ticket.arrivalPriority,durationMin:ticket.durationMin,checkedInAt:ticket.checkedInAt,pickupAt:ticket.pickupAt,
   previewStage:presentationKey(ticket),presentationCategory:appointmentServiceType(ticket),

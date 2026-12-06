@@ -94,7 +94,7 @@ async function signIn(request: NextRequest) {
   const restriction=await platformRestriction(tenantId,user.id);
   if(restriction&&!isPlatformRole(user.role))return NextResponse.json({error:restriction},{status:403});
   if(body.mode==='QUICK_CLOCK'){
-    if(body.action!=='IN'&&body.action!=='OUT')return NextResponse.json({error:'Choose Clock In or Clock Out.'},{status:400});
+    if(body.action!=='IN'&&body.action!=='OUT'&&body.action!=='BREAK_START'&&body.action!=='BREAK_END')return NextResponse.json({error:'Choose Clock In, Start Break, End Break, or Clock Out.'},{status:400});
     const {recordQuickPunch}=await import('@/src/lib/quick-punch');
     return recordQuickPunch(request,tenantId,user,body.action);
   }

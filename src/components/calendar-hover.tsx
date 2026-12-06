@@ -1,4 +1,7 @@
 "use client";
+import {Fragment} from 'react';
+import {informationGroups,selectedInformation,informationLabel,defaultPopupBold} from '../lib/calendar-hover-fields';
+import {appointmentDetailValue} from '../lib/appointment-display';
 import {popupPosition} from '../lib/calendar-interaction';
 import {DismissButton} from './dismiss-button';
 import {useLayoutEffect,useRef} from 'react';
@@ -8,7 +11,7 @@ import {popupFields} from '../lib/calendar-popup-layout';
 import {petVipStatus} from '../lib/pet-vip-status';
 import {PetTint} from './family-pet-color';
 import {PetVipBadge} from './pet-vip-badge';
-export function CalendarHover({hover,fields,labels,details,onEnter,onLeave,onOpen,onClose,arrivalPosition='TIME'}:{onEnter?:()=>void;onLeave?:()=>void;onOpen?:()=>void;onClose?:()=>void;hover:any;fields:string[];labels?:boolean;arrivalPosition?:string;details:HoverDetail[]}){
+export function CalendarHover({hover,fields,labels,bold,details,onEnter,onLeave,onOpen,onClose,arrivalPosition='TIME'}:{onEnter?:()=>void;onLeave?:()=>void;onOpen?:()=>void;onClose?:()=>void;hover:any;fields:string[];labels?:boolean;bold?:string[]|null;arrivalPosition?:string;details:HoverDetail[]}){
  const ref=useRef<HTMLElement>(null);
  useLayoutEffect(()=>{
   const popup=ref.current,anchor=hover.anchor as HTMLElement|undefined;
@@ -44,9 +47,49 @@ export function CalendarHover({hover,fields,labels,details,onEnter,onLeave,onOpe
  const t=hover.ticket;
  const arrival=selected.has('ticket.arrivalPriority')?(t.arrivalPriority||(t.arrivalPriorityPending?t.localArrivalOrder:null)||details.find(d=>d.key==='ticket.arrivalPriority')?.value):null;
  const showArrivalAtTime=arrivalPosition!=='DETAILS'&&Number(arrival)>0;
+ function orderedInformation(){
+  const emphasis=new Set(bold??defaultPopupBold);
+  const renderField=(key:string,pet?:any)=>{
+   let content:React.ReactNode;
+   const matches=details.filter(detail=>detail.key===key&&(!pet||detail.petId===pet.id));
+   if(key==='pet.vipEligible'&&hover.showVip===false)return null;
+   if(pet&&key==='pet.name')content=<PetTint area="calendar" id={pet.id}>{pet.name}</PetTint>;
+   else if(pet&&key==='pet.vipEligible')content=<PetVipBadge label={matches[0]?.value||petVipStatus(pet).label}/>;
+   else if(key==='package'){
+    const pets=t.pets||[];
+    const services=(lines:any[])=>packageSummaries(lines).map(s=>s.name+' $'+(s.totalCents/100).toFixed(2)).join(' · ');
+    content=pets.length>1?[...pets.map(({pet}:any)=>{
+     const value=services((t.lines||[]).filter((line:any)=>line.petId===pet?.id));
+     return value?pet.name+': '+value:'';
+    }),services((t.lines||[]).filter((line:any)=>!line.petId))].filter(Boolean).join(' · '):services(t.lines||[]);
+   }
+   else if(key==='ticket.arrivalPriority')content=Number(arrival)>0?'Order '+arrival:'';
+   else content=matches.map(detail=>detail.value).join(' · ')||appointmentDetailValue(pet?{...t,pets:[{pet}]}:t,key);
+   if(!content)return null;
+   return <span key={key} data-popup-field={key} style={{fontWeight:emphasis.has(key)?700:400}}>{labels&&informationLabel(key==='pet.name'?'pet':key)+': '}{content}</span>;
+  };
+  return informationGroups.map(group=>{
+   const keys=selectedInformation(chosen,group);
+   if(!keys.length)return null;
+   if(group.match('pet.name'))return (t.pets||[]).map(({pet}:any)=>{
+    if(!pet)return null;
+    const seenNotes=new Set<string>();
+    return <section key={pet.id}><div className="gp-hover-facts">{keys.map(key=>{
+     if(['todayNotes','pet.notes','notes'].includes(key)){
+      const note=appointmentDetailValue({...t,pets:[{pet}]},key).trim().replace(/\s+/g,' ').toLowerCase();
+      if(note&&seenNotes.has(note))return null;
+      seenNotes.add(note);
+     }
+     return renderField(key,pet);
+    })}</div></section>;
+   });
+   const beside=showArrivalAtTime&&keys.includes('time');
+   return <div key={group.name} className="gp-hover-facts">{keys.map(key=>key==='ticket.arrivalPriority'&&beside?null:<Fragment key={key}>{renderField(key)}{key==='time'&&beside&&renderField('ticket.arrivalPriority')}</Fragment>)}</div>;
+  });
+ }
  const primary=new Set(['pet.name','pet.weightLbs','pet.breed','pet.vipEligible','pet.notes','pet.groomingNotes']);
  return <aside ref={ref} onPointerEnter={onEnter} onPointerLeave={e=>{if(e.pointerType==='mouse')onLeave?.()}} role={hover.touch?"dialog":"tooltip"} aria-label={hover.touch?"Appointment preview":undefined} className="gp-appointment-hover gp-human-hover" style={{pointerEvents:onEnter||hover.touch?"auto":undefined,left:hover.x,top:hover.y,width:hover.width,maxWidth:hover.width}}>
- <header>{hover.touch&&<div className="gp-touch-preview-actions"><button type="button" className="gp-btn" onClick={onOpen}>Open</button><DismissButton label="Close appointment preview" onClick={onClose}/></div>}{(selected.has('time')||showArrivalAtTime)&&<div className="gp-hover-time-row">{selected.has('time')&&<strong className="gp-hover-time">{t.scheduledStart?new Date(t.scheduledStart).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',...(t.appointmentTimezone?{timeZone:t.appointmentTimezone}:{})}):'Unscheduled'}</strong>}{showArrivalAtTime&&<strong className="gp-hover-time">Order {arrival}</strong>}</div>}{selected.has('customer')&&t.customer&&<strong>{[t.customer.firstName,t.customer.lastName].filter(Boolean).join(' ')}</strong>}<div className="gp-hover-facts">{show(details.filter(d=>d.key.startsWith('customer.')&&d.key!=='customer.vipStatus'),selected.has('customer')?['customer.firstName','customer.lastName']:[])}</div><div className="gp-hover-facts">{show(details.filter(d=>!d.petId&&!d.lineId&&!d.key.startsWith('customer.')),showArrivalAtTime?['ticket.arrivalPriority']:[])}</div></header>
+ <header>{hover.touch&&<div className="gp-touch-preview-actions"><button type="button" className="gp-btn" onClick={onOpen}>Open</button><DismissButton label="Close appointment preview" onClick={onClose}/></div>}</header>{bold||selected.has('date')?orderedInformation():<><header>{(selected.has('time')||showArrivalAtTime)&&<div className="gp-hover-time-row">{selected.has('time')&&<strong className="gp-hover-time">{t.scheduledStart?new Date(t.scheduledStart).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',...(t.appointmentTimezone?{timeZone:t.appointmentTimezone}:{})}):'Unscheduled'}</strong>}{showArrivalAtTime&&<strong className="gp-hover-time">Order {arrival}</strong>}</div>}{selected.has('customer')&&t.customer&&<strong>{[t.customer.firstName,t.customer.lastName].filter(Boolean).join(' ')}</strong>}<div className="gp-hover-facts">{show(details.filter(d=>d.key.startsWith('customer.')&&d.key!=='customer.vipStatus'),selected.has('customer')?['customer.firstName','customer.lastName']:[])}</div><div className="gp-hover-facts">{show(details.filter(d=>!d.petId&&!d.lineId&&!d.key.startsWith('customer.')),showArrivalAtTime?['ticket.arrivalPriority']:[])}</div></header>
  {(t.pets||[]).map(({pet}:any,i:number)=>{
   if(!pet)return null;
   const petDetails=details.filter(d=>d.petId===pet.id&&!d.lineId);
@@ -77,5 +120,5 @@ export function CalendarHover({hover,fields,labels,details,onEnter,onLeave,onOpe
   </section>;
  })}
  {details.some(d=>d.lineId&&!d.petId)&&<section><div className="gp-hover-facts">{show(details.filter(d=>d.lineId&&!d.petId))}</div></section>}
- </aside>;
+ </>}</aside>;
 }

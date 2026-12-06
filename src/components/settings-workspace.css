@@ -64,15 +64,27 @@
 .gp-appearance-selection>div{display:flex;gap:8px;flex-wrap:wrap}.gp-appearance-selection label{flex:1;min-width:110px}.gp-appearance-selection select{width:100%;min-width:0}
 .gp-settings-sections.is-narrow .gp-appearance-pair{grid-template-columns:minmax(0,1fr)}
 
-/* Calendar preview is the actual full-size popup, never a scrolling thumbnail. */
-.gp-settings-section-panel[data-settings-panel=popup] .gp-preview-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
-.gp-settings-section-panel[data-settings-panel=popup] [data-settings-scroll]{grid-row:1!important;grid-column:1}
-.gp-settings-section-panel[data-settings-panel=popup] .gp-full-popup-anchor{position:static!important;height:0!important;max-height:none!important;min-height:0;grid-row:1!important;grid-column:1;align-self:start;justify-self:end;padding:0!important;pointer-events:none}
-.gp-settings-sections .gp-movable-preview.gp-full-popup-preview{position:fixed;top:calc(var(--gp-topbar-height,64px) + 100px);right:24px;width:344px!important;max-width:calc(100vw - 16px)!important;max-height:none!important;height:auto!important;overflow:visible;pointer-events:auto;z-index:1200}
-.gp-settings-sections .gp-full-popup-preview>.gp-preview-content{flex:none;overflow:visible;max-height:none;height:auto;padding:11px}
-.gp-settings-sections .gp-full-popup-preview .gp-popup-preview,.gp-settings-sections .gp-full-popup-preview .gp-appointment-hover{overflow:visible;max-height:none;height:auto}
-.gp-settings-sections .gp-full-popup-preview .gp-appointment-hover{box-shadow:0 5px 20px #0003}
-@media(max-width:600px){.gp-settings-sections .gp-movable-preview.gp-full-popup-preview{right:8px}}
+/* Reserve 60% for the three field groups and the remaining space for the live preview. */
+.gp-settings-section-panel[data-settings-panel=popup] {container-type:inline-size}
+.gp-settings-sections .gp-settings-section-panel[data-settings-panel=popup] .gp-preview-layout {
+ grid-template-columns:minmax(0,3fr) minmax(0,2fr);
+}
+.gp-settings-section-panel[data-settings-panel=popup] .gp-hover-group {overflow-wrap:anywhere}
+.gp-settings-section-panel[data-settings-panel=popup] .gp-full-popup-anchor {width:100%;justify-self:start}
+.gp-settings-sections .gp-movable-preview.gp-full-popup-preview {width:100%;max-width:100%;overflow:hidden}
+.gp-settings-sections .gp-full-popup-preview[style] {width:344px;max-width:calc(100vw - 16px);max-height:85dvh;z-index:1200}
+.gp-settings-sections .gp-full-popup-preview>.gp-preview-content {padding:11px}
+.gp-settings-sections .gp-full-popup-preview .gp-appointment-hover {box-shadow:0 5px 20px #0003}
+@container (min-width:900px) {
+ .gp-settings-section-panel[data-settings-panel=popup] .gp-hover-groups {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:899px) {
+ .gp-settings-sections .gp-settings-section-panel[data-settings-panel=popup] .gp-preview-layout {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .gp-settings-section-panel[data-settings-panel=popup] .gp-preview-layout>.gp-full-popup-anchor {grid-area:1/1;height:auto;max-height:24dvh}
+ .gp-settings-section-panel[data-settings-panel=popup] [data-settings-scroll] {grid-area:2/1}
+ .gp-settings-section-panel[data-settings-panel=popup] .gp-full-popup-anchor .gp-full-popup-preview:not([style]) {max-height:24dvh}
+}
+
 
 .gp-settings-finder{position:relative;z-index:30;flex:none;width:min(100%,680px);margin:0 0 6px}
 .gp-settings-finder-input{display:flex;align-items:center;gap:8px;border:1px solid #bdc8d1;border-radius:6px;background:white;padding:0 10px}
@@ -112,3 +124,39 @@
 .gp-settings-section-panel:is([data-settings-panel=communications],[data-settings-panel=rewards])>.gp-settings-card{box-sizing:border-box;display:flex;flex-direction:column;height:100%;min-height:0;margin:0}
 .gp-settings-section-panel>.gp-settings-card>.gp-settings-sections{height:auto;min-height:0}
 .gp-settings-section-panel{overscroll-behavior-y:auto}
+
+/* Keep the workflow actions in view while the popup choices scroll. */
+.gp-settings-workspace:has([data-settings-panel=popup]:not([hidden])) {
+ height:calc(100dvh - var(--gp-topbar-height,64px) - 18px);
+}
+.gp-workflow-actions {position:sticky;bottom:0}
+.gp-popup-group-filters {display:flex;gap:3px;margin-top:5px}
+.gp-popup-group-filters button {font:inherit;font-size:.85em;padding:3px 8px;color:#19374e;border:1px solid #bdc8d1;border-radius:4px;background:white}
+.gp-popup-group-filters button[aria-pressed=true] {color:white;background:#19374e;border-color:#19374e}
+.gp-popup-detail-order ol {width:clamp(min(100%,18rem),40%,100%)}
+.gp-popup-detail-order li:nth-child(odd) {background:#eef5fa}
+.gp-popup-detail-order li:nth-child(even) {background:#f5faf1}
+.gp-popup-order-grip {display:grid;place-items:center;align-self:stretch;min-width:3ch;flex:none;touch-action:auto}
+
+/* Scroll the entire presentation, including the details above the color editor. */
+.gp-settings-section-panel[data-settings-panel=appearance] .gp-appearance-scroll {flex:1;min-height:0;container-type:inline-size}
+.gp-settings-sections .gp-settings-section-panel[data-settings-panel=appearance] .gp-appearance-scroll .gp-preview-layout {height:auto;overflow:visible;grid-template-rows:auto}
+.gp-appearance-scroll .gp-appointment-field-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;grid-column:1/-1}
+.gp-appearance-scroll .gp-appointment-field-choices fieldset {min-width:0;margin:0}
+.gp-appearance-scroll .gp-appointment-details-grid {grid-template-columns:minmax(0,27rem) minmax(0,1fr);gap:14px}
+.gp-appearance-scroll .gp-appointment-field-row {gap:6px}
+@container (max-width:680px) {
+ .gp-appearance-scroll .gp-appointment-details-grid {grid-template-columns:minmax(0,1fr)}
+ .gp-appearance-scroll .gp-appointment-field-choices {grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+ .gp-appearance-scroll .gp-arranged-preview {grid-row:2}
+}
+
+@container (min-width:900px) {
+ .gp-appearance-scroll .gp-appointment-details-grid {grid-template-columns:minmax(0,3fr) minmax(0,2fr);column-gap:12px}
+ .gp-appearance-scroll .gp-appointment-field-choices {grid-column:1;gap:14px}
+ .gp-appearance-scroll .gp-arranged-preview {grid-column:2;grid-row:1/span 2;min-width:0}
+ .gp-appearance-scroll .gp-appointment-arrange {width:clamp(min(100%,24rem),40%,100%)}
+}
+
+.gp-appearance-scroll .gp-appointment-field-choices{display:block}
+@container (min-width:900px){.gp-appointment-field-choices .gp-hover-groups{grid-template-columns:repeat(3,minmax(0,1fr))}}

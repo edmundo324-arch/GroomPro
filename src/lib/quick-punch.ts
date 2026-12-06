@@ -6,7 +6,7 @@ import {requestLocation} from './request-location';
 import {saveTimeClock} from './save-time-clock';
 import type {User} from '@prisma/client';
 
-export async function recordQuickPunch(request:NextRequest,tenantId:string,user:User,action:'IN'|'OUT'){
+export async function recordQuickPunch(request:NextRequest,tenantId:string,user:User,action:'IN'|'OUT'|'BREAK_START'|'BREAK_END'){
  if(!isPlatformRole(user.role)){
   const allowed=await isFeatureEnabled(tenantId,'CALENDAR');
   const permission=await db.rolePermission.findUnique({where:{tenantId_role_permissionCode:{tenantId,role:user.role,permissionCode:'CREATE'}}});
@@ -21,7 +21,7 @@ export async function recordQuickPunch(request:NextRequest,tenantId:string,user:
  try{
   await saveTimeClock(tenantId,user.id,user.id,locationId,{action},at,false,true);
  }catch(error){
-  if(error instanceof Error && /^(You are already clocked in|Clock in before|Clock-in must be after|This time is before)/.test(error.message))return NextResponse.json({error:error.message},{status:409});
+  if(error instanceof Error && /^(You are already clocked in|Clock in before|Clock-in must be after|This time is before|Your break is already started|There is no open break)/.test(error.message))return NextResponse.json({error:error.message},{status:409});
   throw error;
  }
  return NextResponse.json({name:user.displayName||user.firstName,action,at});

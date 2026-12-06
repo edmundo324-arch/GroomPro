@@ -1,4 +1,5 @@
 'use client';
+import './time-clock.css';
 import {useRef,useState} from 'react';
 import {helpfulError} from '../lib/human-communication';
 import {createPortal} from 'react-dom';
@@ -8,7 +9,7 @@ export function QuickClock({locationId,onClose}:{locationId?:string;onClose:()=>
  const [pin,setPin]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const [shops,setShops]=useState<{id:string;name:string}[]>([]),[shop,setShop]=useState(locationId||'');
  const pending=useRef(false);
- async function punch(action:'IN'|'OUT'){
+ async function punch(action:'IN'|'OUT'|'BREAK_START'|'BREAK_END'){
   if(pending.current)return;
   if(!/^\d{3,10}$/.test(pin)){setMessage('Enter your 3–10 digit employee PIN.');return;}
   pending.current=true;setBusy(true);setMessage('');
@@ -19,15 +20,15 @@ export function QuickClock({locationId,onClose}:{locationId?:string;onClose:()=>
    if(Array.isArray(result.locations))setShops(result.locations);
    if(!response.ok||!result.at)throw Error(result.error||'Check your time record before trying again.');
    window.dispatchEvent(new Event('groompro:time-clock-changed'));
-   setMessage(result.name+' clocked '+(action==='IN'?'in':'out')+' at '+new Date(result.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.');
+   setMessage(result.name+' '+({IN:'clocked in',OUT:'clocked out',BREAK_START:'started break',BREAK_END:'ended break'}[action])+' at '+new Date(result.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.');
   }catch(error){setMessage(error instanceof Error && !(error instanceof SyntaxError)?error.message:'Check the connection and your time record before trying again.');}
   finally{setPin('');setBusy(false);pending.current=false;}
  }
- return createPortal(<FloatingEditorWindow windowKey="quick-clock" title="Clock In/Out" initialSize={{width:390,height:235}} onClose={onClose} closeDisabled={busy}>
+ return createPortal(<FloatingEditorWindow windowKey="quick-clock" title="Clock In/Out" initialSize={{width:450,height:260}} onClose={onClose} closeDisabled={busy}>
   <div style={{padding:16,color:'var(--text, #172d40)'}}>
    {shops.length>0&&<label>Shop Location <select value={shop} onChange={e=>setShop(e.target.value)}><option value="">Choose Location</option>{shops.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></label>}
    <label>Employee PIN <input autoFocus type="password" inputMode="numeric" autoComplete="off" maxLength={10} value={pin} disabled={busy} onChange={e=>{setPin(e.target.value);setMessage('')}}/></label>
-   <p><button type="button" disabled={busy} onClick={()=>punch('IN')}>Clock In</button> <button type="button" disabled={busy} onClick={()=>punch('OUT')}>Clock Out</button></p>
+   <div className="gp-actions gp-clock-buttons">{(['IN','BREAK_START','BREAK_END','OUT'] as const).map((action,index)=><button type="button" className="gp-btn" key={action} disabled={busy} onClick={()=>punch(action)}>{['Clock In','Start Break','End Break','Clock Out'][index]}</button>)}</div>
    <div role="status">{helpfulError(message)}</div>
   </div>
  </FloatingEditorWindow>,document.body);

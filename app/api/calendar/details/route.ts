@@ -22,7 +22,7 @@ async function handlePolicyGET(r:NextRequest){
   db.location.findFirst({where:{id:locationId,tenantId},select:{timezone:true}}),
  ]);
  const full=attendingPets({...withMemberships,pets:withMemberships.pets.map((entry:any)=>({...entry,pet:{...entry.pet,todaysGroomingNotes:groomingSummary(notes.find(note=>note.petId===entry.pet.id)?.instructions)}}))});
- const details=buildHoverDetails(full,fields);
+ const details=buildHoverDetails({...full,appointmentTimezone:location?.timezone},fields);
  return NextResponse.json({showVip,details,ticket:appointmentPreviewTicket(full,fields,location?.timezone)},{headers:{'Cache-Control':'no-store'}});
 }
 

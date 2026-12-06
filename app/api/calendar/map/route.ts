@@ -1,3 +1,5 @@
+import {appointmentDisplay} from '@/src/lib/appointment-display';
+import {selectedColumns} from '@/src/lib/appointment-display-columns';
 import {customerStates} from '@/src/lib/appointment-customer-state';
 import {appointmentStyle} from '@/src/lib/calendar-presentation';
 import {employeeAppearance} from '@/src/lib/appearance-settings';
@@ -57,13 +59,16 @@ async function mapAppointments(request: NextRequest) {
     const ticketId = (row.value as { ticketId?: string } | null)?.ticketId;
     return typeof ticketId === 'string' ? [ticketId] : [];
   });
+  const appearance=await employeeAppearance(tenantId,session.user);
+  const fields=appointmentDisplay(appearance).fields.map(field=>field.key);
   const tickets = await db.ticket.findMany({
     where: { tenantId, locationId: location.id, status: { notIn: ['CANCELLED', 'NO_SHOW'] },
       OR: [{ scheduledStart: { gte: start, lt: end } }, { id: { in: indexedIds } }] },
     include: {
+      payments:fields.includes('payments')?{select:{paymentType:true,amount:true}}:false,
       assignments: { select: { role: true, userId: true, user:{select:{displayName:true,firstName:true,lastName:true}} } }, lines: {include:{assignedUser:{select:{displayName:true,firstName:true,lastName:true}}}},
-      pets: { select: { pet: { select: { id: true, name: true,breed:true,weightLbs:true } } } },
-      customer: { select: { firstName: true, lastName: true, address1: true, address2: true, city: true, state: true, postalCode: true } }
+      pets: { select: { pet: { select: { ...selectedColumns(fields,'pet'),groomingNotes:fields.includes('notes'),id: true, name: true,breed:true,weightLbs:true } } } },
+      customer: { select: { ...selectedColumns(fields,'customer'),firstName: true, lastName: true, address1: true, address2: true, city: true, state: true, postalCode: true } }
     }
   });
   const rows = await db.tenantSetting.findMany({
@@ -73,7 +78,7 @@ async function mapAppointments(request: NextRequest) {
   const settings = new Map(rows.map(row => [row.settingKey, row.value]));
   const canSeeAll = allowedAll.includes(role);
   const all = canSeeAll && params.get('scope') !== 'mine';
-  const [presented,appearance]=await Promise.all([customerStates(tenantId,tickets),employeeAppearance(tenantId,session.user)]);
+  const presented=await customerStates(tenantId,tickets);
   const appointments = presented.flatMap(ticket => {
     const ticketPlans = settings.get(plannedSettingKey(ticket.id)) as { items?: any[] } | undefined;
     const full = { ...ticket, plannedAssignments: ticketPlans?.items || [], lineStarts: (settings.get(lineStartsKey(ticket.id)) || {}) as Record<string, string> };
@@ -93,7 +98,7 @@ async function mapAppointments(request: NextRequest) {
     if (!days.size) days.set(zonedParts(visible.scheduledStart, timezone).date, []);
     return [...days].map(([day, group]) => ({
       day, id: visible.id, orderNumber: visible.orderNumber, scheduledStart: group[0]?.start || visible.scheduledStart,
-      customer: [c.firstName, c.lastName].filter(Boolean).join(' '), pets: group.map(visit => visit.name), address: address(c), appearance:appointmentStyle(full,appearance),appointment:appointmentSummaryTicket(full,timezone),
+      customer: [c.firstName, c.lastName].filter(Boolean).join(' '), pets: group.map(visit => visit.name), address: address(c), appearance:appointmentStyle(full,appearance),appointment:appointmentSummaryTicket(visible,timezone,fields),
     }));
   }).sort((a, b) => +a.scheduledStart - +b.scheduledStart);
   const driverKey = routeKey(locationId, id);

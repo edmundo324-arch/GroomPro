@@ -46,3 +46,26 @@ test('Rebook history preview opens immediately with an incomplete cached ticket'
  assert.match(html,/Buddy/);
  assert.match(html,/gp-hover-time/);
 });
+
+test('both editors accept the shared catalog and keep five ticket fields, order and bold through a settings round trip',()=>{
+ const {calendarHoverChoices,informationGroups,canonicalChoice,selectedInformation}=require('../src/lib/calendar-hover-fields.ts');
+ const {appointmentDisplay,appointmentDisplayFields}=require('../src/lib/appointment-display.ts');
+ const {validateWorkflow}=require('../src/lib/workflow-settings.ts');
+ const {PopupDetailOrder}=require('../src/components/popup-detail-order.tsx');
+ const choices=calendarHoverChoices.map(canonicalChoice);
+ for(const key of choices)assert.ok(Object.hasOwn(appointmentDisplayFields,key),key);
+ const ticket=['payments','time','line.packageName','package','assignments'];
+ const popup=[...ticket,'customer','customer.loyaltyPoints','pet.name','pet.breed'];
+ const card=[...popup].reverse().map((key,index)=>({key,row:0,bold:index===0}));
+ const saved=validateWorkflow(JSON.parse(JSON.stringify(validateWorkflow({...require('../src/lib/workflow-defaults.ts').workflowDefaults,appointmentDisplay:{fields:card},hoverFields:popup,hoverBold:['payments']}))));
+ assert.deepEqual(appointmentDisplay(saved).fields,card);
+ assert.deepEqual(saved.hoverFields,popup);
+ assert.deepEqual(saved.hoverBold,['payments']);
+ assert.deepEqual(informationGroups.map(group=>selectedInformation(saved.hoverFields,group).length),[5,2,2]);
+ const order=renderToStaticMarkup(React.createElement(PopupDetailOrder,{fields:popup,bold:saved.hoverBold,onChange:()=>{},onBold:()=>{}}));
+ assert.equal((order.match(/<li /g)||[]).length,popup.length);
+ const data={...sample,payments:[{paymentType:'Cash',amount:10}],lines:[{...sample.lines[0],packageName:'Sample package'}]};
+ const html=renderToStaticMarkup(React.createElement(CalendarHover,{hover:{ticket:data,x:0,y:0,width:320},fields:popup,bold:saved.hoverBold,details:buildHoverDetails(data,popup)}));
+ inOrder(html,ticket.map(key=>'data-popup-field="'+key+'"'));
+ assert.match(html,/data-popup-field="payments" style="font-weight:700"/);
+});

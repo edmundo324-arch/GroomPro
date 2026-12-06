@@ -427,6 +427,12 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
 
 export function offlineReadRecords(state: OfflineRecords, url: URL) {
   const { pathname: path, searchParams: params } = url;
+  if(path==='/api/time-clock'){
+   if(params.has('team'))throw Error('Connect to the shop to review team time records.');
+   const saved=state.lookups[path];if(!saved)return;
+   const id=saved.employeeId;
+   return {...saved,canManage:false,employees:(saved.employees||[]).filter((e:any)=>e.id===id),clocks:{[id]:saved.clocks?.[id]}};
+  }
   if(path==='/api/employee-schedules'||path==='/api/schedule-overrides'){
    const data=state.lookups['/api/offline/schedules'];if(!data)throw Error('Schedules have not been prepared on this device.');
    if(path==='/api/employee-schedules')return {schedules:data.schedules,locations:data.locations||[],employeeLocations:data.employeeLocations||{}};

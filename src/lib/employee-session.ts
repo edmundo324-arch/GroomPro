@@ -56,7 +56,7 @@ async function verifyEmployeeSession(tenantId:string,sessionId:string){
     if(!manager)return null;
     const used=await db.actionApproval.updateMany({where:{id:approval.id,consumedAt:null},data:{consumedAt:now}});
     if(!used.count)return null;
-    return {...session,user:manager};
+    return {...session,user:manager,approvedAction:true};
   }
   const method=requestHeaders.get('x-groompro-method')||'GET';
   if(settings.securityMode==='PER_ACTION'&&!['GET','HEAD','OPTIONS'].includes(method)){const claim=await db.employeeSession.updateMany({where:{id:sessionId,tenantId,endedAt:null,actionUsedAt:null},data:{actionUsedAt:now,lastActiveAt:now}});if(!claim.count)return null;}

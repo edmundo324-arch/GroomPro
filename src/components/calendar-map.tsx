@@ -143,6 +143,6 @@ export function CalendarMap({ date, throughDate = date, onOpen }: { date: string
         <div className="gp-actions"><button type="button" className="gp-btn" onClick={() => {preview.hide();onOpen(stop.id)}}>Open #{stop.orderNumber}</button>{stop.address && <a className="gp-btn" href={directions([data.origin, stop.address].filter(Boolean))} target="_blank" rel="noreferrer">Directions</a>}</div>
       </div>)}
     </>}
-    {preview.hover&&createPortal(<CalendarHover hover={preview.hover} fields={presentation?.hoverFields||[]} labels={presentation?.hoverLabels} arrivalPosition={presentation?.hoverArrivalPosition} details={preview.details}/>,document.body)}
+    {preview.hover&&createPortal(<CalendarHover hover={preview.hover} fields={presentation?.hoverFields||[]} labels={presentation?.hoverLabels} bold={presentation?.hoverBold} arrivalPosition={presentation?.hoverArrivalPosition} details={preview.details}/>,document.body)}
   </section>;
 }

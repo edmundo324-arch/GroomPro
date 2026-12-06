@@ -20,13 +20,13 @@ async function main(){let port;for(let i=0;i<100;i++){try{port=fs.readFileSync(p
  const box=await rect('[role=dialog]');
  const capture=await send('Page.captureScreenshot',{format:'png',clip:{x:box.left,y:box.top,width:box.width,height:box.height,scale:1}});
  fs.writeFileSync(path.join(root,'public/testing-guide/quick-clock.png'),Buffer.from(capture.data,'base64'));
- for(const [caption,action] of [['Clock In','IN'],['Clock Out','OUT']]){
+ for(const [caption,action] of [['Clock In','IN'],['Start Break','BREAK_START'],['End Break','BREAK_END'],['Clock Out','OUT']]){
   if(action==='IN')assert.equal(await evaluate("document.activeElement===document.querySelector('input[type=password]')"),true);
   else await evaluate("document.querySelector('input').focus()");
   await send('Input.insertText',{text:'1234'});
   await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==="+JSON.stringify(caption)+").click()");
   await wait("window.lastPunch==="+JSON.stringify(action)+" && document.querySelector('input').value===''");
-  assert.match(await evaluate("document.querySelector('[role=status]').textContent"),/Maya clocked/);
+  assert.match(await evaluate("document.querySelector('[role=status]').textContent"),/Maya (clocked|started break|ended break)/);
  }
- assert.equal(errors.length,0,JSON.stringify(errors));console.log('PASS: Quick Clock PIN and both punch buttons');}
+ assert.equal(errors.length,0,JSON.stringify(errors));console.log('PASS: Quick Clock PIN and all four punch buttons');}
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{socket?.close();chrome.kill()});

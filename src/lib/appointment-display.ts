@@ -1,7 +1,10 @@
+import {calendarHoverChoices,informationLabel,canonicalChoice} from './calendar-hover-fields';
+import {buildHoverDetails} from './calendar-hover-details';
 import {employeeName} from './employee-name';
 import {ticketStatusLabel} from './ticket-status-label';
 
 export const appointmentDisplayFields:Record<string,string>={
+ ...Object.fromEntries(calendarHoverChoices.map(key=>[canonicalChoice(key),informationLabel(key)])),
  'pet.name':'Dog Names',customer:'Customer Name',time:'Scheduled Time','ticket.arrivalPriority':'Arrival Order','ticket.orderNumber':'Ticket Number',package:'Services and Packages',date:'Appointment Date','ticket.status':'Appointment Status','pet.breed':'Breed','pet.weightLbs':'Weight',assignments:'Assigned Employees','ticket.durationMin':'Appointment Length','ticket.checkedInAt':'Checked-In Time','ticket.pickupAt':'Ready for Pick-Up Time',
 };
 export type AppointmentDisplayField={key:string;row:number;bold:boolean};
@@ -23,6 +26,7 @@ function formatDate(ticket:any,value:any,date=false){
  return date?instant.toLocaleDateString(undefined,options):instant.toLocaleTimeString(undefined,options);
 }
 export function appointmentDetailValue(ticket:any,key:string):string{
+ if(typeof ticket.displayValues?.[key]==='string')return ticket.displayValues[key];
  const pets=(ticket.pets||[]).map((entry:any)=>entry.pet||entry),lines=ticket.lines||[];
  const petValues=(read:(pet:any)=>string)=>unique(pets.map((pet:any)=>{const value=read(pet);return value?(pets.length>1?pet.name+': '+value:value):''}));
  switch(key){
@@ -40,6 +44,8 @@ export function appointmentDetailValue(ticket:any,key:string):string{
   case 'ticket.durationMin':return Number(ticket.durationMin)>0?ticket.durationMin+' min':'';
   case 'ticket.checkedInAt':return ticket.checkedInAt?'In @ '+formatDate(ticket,ticket.checkedInAt):'';
   case 'ticket.pickupAt':return ticket.pickupAt?'Ready @ '+formatDate(ticket,ticket.pickupAt):'';
-  default:return '';
+  case 'notes':return petValues(pet=>pet.groomingNotes||'');
+  case 'todayNotes':return petValues(pet=>pet.todaysGroomingNotes||'');
+  default:return unique(buildHoverDetails(ticket,[key]).map(detail=>detail.value));
  }
 }
