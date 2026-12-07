@@ -1,4 +1,5 @@
 "use client";
+// BUSINESS SETTINGS STARTS HERE
 import {CatalogSyncChoice,CatalogSyncSummary,type CatalogSyncScope,type CatalogSyncResult} from './catalog-sync-choice';
 import {SalesTaxSettings} from './sales-tax-settings';
 import {TipDistributionSettings} from './tip-distribution-settings';
@@ -73,4 +74,4 @@ const items=type==="SERVICE"?services:packages;return <section className="gp-set
  {id:'data',label:'Data & integrations',content:<SettingsSections id="settings-data" label="Data and integrations" sections={[{id:'imports',label:'Import & migration',content:<><CustomerImport/><TenantExport/></>},{id:'123pet',label:'123Pet connection',content:<Pet123Settings/>},{id:'library',label:'Starter library',content:<StarterLibrary/>}]}/>},
  {id:'administration',label:'Access & subscription',content:<SettingsSections id="settings-administration" label="Administration" sections={[{id:'access',label:'Platform access',content:<PlatformControls/>},{id:'subscription',label:'Subscription',content:<SubscriptionSettings/>},{id:'devices',label:'Device access',content:<DeviceSettings/>}]}/>}
  ]}/></SettingsSearch></section>}
-
+// BUSINESS SETTINGS ENDS HERE

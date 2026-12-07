@@ -1,3 +1,4 @@
+// REPORT DELIVERY SCHEDULE STARTS HERE
 import {localToInstant,zonedParts} from './operating-hours';
 export const scheduledReportChoices=[{id:'productivity',name:'Productivity Report',prefixes:['Productivity']},{id:'summary',name:'Summary, memberships and referrals',prefixes:['Summary','Current VIP','VIP membership','Referral']},{id:'sales',name:'Sales and reconciliation',prefixes:['Customer deposits','Voided tickets','Recorded refunds','Recorded POS payments','Service sales','Sales','Saved prices','Reconciliation','Merchandise cost']},{id:'employees',name:'Employee time, commissions and tips',prefixes:['Employee','Recorded commissions']},{id:'customers',name:'Customer balances, retention and lifetime sales',prefixes:['Customer','Outstanding','Unpaid','Lifetime','Return visits','Retention','Overdue weeks','Visited in','First-time','Returning visitors','Currently overdue','No completed']},{id:'appointments',name:'Appointments, cancellations and online bookings',prefixes:['Care stages','Appointment','Cancellation','Resumed','Online booking','Unfinished booking']},{id:'inventory',name:'Current inventory',prefixes:['Current inventory']},{id:'prepaid',name:'Prepaid packages and gift cards',prefixes:['Prepaid','Gift']},{id:'messages',name:'Automatic message delivery',prefixes:['Automatic message']}];
 export type ScheduledReportPolicy={enabled:boolean;locationId:string;reports:string[];recipients:string[];frequency:'DAILY'|'WEEKLY'|'MONTHLY';time:string;weekday:number;monthDay:number};
@@ -10,7 +11,7 @@ export function scheduledReportPolicy(input:any):ScheduledReportPolicy{
  return {enabled:input.enabled,locationId:input.locationId,reports:[...new Set<string>(input.reports)],recipients,frequency:input.frequency,time:input.time,weekday:input.weekday,monthDay:input.monthDay};
 }
 export function scheduledReportPeriod(policy:ScheduledReportPolicy,now:Date,timezone:string,enabledAt:string){
- const local=zonedParts(now,timezone),date=local.date,time=new Intl.DateTimeFormat('en-GB',{timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),day=new Date(date+'T12:00:00Z');
+ const local=zonedParts(now,timezone),date=local.date,time=local.time,day=new Date(date+'T12:00:00Z');
  if(time<policy.time||!policy.enabled||date<zonedParts(new Date(enabledAt),timezone).date)return null;
  if(policy.frequency==='WEEKLY'&&day.getUTCDay()!==policy.weekday||policy.frequency==='MONTHLY'&&day.getUTCDate()!==Math.min(policy.monthDay,new Date(Date.UTC(day.getUTCFullYear(),day.getUTCMonth()+1,0)).getUTCDate()))return null;
  const end=new Date(day);end.setUTCDate(end.getUTCDate()-1);const start=new Date(day);
@@ -28,3 +29,4 @@ export function* dueReportPeriods(policy:ScheduledReportPolicy,now:Date,timezone
   const period=scheduledReportPeriod(policy,due,timezone,enabledAt);if(period)yield period;
  }
 }
+// REPORT DELIVERY SCHEDULE ENDS HERE

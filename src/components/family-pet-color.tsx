@@ -52,9 +52,9 @@ function usePetColor(id:string|undefined,area:PetColorArea){
  const slot=id?store?.slots.get(id):undefined;
  return slot===undefined?undefined:appearance.colors[slot];
 }
-export function PetSurface({id,area,children}:{id?:string;area:PetColorArea;children:ReactElement<{style?:CSSProperties}>}){
+export function PetSurface({id,area,variable,children}:{id?:string;area:PetColorArea;variable?:string;children:ReactElement<{style?:CSSProperties}>}){
  const color=usePetColor(id,area);
- return color?cloneElement(children,{style:{...children.props.style,backgroundColor:color,'--gp-family-surface':color} as CSSProperties}):children;
+ return color?cloneElement(children,{style:{...children.props.style,...(variable?{[variable]:color}:{backgroundColor:color,'--gp-family-surface':color})} as CSSProperties}):children;
 }
 export function PetTint({id,area='other',children}:{id?:string;area?:PetColorArea;children:ReactNode}){
  const color=usePetColor(id,area);

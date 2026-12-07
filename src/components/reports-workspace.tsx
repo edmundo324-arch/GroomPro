@@ -1,4 +1,5 @@
 "use client";
+// REPORTS WORKSPACE STARTS HERE
 import {helpfulError} from '../lib/human-communication';
 import {CustomRuleResultsReport} from './custom-rule-results-report';
 import {DepositsReport} from './deposits-report';
@@ -72,3 +73,4 @@ export function ReportsWorkspace({onNewTicket}:{onNewTicket:()=>void}){
 }
 
 function comparisonRows(current:any[]=[],previous:any[]=[]){const key=(r:any)=>r.id||r.name;const prior=new Map(previous.map(r=>[key(r),r]));return [...current.map(r=>({...r,previous:prior.get(key(r))})),...previous.filter(r=>!current.some(c=>key(c)===key(r))).map(r=>({...r,amountCents:0,quantity:0,previous:r}))];}
+// REPORTS WORKSPACE ENDS HERE

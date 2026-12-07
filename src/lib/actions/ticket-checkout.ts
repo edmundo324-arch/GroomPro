@@ -1,3 +1,4 @@
+// TICKET CHECKOUT STARTS HERE
 import {ticketSettledCents} from '@/src/lib/ticket-settlement';
 import {consumeReferralRewards} from '@/src/lib/referral-rewards';
 import {updateRebookingDiscounts,refreshRebookingDiscounts} from '@/src/lib/rebooking-discount-store';
@@ -111,5 +112,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unknown checkout action." }, { status: 400 });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to process checkout." }, { status: 400 }); }
 }
-
-
+// TICKET CHECKOUT ENDS HERE

@@ -1,3 +1,4 @@
+// APPOINTMENT SCHEDULER STARTS HERE
 // GroomPro's native server loop. No browser, external cron, or tenant-managed secret.
 function startAppointmentScheduler({port,token,fetchImpl=fetch,setTimer=setTimeout,clearTimer=clearTimeout,onError=()=>console.error('GroomPro: appointment scheduler could not complete its check; it will check again.')}={}){
  let stopped=false,timer,controller,cursor=null,waitlistCursor=null,messageDone=false,waitlistDone=false,vaccinationCursor=null,vaccinationDone=false,prepaidCursor=null,prepaidDone=false,birthdayCursor=null,birthdayDone=false,customRuleCursor=null,customRuleDone=false,conversationCursor=null,conversationDone=false;
@@ -11,3 +12,4 @@ function startAppointmentScheduler({port,token,fetchImpl=fetch,setTimer=setTimeo
  return ()=>{stopped=true;clearTimer(timer);controller?.abort();};
 }
 module.exports={startAppointmentScheduler};
+// APPOINTMENT SCHEDULER ENDS HERE

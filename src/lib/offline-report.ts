@@ -1,3 +1,4 @@
+// DEVICE REPORTING STARTS HERE
 import type {ReportHistory} from './offline-report-history';
 import {accountChanges,bookingRecovery,customRuleResults,customerSales,giftCardBalances,inventorySnapshot,membershipActivity,messageDeliveryCounts,prepaidBalances,productivityRows,reconcileSales,recordedMembershipPayments,refundReport,soldProductCosts,summarizeCareStages,voidReport} from './report-calculations';
 import {reportSummary} from './report-summary';
@@ -65,3 +66,4 @@ export function offlineShopComparison(histories:ReportHistory[],from:string,thro
  const totals=rows.reduce((sum,r)=>({appointments:sum.appointments+r.appointments,closedTickets:sum.closedTickets+r.closedTickets,salesCents:sum.salesCents+r.salesCents,paymentsCents:sum.paymentsCents+r.paymentsCents}),{appointments:0,closedTickets:0,salesCents:0,paymentsCents:0});
  return {from,through,asOf:histories.map(h=>h.asOf).sort()[0],rows,totals,offlineReport:true,offlinePendingAppointments:pendingCount};
 }
+// DEVICE REPORTING ENDS HERE

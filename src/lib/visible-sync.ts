@@ -1,5 +1,5 @@
 // Refresh a displayed record after reconnect, on return, and while it stays open.
-export function watchVisibleView(refresh: () => Promise<void>) {
+export function watchVisibleView(refresh: () => Promise<void>, {refreshOnFocus=true}={}) {
   let running = false, stopped = false;
   async function run() {
     if (running || stopped || document.hidden || !navigator.onLine) return;
@@ -9,12 +9,12 @@ export function watchVisibleView(refresh: () => Promise<void>) {
   const timer = window.setInterval(run, 10000);
   document.addEventListener('visibilitychange', run);
   window.addEventListener('online', run);
-  window.addEventListener('focus', run);
+  if(refreshOnFocus)window.addEventListener('focus', run);
   return () => {
     stopped = true;
     clearInterval(timer);
     document.removeEventListener('visibilitychange', run);
     window.removeEventListener('online', run);
-    window.removeEventListener('focus', run);
+    if(refreshOnFocus)window.removeEventListener('focus', run);
   };
 }

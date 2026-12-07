@@ -1,3 +1,4 @@
+// CUSTOMER AND APPOINTMENT IMPORT STARTS HERE
 import {sharingKey,sharedLocations,type SharingConfig} from '../customer-sharing-context';
 import {employeeReference} from './appointment-history';
 import {appointmentData,appointmentInclude,insertAppointment} from './appointments';
@@ -143,3 +144,4 @@ used+=await tx.communication.count({where:{ticketId:change.targetId,tenantId}});
  }
  await tx.importJob.update({where:{id:jobId},data:{status:'ROLLED_BACK'}});return {status:'ROLLED_BACK',restored:changes.length};
  },{timeout:240000,maxWait:15000});}
+// CUSTOMER AND APPOINTMENT IMPORT ENDS HERE

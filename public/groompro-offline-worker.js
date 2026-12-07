@@ -1,3 +1,4 @@
+// OFFLINE APPLICATION SHELL STARTS HERE
 const cacheName = 'groompro-app-shell-v1';
 const shellKey = '/__groompro_offline_shell';
 const staticAsset = url => url.origin === self.location.origin &&
@@ -67,3 +68,4 @@ self.addEventListener('fetch', event => {
     }
   })());
 });
+// OFFLINE APPLICATION SHELL ENDS HERE

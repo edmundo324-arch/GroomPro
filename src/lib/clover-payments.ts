@@ -1,3 +1,4 @@
+// CLOVER PAYMENTS STARTS HERE
 import { randomUUID } from "node:crypto";
 import {isTestSite} from './site-deployment';
 
@@ -14,3 +15,4 @@ export async function chargeCloverToken(params:{idempotencyKey?:string;source:st
   if(!response.ok)return {ok:false,message:raw?.message||raw?.error?.message||"Clover declined or could not process the card-on-file charge.",raw};
   return {ok:true,chargeId:raw?.id,raw};
 }
+// CLOVER PAYMENTS ENDS HERE

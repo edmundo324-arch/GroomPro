@@ -1,3 +1,4 @@
+// DATABASE CONNECTION AND REQUEST SCOPE STARTS HERE
 import {scopedClient} from './customer-sharing-query';
 import { PrismaClient } from "@prisma/client";
 import { offlineTransaction } from "./offline-transaction";
@@ -29,3 +30,4 @@ export const db = new Proxy(client, {
     return typeof value === 'function' ? value.bind(owner) : value;
   },
 });
+// DATABASE CONNECTION AND REQUEST SCOPE ENDS HERE

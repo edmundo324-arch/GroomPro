@@ -1,3 +1,4 @@
+// EMPLOYEE COMPENSATION STARTS HERE
 import {isPrepaidPurchaseLine} from './prepaid-lines';
 import {db} from './db';
 import {workflowSettings} from './workflow-settings';
@@ -53,3 +54,4 @@ export async function finalizeTicketCommissions(tx:any,tenantId:string,ticketId:
   await tx.ticketLine.update({where:{id:line.id},data:commission});
  }
 }
+// EMPLOYEE COMPENSATION ENDS HERE

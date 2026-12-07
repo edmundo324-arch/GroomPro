@@ -1,9 +1,10 @@
 'use client';
+// WHITEBOARD DAILY QUOTE STARTS HERE
 import {useEffect,useState} from 'react';
 import {boardDefaults,quoteForDate} from '../lib/board-display';
 export function BoardQuote({settings,scope,zone,visible}:{settings:typeof boardDefaults;scope?:{tenantId:string;locationId:string};zone?:string;visible:boolean}){
  const [date,setDate]=useState('');const quote=quoteForDate(settings,date);
- useEffect(()=>{const tick=()=>setDate(new Intl.DateTimeFormat('en-CA',{timeZone:zone}).format(new Date()));tick();const timer=setInterval(tick,30000);return()=>clearInterval(timer)},[zone]);
+ useEffect(()=>{if(!visible)return;const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:zone});const tick=()=>setDate(formatter.format(new Date()));tick();const timer=setInterval(tick,30000);return()=>clearInterval(timer)},[zone,visible]);
  useEffect(()=>{
   if(!quote||!date||!scope||!visible)return;
   const key='pmi-quote:'+scope.tenantId+':'+scope.locationId+':',entry=key+date+':'+quote;
@@ -26,3 +27,4 @@ export function BoardQuote({settings,scope,zone,visible}:{settings:typeof boardD
  },[scope?.tenantId,scope?.locationId,quote,date,visible]);
  return <div style={{fontWeight:800,overflowWrap:'anywhere'}}>{quote}</div>;
 }
+// WHITEBOARD DAILY QUOTE ENDS HERE

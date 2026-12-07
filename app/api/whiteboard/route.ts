@@ -1,3 +1,4 @@
+// WHITEBOARD DATA STARTS HERE
 import {arrivalDay,arrivalScope,lockArrivalShop,repeatedArrivals} from '@/src/lib/arrival-order';
 import {hidePlatformOwners,withRequestPolicy} from '@/src/lib/request-policy';
 import {petServiceType,petServiceTypesKey} from '@/src/lib/calendar-presentation';
@@ -104,3 +105,4 @@ export const GET=withRequestPolicy(handlePolicyGET, {feature:'WHITEBOARD'});
 export const POST=withRequestPolicy(handlePolicyPOST, {feature:'WHITEBOARD'});
 export const PATCH=withRequestPolicy(handlePolicyPATCH, {feature:'WHITEBOARD'});
 export const PUT=withRequestPolicy(handlePolicyPUT, {feature:'WHITEBOARD'});
+// WHITEBOARD DATA ENDS HERE

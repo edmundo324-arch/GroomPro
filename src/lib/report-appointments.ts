@@ -1,3 +1,5 @@
+// APPOINTMENT REPORT STARTS HERE
+import {zonedParts} from './operating-hours';
 type Count={id:string;name:string;count:number};
 export function appointmentBreakdowns(tickets:any[],employees:any[],timezone:string){
  const names=new Map(employees.map(e=>[e.id,e.displayName||[e.firstName,e.lastName].filter(Boolean).join(' ')]));
@@ -8,8 +10,8 @@ export function appointmentBreakdowns(tickets:any[],employees:any[],timezone:str
   add(groups.statuses,ticket.status,ticket.status.replaceAll('_',' '));
   const start=new Date(ticket.scheduledStart);
   if(!ticket.scheduledStart||!Number.isFinite(+start)){invalidDates++;continue;}
-  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(start).map(p=>[p.type,p.value]));
-  const day=`${parts.year}-${parts.month}-${parts.day}`,hour=parts.hour+':00';add(groups.days,day,day);add(groups.hours,hour,hour);
+  const local=zonedParts(start,timezone);
+  const day=local.date,hour=local.time.slice(0,2)+':00';add(groups.days,day,day);add(groups.hours,hour,hour);
   const services=new Map<string,string>(),assigned=new Set<string>();
   for(const line of ticket.lines||[]){
    if(line.assignedUserId)assigned.add(line.assignedUserId);
@@ -21,3 +23,4 @@ export function appointmentBreakdowns(tickets:any[],employees:any[],timezone:str
  }
  return {total:tickets.length,invalidDates,...Object.fromEntries(Object.entries(groups).map(([key,value])=>[key,[...value.values()].sort((a,b)=>a.name.localeCompare(b.name))]))} as {total:number;invalidDates:number;statuses:Count[];days:Count[];hours:Count[];services:Count[];employees:Count[]};
 }
+// APPOINTMENT REPORT ENDS HERE

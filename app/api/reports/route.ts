@@ -1,3 +1,4 @@
+// BUSINESS REPORTS STARTS HERE
 import {locationComparison} from '@/src/lib/report-location-comparison';
 import {NextRequest,NextResponse} from 'next/server';
 import {db} from '@/src/lib/db';
@@ -22,3 +23,4 @@ async function get(r:NextRequest){
  }catch(e){return NextResponse.json({error:(e as Error).message},{status:400});}
 }
 export const GET=withRequestPolicy(get,{feature:'REPORTS'});
+// BUSINESS REPORTS ENDS HERE

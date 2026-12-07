@@ -1,3 +1,4 @@
+// 123PET INTEGRATION STARTS HERE
 import {NextRequest,NextResponse} from 'next/server';
 import {db} from '@/src/lib/db';
 import {platformSession,isPlatformAdmin} from '@/src/lib/platform-access';
@@ -60,3 +61,4 @@ async function handle(r:NextRequest){
 }
 export const GET=(r:NextRequest)=>requestAuthorization.run(new Map(),()=>handle(r));
 export const POST=(r:NextRequest)=>requestAuthorization.run(new Map(),()=>handle(r));
+// 123PET INTEGRATION ENDS HERE

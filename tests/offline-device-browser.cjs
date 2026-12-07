@@ -61,6 +61,20 @@ const save = async (url, payload, method='POST') => {
   if (!sessionStorage.getItem('offline-reload')) {
     await api.prepareOffline(scope);
     assert((await api.offlineStatus()).ready, 'Offline data did not prepare');
+    const store = require('offline-device-store');
+    const cachedStaff = async () => (await store.readSnapshotAndOutbox(scope)).snapshot.lookups['/api/employees'];
+    assert(await cachedStaff(), 'Prepared staff list missing');
+    const normalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (url, init) => String(url).startsWith('/api/offline/staff?')
+        ? Promise.resolve(new Response('{}', {status:403})) : normalFetch(url, init);
+      await api.prepareOffline(scope);
+      assert(!await cachedStaff(), 'Revoked staff list survived an incomplete refresh');
+    } finally {
+      globalThis.fetch = normalFetch;
+    }
+    await api.prepareOffline(scope);
+    assert(await cachedStaff(), 'Restored staff permission did not refresh the list');
     const {customer} = await save('/api/customers',{firstName:'Fictional',lastName:'Customer',phone:'5555550100'});
     online = false;
     const {pet} = await save('/api/pets',{customerId:customer.id,name:'Fluffy'});
@@ -196,7 +210,7 @@ async function main() {
               return structuredClone(value);
             },
           };
-          vm.runInNewContext(loader + "\nconst store = require('offline-device-store'); Object.assign(store, device, {saveDeviceSnapshot: (scope, data) => device.deviceUpdate(store.snapshotKey(scope), () => data), deviceSnapshotTime: async scope => (await device.deviceRead(store.snapshotKey(scope)))?.fetchedAt});\n" + browser, {
+          vm.runInNewContext(loader + "\nconst store = require('offline-device-store'); Object.assign(store, device, {readSnapshotAndOutbox: async scope => ({snapshot: await device.deviceRead(store.snapshotKey(scope)), queue: await device.deviceRead(store.outboxKey(scope))}), saveDeviceSnapshot: async (scope, data, ids) => { const q = await device.deviceRead(store.outboxKey(scope)); if (ids && (q?.pending.length || JSON.stringify(ids)!==JSON.stringify((q?.confirmed||[]).map(e=>e.command.id)))) return false; await device.deviceUpdate(store.snapshotKey(scope), () => data); if (q && ids) await device.deviceUpdate(store.outboxKey(scope), () => ({...q,confirmed:[]})); return true; }, deviceSnapshotTime: async scope => (await device.deviceRead(store.snapshotKey(scope)))?.fetchedAt});\n" + browser, {
             device, location, window: Object.assign(new EventTarget(), { location }), navigator: { storage: {} },
             sessionStorage: { getItem: key => session.get(key), setItem: (key, value) => session.set(key, value) },
             Response, Headers, Event, CustomEvent, URL, URLSearchParams, crypto, structuredClone,

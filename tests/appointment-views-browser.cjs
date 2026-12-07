@@ -83,7 +83,7 @@ async function main(){
  assert.equal(await evaluate("Array.from(document.querySelectorAll('[data-surface]')).every(e=>getComputedStyle(e).backgroundColor==='rgb(232, 244, 233)')"),true);
  const row='.gp-flat-items .gp-pos-component-row';
  await wait("!!document.querySelector('.gp-flat-item-workspace')?.style.getPropertyValue('--gp-paper-row')");
- assert.equal(await evaluate(`getComputedStyle(document.querySelector('${row} td')).backgroundColor`),'rgb(238, 245, 251)');
+ assert.equal(await evaluate(`getComputedStyle(document.querySelector('${row} td')).backgroundColor`),'rgb(245, 248, 252)');
  assert.equal(await evaluate(`parseFloat(getComputedStyle(document.querySelector('.gp-flat-item-workspace'),'::after').getPropertyValue('--row'))===document.querySelector('${row}').getBoundingClientRect().height`),true);
  const toggle=label=>evaluate(`Array.from(document.querySelectorAll('.gp-pet-area-options label')).find(el=>el.textContent.trim()===${JSON.stringify(label)}).querySelector('input').click()`);
  await toggle('Calendar appointment blocks');await wait("!!document.querySelector('[data-test-view=calendar] .gp-family-pet-tint')");
@@ -91,7 +91,7 @@ async function main(){
  await toggle('POS line items');await wait(`getComputedStyle(document.querySelector('${row} td')).backgroundColor==='rgb(232, 244, 233)'`);
  await evaluate("document.querySelector('.gp-pet-appearance-settings button').click()");
  await wait("!document.querySelector('[data-test-view=calendar] .gp-family-pet-tint') && !!document.querySelector('[data-test-view=history] .gp-family-pet-tint')");
- assert.equal(await evaluate(`getComputedStyle(document.querySelector('${row} td')).backgroundColor`),'rgb(238, 245, 251)');
+ assert.equal(await evaluate(`getComputedStyle(document.querySelector('${row} td')).backgroundColor`),'rgb(245, 248, 252)');
  assert.equal(errors.length,0,JSON.stringify(errors));console.log('PASS: family pet colors, tenant toggles, restored defaults, compact POS ruling; actual Calendar Day/List/Week and Tickets share fields, emphasis, colors, borders, and hover; appearance refresh, ticket opening, per-dog Calendar blocks and family hover preserved.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{socket?.close();chrome.kill()});

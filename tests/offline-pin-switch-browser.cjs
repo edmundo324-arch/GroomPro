@@ -98,6 +98,22 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   const realNow=Date.now.bind(Date);let offset=monday-realNow();Date.now=()=>realNow()+offset;
   await evaluate('window.realNow=Date.now.bind(Date);window.clockOffset='+monday+'-realNow();Date.now=()=>realNow()+clockOffset');
   await evaluate('Promise.all([seed("Abby"),seed("Zagla-M")])');
+  const atomic = await evaluate(`(async()=>{
+    const scope={tenantId:'shop',locationId:'front',employeeId:'sync-test'};
+    await seed(scope.employeeId);
+    const {snapshot}=await m.store.readSnapshotAndOutbox(scope);
+    const key=m.store.outboxKey(scope), receipt={command:{id:'accepted'},result:{}};
+    await m.store.deviceUpdate(key,()=>({pending:[{id:'other-window'}],confirmed:[receipt]}));
+    const refused=await m.store.saveDeviceSnapshot(scope,{...snapshot,fetchedAt:10},['accepted']);
+    const afterRefusal=await m.store.readSnapshotAndOutbox(scope);
+    await m.store.deviceUpdate(key,q=>({...q,pending:[]}));
+    const stale=await m.store.saveDeviceSnapshot(scope,{...snapshot,fetchedAt:11},[]);
+    const saved=await m.store.saveDeviceSnapshot(scope,{...snapshot,fetchedAt:12},['accepted']);
+    const afterSave=await m.store.readSnapshotAndOutbox(scope);
+    return [refused,afterRefusal.snapshot.fetchedAt===snapshot.fetchedAt,afterRefusal.queue.pending.length,stale,saved,afterSave.snapshot.fetchedAt,afterSave.queue.confirmed.length];
+  })()`);
+  assert.deepEqual(atomic,[false,true,1,false,true,12,0]);
+
   for(const [button,name,code] of [['PIN','Zagla-M','72345'],['Zagla-M','Abby','51234']]){await click(button);await pin(code);await until('document.querySelector("output")?.textContent==='+JSON.stringify(name))}
   // The full shop prepares active-employee during snapshot refresh. Activate the same saved scope here.
   await evaluate('m.device.activateLocalEmployee({...'+JSON.stringify(scope)+',employeeId:"Abby",idleMinutes:30,issuedAt:Date.now()})');

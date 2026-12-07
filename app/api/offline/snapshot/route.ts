@@ -1,3 +1,4 @@
+// OFFLINE SNAPSHOT STARTS HERE
 import {customerStates} from '@/src/lib/appointment-customer-state';
 import {calendarAssignmentPlans} from '@/src/lib/calendar-assignment-recovery';
 import {lineSchedule} from '@/src/lib/pet-scheduling';
@@ -99,3 +100,4 @@ async function snapshot(request: NextRequest) {
 }
 
 export const GET = withRequestPolicy(snapshot, { feature: 'CUSTOMERS' });
+// OFFLINE SNAPSHOT ENDS HERE

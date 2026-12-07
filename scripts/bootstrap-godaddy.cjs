@@ -1,3 +1,4 @@
+// HOSTED DATABASE STARTUP STARTS HERE
 const fs = require('node:fs');
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
@@ -23,7 +24,14 @@ async function verify(db, plan) {
   if (missing.length) throw new Error(`Database schema is incomplete: ${missing.join(', ')}`);
   const status = await db.$queryRaw`SELECT COLUMN_TYPE AS columnType FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='Ticket' AND COLUMN_NAME='status'`;
   if (!status[0]?.columnType.includes("'NO_SHOW'")) throw new Error('Ticket.status requires a reviewed migration to include NO_SHOW.');
-  for (const t of plan.tables) await db.$queryRawUnsafe(`SELECT ${t.columns.map(c => `\`${c.name}\``).join(',')} FROM \`${t.name}\` LIMIT 0`);
+  // Check read access without fetching rows. Small batches stay below MySQL's
+  // joined-table limit and avoid materializing a derived table for each probe.
+  for (let offset = 0; offset < plan.tables.length; offset += 8) {
+    const batch = plan.tables.slice(offset, offset + 8);
+    const columns = batch.flatMap(t => t.columns.map(c => '`' + t.name + '`.`' + c.name + '`'));
+    const tables = batch.map(t => '`' + t.name + '`');
+    await db.$queryRawUnsafe('SELECT ' + columns.join(', ') + ' FROM ' + tables.join(' CROSS JOIN ') + ' LIMIT 0');
+  }
   return plan.tables.length;
 }
 async function bootstrap(db, plan) {
@@ -157,4 +165,4 @@ if (require.main === module) main().catch(error => {
   process.exitCode = 1;
 });
 module.exports = { statements, schemaPlan, verify, bootstrap, applyDemoContacts };
-
+// HOSTED DATABASE STARTUP ENDS HERE

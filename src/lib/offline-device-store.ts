@@ -1,3 +1,4 @@
+// DEVICE STORAGE STARTS HERE
 import { offlineScopeKey, type OfflineCommand, type OfflineScope } from './offline-actions';
 
 export type OfflineSnapshot = {
@@ -55,19 +56,44 @@ export async function deviceUpdate<T>(key: string, update: (current: T | undefin
 }
 
 export const snapshotKey = (scope: OfflineScope) => 'snapshot:' + offlineScopeKey(scope);
-// The blue menu only needs the save time. Keep it alongside the snapshot in the same transaction.
-export async function saveDeviceSnapshot(scope: OfflineScope, snapshot: OfflineSnapshot) {
+// Read the cached records and the edits that belong on top of them at one instant.
+export async function readSnapshotAndOutbox<T extends OfflineSnapshot>(scope: OfflineScope) {
   const db = await openDevice();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction('device', 'readwrite');
+  return new Promise<{snapshot?: T; queue?: OfflineOutbox}>((resolve, reject) => {
+    const tx = db.transaction('device');
     const store = tx.objectStore('device');
-    const key = snapshotKey(scope);
-    store.put(snapshot, key);
-    store.put(snapshot.fetchedAt, key + ':saved-at');
-    tx.oncomplete = () => resolve();
+    const snapshot = store.get(snapshotKey(scope)), queue = store.get(outboxKey(scope));
+    tx.oncomplete = () => resolve({snapshot: snapshot.result, queue: queue.result});
+    tx.onabort = tx.onerror = () => reject(tx.error || Error('Device storage could not read the offline copy.'));
+  });
+}
+
+// Replace records and retire the receipts reflected in them in the same transaction.
+export async function saveDeviceSnapshot(scope: OfflineScope, snapshot: OfflineSnapshot, expectedReceipts?: string[], stillCurrent = () => true) {
+  const db = await openDevice();
+  return new Promise<boolean>((resolve, reject) => {
+    const tx = db.transaction('device', 'readwrite');
+    const store = tx.objectStore('device'), key = snapshotKey(scope);
+    let saved = false;
+    const queue = store.get(outboxKey(scope));
+    queue.onsuccess = () => {
+      const current: OfflineOutbox | undefined = queue.result;
+      if (!stillCurrent()) return;
+      if (expectedReceipts) {
+        const receipts = current?.confirmed || [];
+        if (current?.pending.length || receipts.length !== expectedReceipts.length ||
+            receipts.some((entry, i) => entry.command.id !== expectedReceipts[i])) return;
+        if (current && receipts.length) store.put({...current, confirmed: []}, outboxKey(scope));
+      }
+      store.put(snapshot, key);
+      store.put(snapshot.fetchedAt, key + ':saved-at');
+      saved = true;
+    };
+    tx.oncomplete = () => resolve(saved);
     tx.onabort = tx.onerror = () => reject(tx.error || Error('Device storage could not save the offline copy.'));
   });
 }
+
 export async function deviceSnapshotTime(scope: OfflineScope) {
   const key = snapshotKey(scope);
   const savedAt = await deviceRead<number>(key + ':saved-at');
@@ -80,3 +106,4 @@ export const emptyOutbox = (): OfflineOutbox => ({ pending: [], confirmed: [] })
 
 export const reportHistoryKey=(scope:OfflineScope)=>'report-history:'+offlineScopeKey(scope);
 export const reportHistoryInfoKey=(scope:OfflineScope)=>reportHistoryKey(scope)+':info';
+// DEVICE STORAGE ENDS HERE

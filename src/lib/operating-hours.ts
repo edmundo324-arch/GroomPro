@@ -1,3 +1,4 @@
+// SHOP TIME AND HOURS STARTS HERE
 export type DayHours={day:number;closed:boolean;open:string;close:string};
 export const defaultHours=():DayHours[]=>Array.from({length:7},(_,day)=>({day,closed:false,open:"08:30",close:"17:00"}));
 export function validTimezone(zone:string){try{new Intl.DateTimeFormat("en-US",{timeZone:zone}).format();return true}catch{return false}}
@@ -30,4 +31,4 @@ export function hoursError(start:Date,durationMin:number,hours:DayHours[],zone:s
  if(p.time<h.open||p.time>=h.close)return `Appointments must start within ${h.open}–${h.close} (${zone}). Finishing after closing is allowed.`;
  return null;
 }
-
+// SHOP TIME AND HOURS ENDS HERE

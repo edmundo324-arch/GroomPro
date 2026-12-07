@@ -1,3 +1,4 @@
+// OFFLINE RECORD OPERATIONS STARTS HERE
 import {expressionLine} from './board-display';
 import {boardHandoffs,boardLinesForDog,waitingLabel,boardAssignmentRoles} from './whiteboard-roles';
 import {startedPackage,rememberWork,restoreWork} from './package-work';
@@ -30,7 +31,13 @@ export function findRecord(state: OfflineRecords, entity: string, id: string) {
   if(entity==='schedules')return state.lookups['/api/offline/schedules'];
   if(entity==='service'||entity==='package')return state.lookups['/api/catalog']?.[entity==='service'?'services':'packages']?.find((row:any)=>row.id===id);
   if (entity === 'customer') return state.customers.find(row => row.id === id);
-  if (entity === 'pet') return state.customers.flatMap(row => row.pets).find(row => row.id === id);
+  if (entity === 'pet') {
+    for (const customer of state.customers) {
+      const pet = customer.pets.find((row: any) => row.id === id);
+      if (pet) return pet;
+    }
+    return undefined;
+  }
   return (entity === 'ticket' ? state.tickets : state.drafts).find(row => row.id === id);
 }
 
@@ -576,3 +583,4 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
   }
   return state.lookups[url.pathname + url.search] ?? state.lookups[path];
 }
+// OFFLINE RECORD OPERATIONS ENDS HERE

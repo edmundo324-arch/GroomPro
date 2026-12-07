@@ -1,4 +1,5 @@
 "use client";
+// CALENDAR WORKSPACE STARTS HERE
 import {preparedCalendar} from "../lib/offline-device";
 import {watchVisibleView} from "../lib/visible-sync";
 import {helpfulError} from '../lib/human-communication';
@@ -326,7 +327,7 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
    }
    if(signal.aborted)return;
    await refresh();
-   if(!signal.aborted)stop=watchVisibleView(refresh);
+   if(!signal.aborted)stop=watchVisibleView(refresh,{refreshOnFocus:false});
   }
   async function shared(){
    const version=ticketRevision.current;
@@ -479,4 +480,4 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
   {appointmentClipboard&&<small>{appointmentClipboard.mode==='COPY'?'Copy':'Move'} Appointment #{appointmentClipboard.ticket.orderNumber} Here</small>}
  </div>,document.body)}{touchGhost&&createPortal(<div className="gp-calendar-touch-ghost" aria-hidden="true" style={{...cardStyle(touchGhost.ticket),left:touchGhost.x,top:touchGhost.y}}>{renderCard(touchGhost.ticket)}<small>{touchGhost.destination}</small></div>,document.body)}</div></section>;
 }
-
+// CALENDAR WORKSPACE ENDS HERE

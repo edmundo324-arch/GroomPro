@@ -177,3 +177,10 @@
 - Payroll setup lets each business choose individual employee pay methods (factory default) or one pay method for everyone. Retain individual choices when the business switches modes. Do not invent an employee's pay method or change existing commissions, historical earnings or payments when saving this preparation.
 
 - Update the in-app Testing Guide with every GroomPro capability or behavior change in the same batch. Include steps staff can follow and the expected result. Revise existing walkthroughs when their instructions change.
+
+## Code organization, recovery and performance
+
+- Trace the current entry points, dependencies and intended business rules before editing. Fix the authoritative implementation and remove superseded paths after verifying callers, including offline replay and older records.
+- Mark major features and significant processes with a searchable pair of comments: `FEATURE NAME STARTS HERE` and `FEATURE NAME ENDS HERE`. Use the language's comment syntax, preserve framework directives, and leave generated files alone. Mark meaningful subsections of large modules without surrounding every small function.
+- Prefer the existing shared calculations, styles, storage, permissions and synchronization rules. Verify tenant isolation, retries, simultaneous edits and reconnection when changing those paths.
+- Before broad changes, create and verify private recovery copies of source, configuration and relevant data. Measure representative operations before and after with the same data and workload. Test the normal entry points before release and record any unverified environments.

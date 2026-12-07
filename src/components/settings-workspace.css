@@ -108,7 +108,7 @@
 .gp-platform-form label,.gp-platform-action-row>label,.gp-platform-field{display:grid;gap:4px;min-width:0;max-width:100%}
 .gp-platform-access input:not([type=checkbox]),.gp-platform-access select{min-width:0;max-width:100%;border:1px solid #b5c2cd;border-radius:4px;padding:6px 8px}
 .gp-platform-form .gp-platform-checkbox{display:flex;align-items:center;gap:6px}
-.gp-platform-action-row{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+.gp-platform-action-row{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px}
 .gp-platform-form .gp-btn{justify-self:start}
 
 /* Care instructions have their own versioned save action. */

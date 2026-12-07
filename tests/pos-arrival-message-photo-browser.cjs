@@ -104,11 +104,11 @@ async function main(){
  const wait=async expression=>{for(let i=0;i<100;i++){if(await evaluate(expression))return;await pause(50)}throw Error('Timed out: '+expression+'; browser errors: '+JSON.stringify(errors)+'; state: '+JSON.stringify(await evaluate(`({dialogs:[...document.querySelectorAll('[role="dialog"]')].map(x=>x.getAttribute('aria-label')),unknown:window.__unknown,requests:window.__requests.slice(-4),focus:document.activeElement?.outerHTML?.slice(0,250)})`)))};
  const click=async(selector,button='left')=>{const r=await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);await send('Input.dispatchMouseEvent',{type:'mousePressed',...r,button,clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...r,button,clickCount:1});};
  const output=path.join(root,'test-results','pos-arrival-message-photo');fs.mkdirSync(output,{recursive:true});const screenshot=async name=>fs.writeFileSync(path.join(output,name+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
- const remount=async patch=>{const key=await evaluate(`window.__mount(${JSON.stringify(patch)})`);await wait(`document.querySelector('[data-fixture-key]')?.dataset.fixtureKey===${JSON.stringify(String(key))} && document.querySelector('[aria-label="Arrival priority"]')?.value===${JSON.stringify(String(patch.arrivalPriority??''))} && document.querySelector('[data-customer-id]')?.dataset.customerId==='maria'`)};
+ const remount=async (patch,expectedPriority=patch.arrivalPriority)=>{const key=await evaluate(`window.__mount(${JSON.stringify(patch)})`);await wait(`document.querySelector('[data-fixture-key]')?.dataset.fixtureKey===${JSON.stringify(String(key))} && (${patch.status==='READY'} ? !document.querySelector('[aria-label="Arrival priority"]') : document.querySelector('[aria-label="Arrival priority"]')?.value===${JSON.stringify(String(expectedPriority??''))}) && document.querySelector('[data-customer-id]')?.dataset.customerId==='maria'`)};
  await send('Runtime.enable');await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await send('Page.navigate',{url:'http://127.0.0.1:'+fixtureServer.address().port});await wait(`document.querySelector('[aria-label="Arrival priority"]')?.value==='7'`);
  if(process.argv.includes('--phone-header')){
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
-  await wait("!!document.querySelector('.gp-pos-phone .gp-ticket-titlebar>.gp-pos-arrival')");
+  await wait("!!document.querySelector('.gp-pos-phone .gp-pos-visit-stamps .gp-pos-arrival')");
   assert.equal(await evaluate("document.querySelector('.gp-pos-arrival').innerText.trim()"),'');
   assert.equal(await evaluate(`document.querySelector('[aria-label="Arrival priority"]').value`),'7');
   assert.equal(await evaluate("document.querySelector('.gp-ticket-titlebar').innerText.includes('#575')"),false);
@@ -117,15 +117,16 @@ async function main(){
    await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:false});
    const layout=await evaluate(`(()=>{
     const rect=sel=>document.querySelector(sel).getBoundingClientRect();
-    const arrival=rect('.gp-pos-arrival'),close=rect('[aria-label="Dismiss POS Ticket"]'),menu=rect('[aria-label="Ticket actions"]'),msg=rect('[aria-label="Texted"]'),group=rect('.gp-pos-visit-stamps');
-    return {above:arrival.bottom<=menu.top,closeRight:close.x>=arrival.right-1,menuRight:menu.x>=msg.right-1,stampVisible:msg.right<=group.right+1,stamp:document.querySelector('[aria-label="Texted"] time')?.dateTime};
+    const arrival=rect('.gp-pos-arrival'),checked=rect('[aria-label="Checked in"]'),completed=rect('[aria-label="Completed"]');
+    const sameRow=Math.min(arrival.bottom,checked.bottom,completed.bottom)>Math.max(arrival.top,checked.top,completed.top);
+    return {inOrder:checked.left<arrival.left&&arrival.left<completed.left,sameRow,stamp:document.querySelector('[aria-label="Texted"] time')?.dateTime};
    })()`);
-   assert.deepEqual(layout,{above:true,closeRight:true,menuRight:true,stampVisible:true,stamp:'2026-11-27T15:01:00Z'},'Phone layout at '+width);
+   assert.deepEqual(layout,{inOrder:true,sameRow:true,stamp:'2026-11-27T15:01:00Z'},'Phone layout at '+width);
   }
   await screenshot('phone-header-first-message');
   await click('[aria-label="Ticket actions"]');await wait("document.querySelector('.gp-menu-ticket-number')?.innerText.includes('#575')");
-  const rows=await evaluate("Array.from(document.querySelectorAll('.gp-pos-stamp-action'),b=>b.getBoundingClientRect().y)");
-  assert.equal(rows.length,4);assert.ok(Math.max(...rows)-Math.min(...rows)<4);
+  const rows=await evaluate("Array.from(document.querySelectorAll('.gp-pos-stamp-action'),b=>{const r=b.getBoundingClientRect();return {top:r.top,bottom:r.bottom}})");
+  assert.equal(rows.length,4);assert.ok(Math.max(...rows.map(r=>r.top))<Math.min(...rows.map(r=>r.bottom)));
   console.log('PASS: phone arrival number, ticket actions menu and single-row visit controls.');return;
  }
  if(process.argv.includes('--line-colors')){
@@ -182,9 +183,12 @@ async function main(){
  }
  await click('[aria-label="Arrival priority"]');await click('.gp-floating-title');await pause(120);assert.equal(await evaluate(`window.__requests.filter(r=>r.body?.action==='PRIORITY').length`),0,'Untouched arrival blur must not overwrite the saved order');
  await click('[aria-label="Arrival priority"]');await send('Input.dispatchKeyEvent',{type:'keyDown',key:'a',code:'KeyA',modifiers:2,windowsVirtualKeyCode:65});await send('Input.insertText',{text:'9'});await click('.gp-floating-title');await wait(`window.__requests.some(r=>r.body?.action==='PRIORITY'&&r.body.value===9)`);assert.equal(await evaluate(`window.__requests.filter(r=>r.body?.action==='PRIORITY').length`),1,'An actual correction saves once');
- await remount({arrivalPriority:null});assert.equal(await evaluate(`document.querySelector('[aria-label="Checked in"]').disabled`),false,'Checked-in ticket with missing order offers repair');
- await evaluate('window.__holdTicketReads=true');await click('[aria-label="Checked in"]');await wait(`document.querySelector('[aria-label="Arrival priority"]')?.value==='5'`);assert.equal(await evaluate('window.__heldReads.length'),1,'Repair updates from the action response before slow reload finishes');assert.equal(await evaluate(`window.__requests.filter(r=>r.body?.kind==='STATUS').at(-1).body.details.status`),'CHECKED_IN');
- await evaluate('window.__holdTicketReads=false;window.__heldReads.splice(0).forEach(resolve=>resolve())');await wait(`document.querySelector('[aria-label="Checked in"]').disabled`);assert.equal(await evaluate(`window.__requests.filter(r=>r.body?.action==='PRIORITY').length`),1,'Repair must not blur-save an empty arrival value');
+ await evaluate('window.__backfill=true');
+ await remount({arrivalPriority:null},5);
+ await wait(`document.querySelector('[aria-label="Arrival priority"]')?.value==='5'`);
+ assert.equal(await evaluate(`window.__requests.filter(r=>r.body?.action==='REPAIR_ARRIVAL').length`),1,'Opening an older checked-in ticket repairs its order once');
+ assert.equal(await evaluate(`document.querySelector('[aria-label="Checked in"]').disabled`),false,'Staff can still undo check-in');
+ assert.equal(await evaluate(`window.__requests.filter(r=>r.body?.action==='PRIORITY').length`),1,'Repair must not blur-save an empty arrival value');
  await screenshot('arrival-repaired');
  await click('[aria-label="Texted"]');await wait(`!!document.querySelector('[role="dialog"] textarea:not(:disabled)')`);
  assert.match(await evaluate(`document.querySelector('[role="dialog"]').getAttribute('aria-label')`),/Customer Text Message/,'Before READY, text opens ordinary customer compose');
@@ -196,11 +200,12 @@ async function main(){
  await evaluate(`[...document.querySelectorAll('[aria-label="Pet Photos"] button')].find(b=>b.textContent==='Save Photo').click()`);await wait(`document.querySelector('[aria-label="Edit Photos for Gizmo"] img')?.naturalWidth>0`);assert.equal(await evaluate(`window.__requests.filter(r=>r.method==='POST'&&r.url==='/api/pets/photos').length`),1);const photoUpload=await evaluate(`(()=>{const r=window.__requests.find(r=>r.method==='POST'&&r.url==='/api/pets/photos').body;return {petId:r.petId,useAsProfile:r.useAsProfile,stage:r.stage,name:r.name}})()`);assert.deepEqual(photoUpload,{petId:'gizmo',useAsProfile:true,stage:'OTHER',name:'gizmo-fixture.png'});await screenshot('photo-saved');await click('[aria-label="Close Gizmo — Photos"]');
  await click('.gp-pos-pet-chip > button');await wait(`!!document.querySelector('[role="dialog"][aria-label="Choose a Package for Gizmo"]')`);assert.equal(await evaluate(`!!document.querySelector('[role="dialog"][aria-label="Gizmo — Photos"]')`),false,'Left-click retains the package chooser');await click('[aria-label="Close Choose a Package for Gizmo"]');
  await remount({arrivalPriority:5});await wait(`document.querySelector('[aria-label="Edit Photos for Gizmo"] img')?.naturalWidth>0`);await click('[aria-label="Edit Photos for Gizmo"]');await wait(`!!document.querySelector('[aria-label="Pet Photos"] figure img')`);assert.equal(await evaluate(`document.querySelector('[aria-label="Pet Photos"] figure button').textContent`),'Current Pet Picture','Saved profile photo survives reopening the appointment');await screenshot('photo-reopened');
- await click('[aria-label="Close Gizmo — Photos"]');await remount({arrivalPriority:null});await evaluate('window.__prepareDevice()');await evaluate('window.__online=false');await click('[aria-label="Checked in"]');await wait(`document.querySelector('[aria-label="Arrival priority"]')?.value==='1'`);
+ await click('[aria-label="Close Gizmo — Photos"]');await remount({arrivalPriority:null,status:'CONFIRMED',checkedInAt:null});await evaluate('window.__prepareDevice()');await evaluate('window.__online=false');await click('[aria-label="Checked in"]');await wait(`document.querySelector('[aria-label="Arrival priority"]')?.value==='1'`);
  assert.equal(await evaluate(`document.querySelector('[aria-label="Arrival priority"]').value`),'1','A pending arrival displays its local number');
+ const offlineCheckIn=await evaluate(`window.__deviceStore.deviceRead(window.__deviceStore.outboxKey(window.__scope)).then(q=>new Date(q.pending.find(c=>c.url==='/api/pos-operation').createdAt).toISOString())`);
  const offlineTotals=await evaluate(`window.__device.deviceFetch('/api/tickets/checkout?ticketId=fixture-ticket').then(r=>r.json())`);assert.equal(offlineTotals.tipCents,0);assert.equal(offlineTotals.salesTaxCents,0);assert.ok(Number.isFinite(offlineTotals.totalCents-offlineTotals.tipCents-offlineTotals.salesTaxCents),'Pending ticket totals include tax/tip fields used by POS');
  await evaluate('window.__online=true;window.__device.syncOffline()');await wait(`document.querySelector('[aria-label="Arrival priority"]')?.value==='5'`);
- assert.equal(await evaluate(`!!document.querySelector('.gp-pos-arrival [role="status"]')`),false,'Cloud confirmation replaces the pending arrival without reopening POS');assert.equal(await evaluate(`window.__ticket.checkedInAt`),'2026-11-27T15:05:00Z','Repair preserves the original check-in time');assert.equal(await evaluate(`window.__ticket.scheduledStart`),'2026-11-27T15:00:00Z','Repair preserves the drop-off time');await screenshot('offline-arrival-synced');
+ assert.equal(await evaluate(`!!document.querySelector('.gp-pos-arrival [role="status"]')`),false,'Cloud confirmation replaces the pending arrival without reopening POS');assert.equal(await evaluate(`window.__ticket.checkedInAt` ),offlineCheckIn,'Sync preserves the offline check-in time');assert.equal(await evaluate(`window.__ticket.scheduledStart`),'2026-11-27T15:00:00Z','Repair preserves the drop-off time');await screenshot('offline-arrival-synced');
  await evaluate(`window.__peer=window.open(location.href,'groompro-fixture-second-window');true`);await wait(`window.__peer?.document.querySelector('[aria-label="Arrival priority"]')?.value==='7'`);
  await remount({arrivalPriority:null,status:'CONFIRMED',checkedInAt:null});await evaluate(`window.__prepareDevice().then(()=>{window.__peer.__mount({arrivalPriority:null});window.__peer.__online=true})`);await wait(`window.__peer.document.querySelector('[aria-label="Arrival priority"]')?.value===''`);
  await evaluate('window.__online=false');await click('[aria-label="Checked in"]');await wait(`document.querySelector('[aria-label="Arrival priority"]')?.value==='1'`);

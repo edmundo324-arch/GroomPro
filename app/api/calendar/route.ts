@@ -1,3 +1,4 @@
+// CALENDAR READS STARTS HERE
 import {selectedColumns} from '@/src/lib/appointment-display-columns';
 import {employeeAppearance} from '@/src/lib/appearance-settings';
 import {appointmentDisplay} from '@/src/lib/appointment-display';
@@ -47,3 +48,4 @@ async function handlePolicyGET(request:NextRequest){
 
 
 export const GET=withRequestPolicy(handlePolicyGET, {feature:'CALENDAR'});
+// CALENDAR READS ENDS HERE

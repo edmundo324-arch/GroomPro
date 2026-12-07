@@ -1,9 +1,10 @@
 "use client";
+// DEVICE SYNCHRONIZATION STARTS HERE
 import {downloadReportHistory,type ReportHistory} from './offline-report-history';
 import {offlineReport,offlineShopComparison} from './offline-report';
 import { tipTeam,dogTipTeams } from './ticket-tips';
 import { offlineAttendanceChoice, offlineRecordId, offlineAction, offlineRecordVersion, offlineScopeKey, offlineTargetKey, type OfflineCommand, type OfflineScope } from './offline-actions';
-import { reportHistoryInfoKey, reportHistoryKey, saveDeviceSnapshot, deviceSnapshotTime, deviceRead, deviceUpdate, emptyOutbox, outboxKey, snapshotKey, type OfflineOutbox } from './offline-device-store';
+import { reportHistoryInfoKey, reportHistoryKey, saveDeviceSnapshot, readSnapshotAndOutbox, deviceSnapshotTime, deviceRead, deviceUpdate, emptyOutbox, outboxKey, snapshotKey, type OfflineOutbox } from './offline-device-store';
 import { findRecord, offlineReadRecords, projectOffline, type OfflineRecords } from './offline-records';
 
 import {unlockedScopeMatches,localPinSession,lockedForPin,pinLocked,preparedShiftScopes,signChange,shiftFetch} from './offline-pin-device';
@@ -74,8 +75,7 @@ export async function stopOfflineAccess() {
 
 async function refreshDevice(scope: OfflineScope) {
   const revision = identityRevision;
-  const existing = await deviceRead<OfflineRecords>(snapshotKey(scope));
-  const previous = await deviceRead<OfflineOutbox>(outboxKey(scope));
+  const {snapshot: existing, queue: previous} = await readSnapshotAndOutbox<OfflineRecords>(scope);
   // Preserve the bases used by device edits until every pending change is confirmed.
   if (existing && previous?.pending.length) return;
   const response = await fetch('/api/offline/snapshot?' + new URLSearchParams({ locationId: scope.locationId }), { cache: 'no-store' });
@@ -86,23 +86,32 @@ async function refreshDevice(scope: OfflineScope) {
     '/api/calendar?' + new URLSearchParams({ start: snapshot.start, end: new Date(+new Date(snapshot.start) + 86400000).toISOString(), locationId: scope.locationId }),
     '/api/offline/staff?' + new URLSearchParams({ locationId: scope.locationId }),
   ];
+  const denied = new Set<string>();
   const results = await Promise.all(requestLookups.map(async url => {
+    const key = url.split('?')[0].replace('/offline/staff', '/employees');
     try {
       const res = await fetch(url, { cache: 'no-store' });
-      if (res.ok) return [url.split('?')[0].replace('/offline/staff', '/employees'), await res.json()] as const;
-      if (res.status === 401 || res.status === 403) return [url.split('?')[0], null] as const;
+      if (res.ok) return [key, await res.json()] as const;
+      if (res.status === 401 || res.status === 403) {
+        denied.add(key);
+        return [key, null] as const;
+      }
     } catch { /* Keep the last complete copy. */ }
     return null;
   }));
+  // A denied lookup must also be removed from the existing copy, even when
+  // the denied resource prevents this refresh from preparing a new snapshot.
+  if (denied.size && revision === identityRevision) {
+    await deviceUpdate<OfflineRecords>(snapshotKey(scope), current => {
+      if (!current?.lookups || revision !== identityRevision) return current;
+      for (const key of denied) delete current.lookups[key];
+      return current;
+    });
+  }
   snapshot.lookups = { ...existing?.lookups, ...Object.fromEntries(results.filter(result => result !== null)) };
   if (!['/api/catalog', '/api/operating-hours', '/api/calendar', '/api/employees'].every(url => snapshot.lookups[url])) return;
-  const latest = await deviceRead<OfflineOutbox>(outboxKey(scope));
-  if (latest?.pending.length || latest?.confirmed.at(-1)?.command.id !== previous?.confirmed.at(-1)?.command.id || revision !== identityRevision) return;
-  await saveDeviceSnapshot(scope, snapshot);
-  const confirmed = new Set(previous?.confirmed.map(entry => entry.command.id));
-  await deviceUpdate<OfflineOutbox>(outboxKey(scope), queue => queue && ({
-    ...queue, confirmed: queue.confirmed.filter(entry => !confirmed.has(entry.command.id)),
-  }));
+  const expectedReceipts = previous?.confirmed.map(entry => entry.command.id) || [];
+  if (!await saveDeviceSnapshot(scope, snapshot, expectedReceipts, () => revision === identityRevision)) return;
   await deviceUpdate<ActiveDevice>(activeKey, current => revision === identityRevision ? {
     scope, validUntil: Date.now() + 12 * 60 * 60 * 1000,
   } : current);
@@ -162,9 +171,9 @@ export function prepareOffline(scope: OfflineScope) {
 }
 
 async function projected(active: ActiveDevice, includePeers=false, bases?: Map<string,any>) {
-  const snapshot = await deviceRead<OfflineRecords>(snapshotKey(active.scope));
+  const {snapshot, queue: storedQueue} = await readSnapshotAndOutbox<OfflineRecords>(active.scope);
   if (!snapshot) return null;
-  const queue = await deviceRead<OfflineOutbox>(outboxKey(active.scope)) || emptyOutbox();
+  const queue = storedQueue || emptyOutbox();
   for (const entry of queue.confirmed) {
     try {
       projectOffline(snapshot, entry.command);
@@ -670,3 +679,4 @@ export async function reviewOffline(id: string, resolution: 'retry' | 'device' |
   change();
   void syncOffline();
 }
+// DEVICE SYNCHRONIZATION ENDS HERE

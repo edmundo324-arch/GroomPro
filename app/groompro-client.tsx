@@ -1,4 +1,5 @@
 "use client";
+// SHOP WORKSPACE STARTS HERE
 import {TestingGuide} from "../src/components/testing-guide";
 import {PickupNotices} from "../src/components/pickup-notices";
 import {FamilyPetColors} from '../src/components/family-pet-color';
@@ -168,3 +169,4 @@ function ShopWorkspace(){
  {findCustomer&&<CustomerProfile key={findCustomer.request} customerId={findCustomer.customerId} initialPetId={findCustomer.petId} initialDestination={findCustomer.entry} onClose={()=>setFindCustomer(null)}/>}
  </div></WindowLayoutScope></HelpfulHints></FamilyPetColors></VisualLayoutProvider>;
 }
+// SHOP WORKSPACE ENDS HERE

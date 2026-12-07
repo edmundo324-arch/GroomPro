@@ -1,3 +1,5 @@
+// SALES BREAKDOWNS STARTS HERE
+import {zonedParts} from './operating-hours';
 import {isGiftCardLine} from './gift-card-line';
 export type SalesRow={id:string;name:string;amountCents:number;quantity:number;tickets:number};
 export function salesBreakdowns(closed:any[],employees:{id:string;firstName:string;lastName:string;displayName?:string|null}[],zone:string){
@@ -23,7 +25,8 @@ export function salesBreakdowns(closed:any[],employees:{id:string;firstName:stri
    if(!line.assignedUserId||names.has(id))add(staff,id,names.get(id)||'Unassigned',line.totalCents,line.quantity,ticket.id);
   }
   netLineSalesCents+=amount;
-  if(ticket.closedAt){const parts=new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(ticket.closedAt)),part=(type:string)=>parts.find(p=>p.type===type)?.value;const date=[part('year'),part('month'),part('day')].join('-');add(days,date,date,amount,0,ticket.id);}
+  if(ticket.closedAt){const date=zonedParts(new Date(ticket.closedAt),zone).date;add(days,date,date,amount,0,ticket.id);}
  }
  return {netLineSalesCents,excludedBalanceCents,pricing,products:[...products.values()],packages:[...packages.values()],employees:[...staff.values()],days:[...days.values()].sort((a,b)=>a.id.localeCompare(b.id))};
 }
+// SALES BREAKDOWNS ENDS HERE

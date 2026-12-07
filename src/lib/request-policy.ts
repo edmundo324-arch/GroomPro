@@ -1,3 +1,4 @@
+// REQUEST ACCESS POLICY STARTS HERE
 import {withCustomerSharing} from './customer-sharing-request';
 import {isPlatformRole} from '@/src/lib/roles';
 import {businessId, sessionCookie} from './business-context';
@@ -79,3 +80,4 @@ export async function catalogFeature(request:NextRequest){
  const body=await request.clone().json().catch(()=>({}));
  return body.kind==='products'?'INVENTORY':'TICKETS';
 }
+// REQUEST ACCESS POLICY ENDS HERE
