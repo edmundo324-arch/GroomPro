@@ -49,6 +49,7 @@ export async function prepareShop(
   const summary = {
     closed: 0,
     convertedDogs: 0,
+    skippedOverpaid: [] as number[],
     tipped: 0,
     confirmed: 0,
     futureAppointments: 0,
@@ -147,6 +148,9 @@ export async function prepareShop(
         );
       if (!pets.length) continue; // Retail-only tickets have no booked dog.
       const at = ticket.scheduledStart!;
+      const replacedIds: string[] = [];
+      const newLines: Prisma.TicketLineCreateManyInput[] = [];
+      let convertedDogs = 0;
       for (const pet of pets) {
         const lines = serviceLines.filter(
           (l) => l.petId === pet.id || (!l.petId && pets.length === 1),
@@ -209,12 +213,9 @@ export async function prepareShop(
         const assigned = ticket.assignments.find(
           (a) => a.role === "GROOMER",
         )?.userId;
-        if (lines.length)
-          await tx.ticketLine.deleteMany({
-            where: { ticketId: ticket.id, id: { in: lines.map((l) => l.id) } },
-          });
-        await tx.ticketLine.createMany({
-          data: pkg.items.map((i, index) => ({
+        replacedIds.push(...lines.map((l) => l.id));
+        newLines.push(
+          ...pkg.items.map((i, index): Prisma.TicketLineCreateManyInput => ({
             ...split[index],
             ticketId: ticket.id,
             petId: pet.id,
@@ -234,15 +235,21 @@ export async function prepareShop(
               null,
             commissionPct: i.service!.commissionPct,
           })),
-        });
-        summary.convertedDogs++;
+        );
+        convertedDogs++;
       }
-      const aggregate = await tx.ticketLine.aggregate({
-        where: { ticketId: ticket.id },
-        _sum: { totalCents: true },
-      });
-      const subtotal = aggregate._sum.totalCents ?? 0,
-        paid = ticketSettledCents(ticket);
+      const removed = new Set(replacedIds);
+      const subtotal =
+        ticket.lines.reduce(
+          (sum, line) => sum + (removed.has(line.id) ? 0 : line.totalCents),
+          0,
+        ) + newLines.reduce((sum, line) => sum + (line.totalCents ?? 0), 0);
+      const paid = ticketSettledCents(ticket);
+      // An unexplained surplus is never a sample tip. Leave the entire ticket for review.
+      if (paid > subtotal + ticket.salesTaxCents + ticket.tipCents) {
+        summary.skippedOverpaid.push(ticket.orderNumber);
+        continue;
+      }
       const tip =
         ticket.tipCents ||
         Math.round(
@@ -251,10 +258,12 @@ export async function prepareShop(
             100,
         );
       const total = subtotal + ticket.salesTaxCents + tip;
-      if (paid > total)
-        throw Error(
-          "Review existing overpayment on ticket " + ticket.orderNumber,
-        );
+      if (replacedIds.length)
+        await tx.ticketLine.deleteMany({
+          where: { ticketId: ticket.id, id: { in: replacedIds } },
+        });
+      if (newLines.length) await tx.ticketLine.createMany({ data: newLines });
+      summary.convertedDogs += convertedDogs;
       if (paid < total)
         await tx.payment.create({
           data: {

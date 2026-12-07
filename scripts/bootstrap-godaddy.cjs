@@ -135,8 +135,13 @@ async function main() {
       if (addresses || phones || reenabled) console.log(`GroomPro demo contacts: ${addresses} addresses completed, ${phones} phones added, ${reenabled} phones re-enabled.`);
     }
     if (!process.argv.includes('--verify-only')) {
-      const summary = await require('tsx/cjs/api').require('./rubber-doggies-report-history.ts', __filename).applyReportHistory(db);
-      if (summary) console.log('Rubber Doggies report history:', summary);
+      try {
+        const summary = await require('tsx/cjs/api').require('./rubber-doggies-report-history.ts', __filename).applyReportHistory(db);
+        if (summary) console.log('Rubber Doggies report history:', summary);
+      } catch (error) {
+        // This optional report fixture runs in its own transaction after schema verification.
+        console.warn('Report history update deferred until next startup:', String(error.message).replace(/mysql:\/\/[^\s"']+/g, 'mysql://[redacted]'));
+      }
     }
     if (process.send && process.platform === 'linux') {
       const loadedEngine = process.report.getReport().sharedObjects.find(file =>
