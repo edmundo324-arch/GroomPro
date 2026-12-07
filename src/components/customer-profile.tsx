@@ -1,4 +1,5 @@
 "use client";
+import {useAppointmentAppearance} from './use-appointment-appearance';
 import {inFamilyOrder} from '../lib/family-pet-order';
 import {PetSurface} from './family-pet-color';
 import {fieldLabel} from '../lib/field-discovery';
@@ -95,7 +96,7 @@ export function CustomerProfile({familyOrder,customerId:requestedCustomerId,onCl
   return()=>{cancelled=true;clearInterval(timer);};
  },[ready,c.id,c.updatedAt]);
  const appointmentPreview=useAppointmentPreview(presentation,tab==='Purchase History'&&ready);
- useEffect(()=>{if(tab!=='Purchase History')return;let alive=true;const load=()=>employeeFetch('/api/workflow-settings').then(r=>r.json()).then(d=>{if(alive)setPresentation(d.settings||{})}).catch(()=>{});void load();window.addEventListener('groompro:appearance-changed',load);return()=>{alive=false;window.removeEventListener('groompro:appearance-changed',load)}},[tab]);
+ useAppointmentAppearance(setPresentation,tab==='Purchase History');
  async function openLedger(){const targetId=c.id;if(!ready)return;if(ledger){setLedger(null);return}setLedgerError("");try{const r=await employeeFetch(`/api/customers/${targetId}/ledger`);const d=await r.json();if(displayedId.current!==targetId)return;if(!r.ok){setLedgerError(d.error||"Ledger could not be loaded.");return}setLedger(d.entries||[])}catch{setLedgerError("Ledger could not be loaded.")}}
  async function adjust(){const targetId=c.id;if(!ready)return;const dollars=Number(adjustAmount);const cents=Math.round(dollars*100);if(!Number.isFinite(dollars)||cents===0||!adjustReason.trim())return;setAdjusting(true);setAccountMessage("");try{const r=await employeeFetch("/api/customers/account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customerId:targetId,entryType:adjustType,amountCents:cents,reason:adjustReason})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Account adjustment failed.");if(displayedId.current!==targetId)return;setAccountRecord({...d.customer,customerId:targetId});setAdjustAmount("");setAdjustReason("");setAccountMessage("Account updated.")}catch(e){setAccountMessage(e instanceof Error?e.message:"Account adjustment failed.")}finally{setAdjusting(false)}}
  useEffect(()=>{

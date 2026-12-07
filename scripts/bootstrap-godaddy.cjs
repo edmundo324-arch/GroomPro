@@ -54,6 +54,10 @@ async function bootstrap(db, plan) {
       if (status[0]?.columnType === "enum('OPEN','CONFIRMED','CHECKED_IN','IN_PROGRESS','READY','CLOSED','CANCELLED')") {
         await tx.$executeRawUnsafe("ALTER TABLE `Ticket` MODIFY COLUMN `status` ENUM('OPEN','CONFIRMED','CHECKED_IN','IN_PROGRESS','READY','CLOSED','CANCELLED','NO_SHOW') NOT NULL DEFAULT 'OPEN'");
       }
+      const tender = await tx.$queryRaw`SELECT COLUMN_TYPE AS types FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='Payment' AND COLUMN_NAME='paymentType'`;
+      if (tender[0]?.types === "enum('CASH','VISA','MASTERCARD','AMEX','DISCOVER','DEBIT','GIFT_CARD','OTHER')") {
+        await tx.$executeRawUnsafe("ALTER TABLE Payment MODIFY paymentType ENUM('CASH','VISA','MASTERCARD','AMEX','DISCOVER','DEBIT','GIFT_CARD','OTHER','CHECK') NOT NULL");
+      }
       for (const table of ["TicketLine", "PackageItem"]) {
         const roles = await tx.$queryRaw`SELECT COLUMN_TYPE AS columnType FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=${table} AND COLUMN_NAME='role'`;
         const type = roles[0]?.columnType;
@@ -129,6 +133,10 @@ async function main() {
       });
       const { addresses, phones, reenabled } = await applyDemoContacts(db);
       if (addresses || phones || reenabled) console.log(`GroomPro demo contacts: ${addresses} addresses completed, ${phones} phones added, ${reenabled} phones re-enabled.`);
+    }
+    if (!process.argv.includes('--verify-only')) {
+      const summary = await require('tsx/cjs/api').require('./rubber-doggies-report-history.ts', __filename).applyReportHistory(db);
+      if (summary) console.log('Rubber Doggies report history:', summary);
     }
     if (process.send && process.platform === 'linux') {
       const loadedEngine = process.report.getReport().sharedObjects.find(file =>

@@ -1,4 +1,5 @@
 "use client";
+import {useAppointmentAppearance} from './use-appointment-appearance';
 import {helpfulError} from '../lib/human-communication';
 import { useEffect, useState } from 'react';
 import { employeeFetch } from '../lib/employee-fetch';
@@ -43,7 +44,7 @@ export function CalendarMap({ date, throughDate = date, onOpen }: { date: string
   const [saving, setSaving] = useState(false), [addressError, setAddressError] = useState('');
   const [presentation,setPresentation]=useState<any>();
   const preview=useAppointmentPreview(presentation);
-  useEffect(()=>{let alive=true;const load=()=>employeeFetch('/api/workflow-settings').then(r=>r.json()).then(d=>{if(alive)setPresentation(d.settings||{})}).catch(()=>{});void load();window.addEventListener('groompro:appearance-changed',load);return()=>{alive=false;window.removeEventListener('groompro:appearance-changed',load)}},[]);
+ useAppointmentAppearance(setPresentation);
 
   useEffect(() => { setFrom(date); setThrough(throughDate); setDay(date); }, [date, throughDate]);
   useEffect(() => {

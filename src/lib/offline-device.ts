@@ -228,10 +228,14 @@ async function confirmCommand(key: string, command: OfflineCommand, result: any)
   });
 }
 
-async function saveOnDevice(active: ActiveDevice, url: URL, method: string, raw: string, live?: RequestInit) {
+async function saveOnDevice(active: ActiveDevice, url: URL, method: string, raw: string, live?: RequestInit, missingTicketRequest?: RequestInit) {
   const body = JSON.parse(raw || '{}');
   const action = offlineAction(url, method, body);
-  if (!action) return json({ error: 'This action needs a connection. Your other offline changes are still saved.' }, 409);
+  if (!action) {
+    if(url.pathname==='/api/pos-operation'&&(body.kind==='PAYMENT'||body.kind==='CLOSE'))
+      return json({error:'Connect to the shop and sign in online to record a payment or close this ticket.'},409);
+    return json({error:'This action needs a connection. Your other offline changes are still saved.'},409);
+  }
   const data = await projected(active);
   if (!data) {
     if (live) return fetch(url, live);
@@ -248,6 +252,21 @@ async function saveOnDevice(active: ActiveDevice, url: URL, method: string, raw:
   }
   const target = action.target;
   const record = target && findRecord(data.snapshot, target.entity, target.id);
+  const predecessor=(queue:OfflineOutbox)=>target && [...queue.pending].reverse().find(prior => {
+      const route = new URL(prior.url, window.location.origin);
+      const priorBody = JSON.parse(prior.body || '{}');
+      const priorAction = offlineAction(route, prior.method, priorBody);
+      if (priorAction?.target && offlineTargetKey(priorAction.target) === offlineTargetKey(target)) return true;
+      if (target.entity === 'ticket' && (priorBody.draft?.draftId === target.id || route.pathname === '/api/tickets' && prior.method === 'POST' && priorBody.draftId === target.id)) return true;
+      return target.id === 'offline-' + prior.id;
+    });
+  if(target?.entity==='ticket'&&!record){
+    if(predecessor(data.queue)||target.id.startsWith('offline-'))
+      return json({error:'This ticket has device changes waiting to sync. Open sync status and resolve them before continuing.'},409);
+    const onlineRequest=live??missingTicketRequest;
+    if(onlineRequest)return fetch(url,onlineRequest);
+    return json({error:'This ticket is not saved on this device. Reconnect and reopen it to continue.'},409);
+  }
   const command: OfflineCommand = {
     ...active.scope, id: crypto.randomUUID(), url: url.pathname + url.search, method, body: raw,
     version: offlineRecordVersion(record), createdAt: Date.now(),
@@ -257,14 +276,6 @@ async function saveOnDevice(active: ActiveDevice, url: URL, method: string, raw:
   catch (error) { if (live) return fetch(url, live); throw error; }
   if ('error' in result && result.error) return live ? fetch(url, live) : json(result, 409);
   const key = outboxKey(active.scope);
-  const predecessor=(queue:OfflineOutbox)=>target && [...queue.pending].reverse().find(prior => {
-      const route = new URL(prior.url, window.location.origin);
-      const priorBody = JSON.parse(prior.body || '{}');
-      const priorAction = offlineAction(route, prior.method, priorBody);
-      if (priorAction?.target && offlineTargetKey(priorAction.target) === offlineTargetKey(target)) return true;
-      if (target.entity === 'ticket' && (priorBody.draft?.draftId === target.id || route.pathname === '/api/tickets' && prior.method === 'POST' && priorBody.draftId === target.id)) return true;
-      return target.id === 'offline-' + prior.id;
-    });
   // Sign the exact dependency and save both the edit and its proof atomically.
   // A second tab may append another change while Web Crypto is signing.
   const revision=identityRevision;
@@ -391,7 +402,7 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
       try { allowed = supported && Boolean(offlineAction(url, method, JSON.parse(raw || '{}'))); } catch {}
       if (offline || allowed && queue?.pending.length) {
         if (!supported) return json({ error: 'This upload needs a connection.' }, 409);
-        try { return await saveOnDevice(active, url, method, raw); }
+        try { return await saveOnDevice(active, url, method, raw, undefined, offline ? undefined : init || {method}); }
         catch (error) { return json({ error: (error as Error).message || 'This device could not save the change.' }, 409); }
       }
       if (allowed && !offline) return saveOnDevice(active, url, method, raw, init || { method });
@@ -445,13 +456,14 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
   try {
     const board=url.pathname==='/api/whiteboard';
     const calendar=url.pathname==='/api/calendar';
+    const appointmentHistory=url.pathname==='/api/tickets/upcoming';
     const device=await activeDevice();
     const queue=device && await deviceRead<OfflineOutbox>(outboxKey(device.scope));
     const revision=identityRevision;
     const detailId=/^\/api\/tickets\/([^/]+)$/.exec(url.pathname)?.[1];
     const ticketDetail=detailId && queue?.pending.length && device &&
       (await deviceRead<OfflineRecords>(snapshotKey(device.scope)))?.tickets.some(ticket=>ticket.id===detailId);
-    const liveTickets=board||calendar||ticketDetail;
+    const liveTickets=board||calendar||appointmentHistory||ticketDetail;
     if (!liveTickets && !onlineHistory && url.pathname!=='/api/communications' && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
       const result=await localRead();
       if(result.ok)return result;
@@ -503,6 +515,13 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
             }
             return merged;
           };
+          if(appointmentHistory){
+            const owner=url.searchParams.get('customerId');
+            const inScope=(ticket:any)=>ticket.customerId===owner&&ticket.locationId===device.scope.locationId&&ticket.scheduledStart;
+            const rows=result.tickets.map(merge).filter(inScope);
+            const ids=new Set(rows.map((ticket:any)=>ticket.id));
+            return json({...result,tickets:[...rows,...pending.filter(ticket=>inScope(ticket)&&!ids.has(ticket.id))]});
+          }
           if(calendar){
             const localRows=offlineReadRecords(state.snapshot,url).tickets as any[];
             const inRange=new Set(localRows.map(t=>t.id));

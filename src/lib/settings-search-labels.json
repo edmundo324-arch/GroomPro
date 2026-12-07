@@ -332,7 +332,6 @@
       "Appearance status",
       "Appointment Details",
       "Appointment Presentation",
-      "Appointment Preview",
       "Arrange Selected Details",
       "Bold",
       "Border thickness",
@@ -342,6 +341,7 @@
       "Color coverage at the start · %",
       "Copy from service type",
       "Copy from status",
+      "Find appointment information",
       "Line",
       "New customer · no completed grooming visit in months",
       "Service type",
@@ -403,9 +403,10 @@
     ],
     "workflow/popup": [
       "Arrival Order Position",
+      "Bold",
       "Calendar popup details",
       "Find popup information",
-      "Order of additional details",
+      "Order of selected details",
       "Preview with my business data",
       "Show short labels in the popup"
     ],

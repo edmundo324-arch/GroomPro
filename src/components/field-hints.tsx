@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {sideHintPlacement,hintTargets,targetsBox} from '../lib/hint-placement';
+import {hintPortalHost,sideHintPlacement,hintTargets,targetsBox} from '../lib/hint-placement';
 import {describeCustomerField} from '../lib/customer-field-purpose';
 import {describeField} from '../lib/field-discovery';
 function isSearchInput(element:HTMLElement){
@@ -32,5 +32,5 @@ export function FieldHints({enabled,customer=false}:{enabled:boolean;customer?:b
   return()=>{clearTimeout(timer);document.removeEventListener('pointerover',show);document.removeEventListener('pointerout',leave);document.removeEventListener('focusin',show);document.removeEventListener('change',show);document.removeEventListener('keydown',key);window.removeEventListener('blur',close);window.removeEventListener('resize',close);window.removeEventListener('scroll',close,true)};
  },[enabled,customer]);
  useEffect(()=>{if(!enabled||!hint||isSearchInput(hint.element))return;const targets=hintTargets(hint.element);targets.forEach(t=>t.classList.add('gp-hint-target'));return()=>targets.forEach(t=>t.classList.remove('gp-hint-target'))},[enabled,hint]);
- return enabled&&hint?createPortal(<div className="gp-help-popup" role="tooltip" style={{left:hint.left,top:hint.top,width:hint.width,maxHeight:hint.maxHeight}}><header><strong>{hint.name}</strong><button type="button" aria-label="Close help" onClick={()=>setHint(null)}>×</button></header><div>{hint.help}</div>{!customer&&hint.relatedPath&&<small>Find: {hint.relatedPath}</small>}</div>,document.body):null;
+ return enabled&&hint?createPortal(<div className="gp-help-popup" role="tooltip" style={{left:hint.left,top:hint.top,width:hint.width,maxHeight:hint.maxHeight}}><header><strong>{hint.name}</strong><button type="button" aria-label="Close help" onClick={()=>setHint(null)}>×</button></header><div>{hint.help}</div>{!customer&&hint.relatedPath&&<small>Find: {hint.relatedPath}</small>}</div>,hintPortalHost(hint.element)):null;
 }

@@ -67,6 +67,7 @@ enum PaymentType {
   DEBIT
   GIFT_CARD
   OTHER
+  CHECK
 }
 enum TicketLineType {
   SERVICE

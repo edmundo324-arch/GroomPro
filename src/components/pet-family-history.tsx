@@ -1,4 +1,5 @@
 "use client";
+import {useAppointmentAppearance} from './use-appointment-appearance';
 import {helpfulError} from '../lib/human-communication';
 import {useEffect,useState} from 'react';
 import {employeeFetch} from '@/src/lib/employee-fetch';
@@ -16,7 +17,7 @@ export function PetFamilyTransfer({pet,onSaved,onClose}:{pet:PetRecord;onSaved:(
 }
 export function PetTicketHistory({petId}:{petId:string}){
  const [appearance,setAppearance]=useState({});
- useEffect(()=>{let live=true;const refresh=()=>employeeFetch('/api/workflow-settings').then(r=>r.ok?r.json():null).then(d=>{if(live&&d)setAppearance(d.settings||{})}).catch(()=>{});void refresh();window.addEventListener('groompro:appearance-changed',refresh);return()=>{live=false;window.removeEventListener('groompro:appearance-changed',refresh)}},[]);
+ useAppointmentAppearance(setAppearance);
  const [tickets,setTickets]=useState<any[]>([]),[next,setNext]=useState<string|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  async function load(after=''){setBusy(true);setError('');try{const r=await employeeFetch('/api/pets/history?petId='+encodeURIComponent(petId)+(after?'&after='+encodeURIComponent(after):'')),d=await r.json();if(!r.ok)throw Error(d.error);setTickets(previous=>after?[...previous,...d.tickets]:d.tickets);setNext(d.next)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  useEffect(()=>{setTickets([]);setNext(null);void load()},[petId]);

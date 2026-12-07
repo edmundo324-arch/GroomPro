@@ -144,3 +144,37 @@
 @media(pointer:coarse){.gp-vip-badge{height:28px}}
 
 .pmi-wordmark{box-sizing:border-box;display:inline-block;vertical-align:middle;width:auto;height:2.25rem;max-width:100%;object-fit:contain;background:#fff;padding:2px 4px;border-radius:4px}.gp-topbar .gp-brand:has(.pmi-wordmark){min-width:48px;line-height:1}
+
+/* Row colors shared by Settings, POS Items and the Status picker. */
+:root {
+  --gp-list-row-odd: #f5f8fc;
+  --gp-list-row-even: #fcfdff;
+  --gp-list-row-hover: #e5eff7;
+}
+.gp-hover-group .gp-setting-choices { gap: 0; margin-top: 4px; }
+.gp-workflow-settings .gp-settings-list-row,
+.gp-hover-group .gp-setting-choices > .gp-settings-list-row,
+.gp-popup-detail-order li.gp-settings-list-row {
+  box-sizing: border-box;
+  min-height: 24px;
+  margin: 0;
+  padding: 2px 7px;
+  align-items: center;
+  font: inherit;
+  line-height: 1.2;
+  border-bottom: 1px solid #e5edf6;
+}
+:is(.gp-setting-choices,.gp-appointment-arrange,.gp-popup-detail-order) .gp-settings-list-row:nth-child(odd) { background: var(--gp-list-row-odd); }
+:is(.gp-setting-choices,.gp-appointment-arrange,.gp-popup-detail-order) .gp-settings-list-row:nth-child(even) { background: var(--gp-list-row-even); }
+:is(.gp-setting-choices,.gp-appointment-arrange,.gp-popup-detail-order) .gp-settings-list-row:focus-within { background: var(--gp-list-row-hover); }
+.gp-hover-group .gp-settings-list-row input { margin-block: 0; }
+.gp-workflow-settings .gp-settings-list-row > strong { font: inherit; }
+@media (hover: hover) {
+  :is(.gp-setting-choices,.gp-appointment-arrange,.gp-popup-detail-order) .gp-settings-list-row:hover { background: var(--gp-list-row-hover); }
+}
+@media (pointer: coarse) {
+  .gp-workflow-settings .gp-settings-list-row,
+  .gp-hover-group .gp-setting-choices > .gp-settings-list-row,
+  .gp-popup-detail-order li.gp-settings-list-row { min-height: 44px; }
+  .gp-settings-list-row .gp-btn { min-height: 44px; }
+}

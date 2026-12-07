@@ -8,3 +8,28 @@ for(const pending of [false,true])test(pending?'old employee queue stays intact 
  const response=await context.exports.deviceFetch('/api/pos-operation',{method:'POST',body:JSON.stringify({kind:'STATUS',ticketId:'t',details:{status:'CHECKED_IN'}})});
  assert.equal(response.status,200);assert.equal(calls.length,2);assert.equal(new Headers(calls[0].init.headers).has('x-groompro-offline'),!pending);assert.equal(new Headers(calls[1].init.headers).has('x-groompro-offline'),false);assert.equal(store.get('queue').pending.length,pending?1:0);if(pending)assert.equal(store.get('queue').pending[0].id,'old-command');assert.equal(store.get('active-employee'),undefined);
 });
+
+for(const scenario of ['online','offline','related edit'])test('an older ticket outside the device copy: '+scenario,async()=>{
+ const scope={tenantId:'tenant',locationId:'shop',employeeId:'employee'};
+ const prior={id:'existing',url:'/api/pos-operation',method:'POST',body:JSON.stringify({kind:'STATUS',ticketId:scenario==='related edit'?'old':'another'})};
+ const queue={pending:[prior],confirmed:[],archived:[]};
+ const snapshot={tickets:[]};
+ const active={scope,validUntil:Date.now()+60000};
+ const deps={
+  './offline-actions':require('../src/lib/offline-actions.ts'),
+  './offline-pin-device':{localPinSession:()=>false,lockedForPin:()=>false},
+  './offline-device-store':{outboxKey:()=> 'queue',snapshotKey:()=> 'snapshot',deviceRead:async key=>({queue,snapshot,'active-employee':active})[key]},
+  './offline-records':{findRecord:()=>undefined,projectOffline:()=>{throw Error('Missing ticket')}}
+ };
+ const calls=[];
+ const context={exports:{},require:key=>deps[key]||{},window:Object.assign(new EventTarget(),{location:{origin:'https://test.invalid'}}),navigator:{onLine:scenario!=='offline'},location:{origin:'https://test.invalid'},Headers,Response,URL,Event,CustomEvent,crypto,Date,fetch:async(url,init)=>{
+  if(String(url)==='/api/employee/session')return Response.json({employee:{id:'employee'}});
+  calls.push(JSON.parse(init.body));return Response.json({ok:true});
+ }};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/offline-device.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,context);
+ const intent={kind:'STATUS',ticketId:'old',details:{status:'READY'},requestKey:'original'};
+ const response=await context.exports.deviceFetch('/api/pos-operation',{method:'POST',body:JSON.stringify(intent)});
+ assert.equal(response.status,scenario==='online'?200:409);
+ assert.deepEqual(calls,scenario==='online'?[intent]:[]);
+ assert.deepEqual(queue.pending,[prior]);
+});

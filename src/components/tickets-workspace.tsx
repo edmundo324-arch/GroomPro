@@ -1,4 +1,5 @@
 "use client";
+import {useAppointmentAppearance} from './use-appointment-appearance';
 import {dateRangeShortcut,dateShortcuts} from '../lib/date-range-shortcuts';
 import {ticketListRows,ticketSearchText} from '../lib/ticket-list';
 import {helpfulError} from '../lib/human-communication';
@@ -17,7 +18,7 @@ type Ticket={id:string;orderNumber:number;scheduledStart:string|null;status?:str
 export function TicketsWorkspace({date,onOpenTicket,onOpenCustomer,onNewTicket,refreshKey=0,requestsOnly=false}:{onOpenCustomer?:(id:string)=>void;requestsOnly?:boolean;refreshKey?:number;date:Date;onOpenTicket:(id:string)=>void;onNewTicket:()=>void}){
  const {visible,revision:moduleRevision}=useModuleRefresh(['/api/ticket','/api/pos-operation']);
  const[presentation,setPresentation]=useState<any>({hoverFields:[],statusStyles:{}});
- useEffect(()=>{const load=()=>employeeFetch('/api/workflow-settings').then(r=>r.json()).then(d=>setPresentation(d.settings||{}));void load();window.addEventListener('groompro:appearance-changed',load);return()=>window.removeEventListener('groompro:appearance-changed',load)},[]);
+ useAppointmentAppearance(setPresentation);
  const {hover,details,show,hide}=useAppointmentPreview(presentation,visible);
  const loaded=useRef(false);
  const[tickets,setTickets]=useState<Ticket[]>([]);const[query,setQuery]=useState("");const[status,setStatus]=useState("ALL");const[loading,setLoading]=useState(true);

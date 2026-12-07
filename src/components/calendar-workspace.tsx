@@ -54,8 +54,28 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
  useEffect(()=>{const navigate=(event:Event)=>{const value=(event as CustomEvent).detail?.date;if(/^\d{4}-\d{2}-\d{2}$/.test(value||'')){setDate(dayStart(new Date(value+'T12:00:00')));setView('Day')}};window.addEventListener('groompro:calendar-date',navigate);return()=>window.removeEventListener('groompro:calendar-date',navigate)},[]);
  const {visible,revision:moduleRevision}=useModuleRefresh(['/api/employee','/api/staff','/api/booking','/api/operating-hours','/api/whiteboard','/api/calendar/blocks','/api/workflow-settings']);
  const[presentation,setPresentation]=useState<any>({hoverFields:['time','pet','package','notes','customer'],statusStyles:{}});
- useEffect(()=>{if(!visible)return;employeeFetch('/api/workflow-settings').then(r=>r.json()).then(d=>{if(d.settings)setPresentation(d.settings)}).catch(()=>{})},[visible,moduleRevision]);
  const scope=usePreferenceScope();
+ const appearanceRequest=useRef(0);
+ useEffect(()=>{
+  if(!visible)return;
+  function refresh(){
+   const request=++appearanceRequest.current;
+   employeeFetch('/api/workflow-settings').then(async response=>response.ok?response.json():null).then(data=>{
+    if(request===appearanceRequest.current&&data?.settings)setPresentation(data.settings);
+   }).catch(()=>{});
+  }
+  function preview(event:Event){
+   const change=(event as CustomEvent).detail;if(change?.module!=='Calendar')return;
+   if(change.clear)refresh();
+   else if(change.appearance){++appearanceRequest.current;setPresentation((previous:any)=>({...previous,...change.appearance}));}
+  }
+  refresh();
+  window.addEventListener('groompro:appearance-changed',refresh);
+  window.addEventListener('groompro:module-appearance-preview',preview);
+  return ()=>{++appearanceRequest.current;window.removeEventListener('groompro:appearance-changed',refresh);window.removeEventListener('groompro:module-appearance-preview',preview)};
+ },[visible,moduleRevision,scope]);
+
+
  const [width,changeWidth]=useCalendarWidth(scope,JSON.stringify(presentation.posLayout?.calendarPreferences||{}));
  const[optionsOpen,setOptionsOpen]=useState(false);const calendarRoot=useRef<HTMLElement>(null);
  const showCalendarOptions=()=>{
@@ -68,8 +88,6 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
  const focusSearch=()=>{setSearchOpen(true);setOptionsOpen(false);requestAnimationFrame(()=>searchInput.current?.focus())};
  const closeSearch=()=>{setSearchOpen(false);searchButton.current?.focus()};
  const {hover,setHover,details:hoverDetails,show:showPreview,stay,leave}=useAppointmentPreview(presentation,visible);
- useEffect(()=>{const refresh=()=>employeeFetch('/api/workflow-settings').then(r=>r.json()).then(d=>setPresentation(d.settings));window.addEventListener('groompro:appearance-changed',refresh);return()=>window.removeEventListener('groompro:appearance-changed',refresh)},[]);
- useEffect(()=>{const preview=(event:Event)=>{const d=(event as CustomEvent).detail;if(d?.module!=='Calendar')return;if(d.clear)employeeFetch('/api/workflow-settings').then(r=>r.json()).then(w=>setPresentation(w.settings||{})).catch(()=>{});else if(d.appearance)setPresentation((v:any)=>({...v,...d.appearance}))};window.addEventListener('groompro:module-appearance-preview',preview);return()=>window.removeEventListener('groompro:module-appearance-preview',preview)},[]);
  function cardStyle(t:Ticket){
   const full=calendarHoverTicket(t,tickets);
   const type=t.calendarPetId&&full.petServiceTypes?.[t.calendarPetId]&&petServiceType(full,t.calendarPetId);
@@ -295,12 +313,16 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
    }catch(e){if(!signal.aborted && loadedRange.current!==rangeKey){setLoading(false);setError((e as Error).message);}}
   }
   let stop:(()=>void)|undefined;
+  function usablePrepared(data:any){
+   // Online, refresh older device copies that predate the calendar's color facts.
+   return data&&(!navigator.onLine||(data.tickets||[]).every((t:any)=>typeof t.isNewCustomer==='boolean'));
+  }
   async function open(){
    if(loadedRange.current!==rangeKey){
     setLoading(true);
     const version=ticketRevision.current;
     const local=await preparedCalendar(scope,range).catch(()=>undefined);
-    if(!signal.aborted&&local?.data){setTimezone(local.zone);if(Array.isArray(local.hours?.hours))setShopHours(local.hours);display(local.data,local.zone,version);}
+    if(!signal.aborted&&local&&usablePrepared(local.data)){setTimezone(local.zone);if(Array.isArray(local.hours?.hours))setShopHours(local.hours);display(local.data,local.zone,version);}
    }
    if(signal.aborted)return;
    await refresh();
@@ -309,7 +331,7 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
   async function shared(){
    const version=ticketRevision.current;
    const local=await preparedCalendar(scope,range).catch(()=>undefined);
-   if(local?.data&&version===ticketRevision.current)display(local.data,local.zone,version);
+   if(local&&version===ticketRevision.current){if(usablePrepared(local.data))display(local.data,local.zone,version);else if(!signal.aborted)await refresh();}
   }
   window.addEventListener('groompro:shop-ticket',shared);
   void open();

@@ -23,3 +23,10 @@ The sample-copy option can link the new business to GroomPro's existing SMS/emai
 Focused automated checks cover PIN/session behavior, scoped transactions, pickup cancellation and calling, message-provider sharing, callback signature boundaries, feedback isolation/version conflicts, and copied-record relationships. Browser checks use the actual guide/window components with fictional records and verify movement, scrolling, screenshots, saving, reopening, cross-business owner feedback and access to the underlying workspace.
 
 No live business was copied and no real texts/emails were sent by these checks. Local fixtures do not prove GoDaddy's database configuration or provider delivery. The two businesses are created by the owner after deployment. Copies do not include active sessions, PIN credentials, stored card tokens, import staging/recovery internals or provider credentials. External image/document links remain links. Payment processing and the real 123Pet backup remain tabled.
+
+## December 7 report-testing update
+
+1. In the Rubber Doggies Grooming shop, open Reports and select September 16 through December 7, 2026. Open a newly closed grooming ticket and a full wash ticket. Verify a zero balance and three service lines per groom or two per full wash.
+2. Compare the payment breakdown with the closed tickets. The update records simulated cash, check, Visa, Mastercard, Discover and Amex payments, with and without tips. Existing closed tickets keep their original history.
+3. In Calendar, check several dates beginning December 8. About three out of five eligible appointments per day should be confirmed, rounded to a whole appointment. Existing confirmations are retained. These status updates do not send messages.
+4. After another app restart, compare the same report totals. The one-time update should add no further payments or tips.

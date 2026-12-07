@@ -15,7 +15,7 @@ import { getActiveEmployeeSession } from "@/src/lib/employee-session";
 import { awardRewards, getTenantNumberSetting, settleOwedBalance } from "@/src/lib/customer-account";
 
 const COOKIE = "groompro_session";
-const PAYMENT_TYPES = ["CASH", "VISA", "MASTERCARD", "AMEX", "DISCOVER", "DEBIT", "GIFT_CARD", "OTHER"] as const;
+const PAYMENT_TYPES = ["CASH", "VISA", "MASTERCARD", "AMEX", "DISCOVER", "DEBIT", "GIFT_CARD", "OTHER", "CHECK"] as const;
 function tenantFrom(r: NextRequest) { return r.headers.get("x-tenant-id") || process.env.GROOMPRO_DEV_TENANT_ID || ""; }
 function totals(lines: { quantity: number; unitPriceCents: number; discountCents: number }[], tipCents: number, salesTaxCents: number) {
   const subtotalCents = lines.reduce((sum, l) => sum + Math.max(0, l.unitPriceCents * l.quantity - l.discountCents), 0);

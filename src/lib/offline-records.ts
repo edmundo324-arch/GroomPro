@@ -543,8 +543,10 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
     if (ticket) return { lines: ticket.lines };
   }
   if (path === '/api/tickets/upcoming') {
+    if(params.has('locationId')&&params.get('locationId')!==state.scope.locationId)
+      throw Error('Reconnect to see appointments from the selected shop.');
     const customer=findRecord(state,'customer',customerId||'');
-    return {tickets:state.tickets.filter(t=>t.customerId===customerId&&t.locationId===state.scope.locationId&&t.scheduledStart).map(t=>({
+    return {partialHistory:true,tickets:state.tickets.filter(t=>t.customerId===customerId&&t.locationId===state.scope.locationId&&t.scheduledStart).map(t=>({
       ...t, customer:customer?{firstName:customer.firstName,lastName:customer.lastName}:t.customer,
       appointmentTimezone:state.location.timezone
     }))};

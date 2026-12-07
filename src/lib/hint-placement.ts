@@ -1,3 +1,6 @@
+export function hintPortalHost(element:Element|null){
+ return element?.closest('dialog[open]')??document.body;
+}
 type Box={left:number;right:number;top:number;bottom:number};
 export function sideHintPlacement(box:Box,viewport:{width:number;height:number}){
  const margin=8,gap=10,minWidth=180;

@@ -1,3 +1,7 @@
+import {customerStates} from '@/src/lib/appointment-customer-state';
+import {calendarAssignmentPlans} from '@/src/lib/calendar-assignment-recovery';
+import {lineSchedule} from '@/src/lib/pet-scheduling';
+import type {PlannedPackage} from '@/src/lib/planned-package-rules';
 import {familyPetOrderBy} from '@/src/lib/family-pet-order';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/src/lib/db';
@@ -43,6 +47,7 @@ async function snapshot(request: NextRequest) {
     where: { tenantId, active: true, OR: [
       { lastVisit: { gte: since, lte: now } },
       { pets: { some: { lastVisit: { gte: since, lte: now } } } },
+      { tickets: { some: { locationId, status: { in: ['CHECKED_IN','IN_PROGRESS','READY'] } } } },
       { tickets: { some: { locationId, status: 'CLOSED', OR: [{ closedAt: { gte: since, lte: now } }, { scheduledStart: { gte: since, lte: now } }] } } },
       { tickets: { some: { locationId, scheduledStart: { gte: start, lt: through } } } },
     ] },
@@ -73,9 +78,16 @@ async function snapshot(request: NextRequest) {
   const values = new Map(settings.map(entry => [entry.settingKey, entry.value]));
   const latestCall=new Map(calls.filter(call=>call.action===pickupCallAction).map(call=>[call.entityId,call]));
   const contactsByCustomer=new Map(customers.map(customer=>[customer.id,customer.communications.filter(c=>c.direction==='OUTBOUND'&&['SENT','DELIVERED'].includes(c.deliveryStatus))]));
-  const records = tickets.map(ticket => {
+  // Prepare the same presentation facts as the online calendar for the device's booked dates.
+  const calendarTickets=tickets.filter(t=>t.locationId===locationId&&t.scheduledStart&&t.scheduledStart>=start&&t.scheduledStart<through);
+  const presented=new Map((await customerStates(tenantId,calendarTickets)).map(t=>[t.id,t]));
+  const records = tickets.map(raw => {
+    const ticket=presented.get(raw.id)??raw;
+    const timed={...ticket,lineStarts:values.get(lineStartsKey(ticket.id))||{}};
+    const plans=(values.get(plannedSettingKey(ticket.id)) as {items?:PlannedPackage[]}|undefined)?.items||[];
+
     const call=latestCall.get(ticket.id);
-    return {...attendingPets(ticket),lineStarts:values.get(lineStartsKey(ticket.id))||{},plannedAssignments:(values.get(plannedSettingKey(ticket.id)) as {items?:unknown}|undefined)?.items||[],
+    return {...attendingPets(ticket),hasBookedService:undefined,lineStarts:timed.lineStarts,plannedAssignments:presented.has(raw.id)?calendarAssignmentPlans(tenantId,{...timed,lineStarts:lineSchedule(timed)},plans):plans,
       pickupCalledAt:pickupCallTime(ticket.pickupAt&&call&&call.occurredAt>=ticket.pickupAt?call:null),
       firstMessageSentAt:firstTicketMessageAt(ticket.id,contactsByCustomer.get(ticket.customerId)||[]),...pickupContacts(ticket.id,ticket.pickupAt,contactsByCustomer.get(ticket.customerId)||[]),...(ticket.pickupAt&&calls.some(c=>c.entityId===ticket.id&&c.action===pickupContactAction&&c.occurredAt>=ticket.pickupAt!&&recordedPickupContact(c))?{readyContacted:true}:{})};
   });
