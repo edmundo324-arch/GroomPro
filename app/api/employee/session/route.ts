@@ -1,6 +1,6 @@
 import {deviceApproved,deviceApprovalCookie} from '@/src/lib/device-authorization';
 import {isPlatformRole} from '@/src/lib/roles';
-import {pinVaultConfigured,pinVaultKey,sealPin} from '@/src/lib/pin-vault';
+import {pinVaultConfigured,pinVaultKey,sealPin,openPin} from '@/src/lib/pin-vault';
 import {platformRestriction} from '@/src/lib/platform-restrictions';
 import {randomBytes} from 'node:crypto';
 import {writeAudit} from '@/src/lib/audit';
@@ -99,12 +99,23 @@ async function signIn(request: NextRequest) {
     return recordQuickPunch(request,tenantId,user,body.action);
   }
   if(body.automatic){
-    // Another employee’s unknown prefixes need explicit submission. The exact match can upgrade its own record.
-    if(users.some(candidate=>candidate.id!==user.id&&!Array.isArray(candidate.pinPrefixHashes)))return NextResponse.json({pending:true,message:'Finish entering your PIN, then press Enter or Continue.'},{status:202});
+    const pending=()=>NextResponse.json({pending:true,message:'Finish entering your PIN, then press Enter or Continue.'},{status:202});
+    if(matches.length!==1)return pending();
     for(const candidate of users){
       if(candidate.id===user.id)continue;
-      if(await verifyPin(pin,candidate.pinHash))return NextResponse.json({pending:true,message:'Press Continue to verify this PIN securely.'},{status:202});
-      for(const hash of candidate.pinPrefixHashes as string[])if(await verifyPin(pin,hash))return NextResponse.json({pending:true,message:'Press Continue to verify this PIN securely.'},{status:202});
+      if(Array.isArray(candidate.pinPrefixHashes)){
+        for(const hash of candidate.pinPrefixHashes)if(await verifyPin(pin,hash as string))return pending();
+        continue;
+      }
+      // The maximum-length exact match cannot be the beginning of a longer PIN.
+      if(pin.length===10)continue;
+      if(body.mode!=='APPROVAL'||!pinVaultConfigured())return pending();
+      const record=await db.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:pinVaultKey(candidate.id)}}});
+      let existing:string;
+      try{existing=openPin(record?.value,tenantId,candidate.id)}catch{return pending()}
+      if(!await verifyPin(existing,candidate.pinHash))return pending();
+      if(existing.startsWith(pin))return pending();
+      await db.user.updateMany({where:{tenantId,id:candidate.id,pinHash:candidate.pinHash},data:{pinPrefixHashes:await hashPinPrefixes(existing)}});
     }
   }
   if(!Array.isArray(user.pinPrefixHashes))await db.user.updateMany({where:{id:user.id,tenantId,pinHash:user.pinHash},data:{pinPrefixHashes:await hashPinPrefixes(pin)}});

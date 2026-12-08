@@ -29,6 +29,25 @@ require('./load-ts.cjs');
 const deps={'./db':{db:{user:{findFirst:async({where})=>disabled.has(where.id)?null:users[where.id]}}},'./request-location':{requestLocation:async()=>scope.locationId},'./device-authorization':{deviceApprovalCookie:'groompro_device_approval',deviceApproved:async()=>true},'./roles':{isPlatformRole:()=>false},'./workflow-settings':{workflowSettings:async()=>({securityMode:'SESSION'})},'./platform-restrictions':{platformRestriction:async()=>false},'./offline-actions':require('../src/lib/offline-actions.ts'),'./offline-pin-proof':require('../src/lib/offline-pin-proof.ts')};
 const verifier={};
 new Function('require','exports',ts.transpileModule(fs.readFileSync('src/lib/offline-pin-server.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(n=>deps[n]||require(n),verifier);
+const pinCrypto=require('../src/lib/pin.ts');
+const manager={id:'manager',role:'MANAGER',pinPrefixHashes:null};
+const staff={id:'staff',role:'FRONT',pinPrefixHashes:[]};
+const mockDb={
+ user:{findMany:async()=>[manager,staff],updateMany:async({where,data})=>{assert.equal(where.id,manager.id);Object.assign(manager,data)}},
+ employeeSession:{findFirst:async()=>({userId:staff.id})},
+ actionApproval:{create:async({data})=>{assert.equal(data.approverId,manager.id);assert.equal(data.requestHash,'a'.repeat(64));return {id:'verified-action'}}}
+};
+const sessionDeps={
+ 'next/server':require('next/server'),'node:crypto':require('node:crypto'),
+ '@/src/lib/db':{db:mockDb},'@/src/lib/device-authorization':{deviceApprovalCookie:'groompro_device_approval',deviceApproved:async()=>true},
+ '@/src/lib/roles':{isPlatformRole:()=>false},'@/src/lib/pin-vault':{pinVaultConfigured:()=>false},
+ '@/src/lib/platform-restrictions':{platformRestriction:async()=>null},'@/src/lib/audit':{writeAudit:async()=>{}},
+ '@/src/lib/pin':pinCrypto,'@/src/lib/employee-session':{createDeviceId:()=>'fixture'},
+ '@/src/lib/pin-attempts':{allowPinAttempt:async()=>true},'@/src/lib/business-context':{businessId:()=>true},
+ '@/src/lib/platform-business':{}
+};
+const sessionRoute={};
+new Function('require','exports',ts.transpileModule(fs.readFileSync('app/api/employee/session/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(key=>sessionDeps[key],sessionRoute);
 let cloudEmployee,documentOutage=false;const trace=[],approvalAttempts=[];
 function app(){
  const {createElement:h,useState,useEffect}=m.react;
@@ -54,14 +73,14 @@ const server=http.createServer(async(req,res)=>{
  if(url.pathname==='/'&&documentOutage){res.writeHead(503);return res.end()}
  if(url.pathname==='/'){res.setHeader('Content-Type','text/html');res.setHeader('Set-Cookie','groompro_device=fixture; Path=/');return res.end(html)}
  trace.push([req.method,url.pathname]);
- const request=new NextRequest(url,{method:req.method,headers:req.headers,...(body?{body}:{})});
+ const request=new NextRequest(url,{method:req.method,headers:{...req.headers,'x-tenant-id':'shop'},...(body?{body}:{})});
  const reply=(value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value))};
  if(url.pathname==='/api/employee/session' && req.method==='POST'){
    const b=JSON.parse(body);
    if(b.mode==='APPROVAL'){
      approvalAttempts.push(b.automatic);
-     if(b.automatic)return reply({pending:true},202);
-     return b.pin==='51234'?reply({approval:'verified-action'}):reply({error:'Manager PIN required'},403);
+     const result=await sessionRoute.POST(request);
+     return reply(await result.json(),result.status);
    }
    if(b.mode==='CHECK_PREPARED_PIN'){checks.push(b.grant.employeeId);return reply({allowed:await verifier.checkPreparedPin(request,'shop',b.grant,b.proof)})}
    if(b.mode==='RESUME_OFFLINE'){cloudEmployee=await verifier.resumeShift(request,'shop',b.grant,b.key);return reply({employee:users[cloudEmployee]},cloudEmployee?200:403)}
@@ -81,6 +100,9 @@ const server=http.createServer(async(req,res)=>{
 });
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
+ manager.pinHash=await pinCrypto.hashPin('51234');
+ staff.pinHash=await pinCrypto.hashPin('123456');
+ staff.pinPrefixHashes=await pinCrypto.hashPinPrefixes('123456');
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port;
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'pmi-pin-switch-'));
@@ -124,12 +146,15 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   await evaluate('m.device.activateLocalEmployee({...'+JSON.stringify(scope)+',employeeId:"Abby",idleMinutes:30,issuedAt:Date.now()})');
   await evaluate("void m.employee.requestEmployeePin('APPROVAL','a'.repeat(64)).then(result=>window.openedProtectedModule=result?.approval)");
   await until('!!document.querySelector("input[type=password]")');
-  await call('Input.insertText',{text:'51234'});
-  await delay(850);
-  assert.deepEqual(approvalAttempts,[]);
-  await click('Continue');
+  await call('Input.insertText',{text:'512'});
+  await until("document.querySelector('[role=alert]')?.textContent.length>0");
+  assert.equal(await evaluate('!!window.openedProtectedModule'),false);
+  await call('Input.insertText',{text:'34'});
   await until("window.openedProtectedModule==='verified-action'");
-  assert.deepEqual(approvalAttempts,[false]);
+  assert.deepEqual(approvalAttempts,[true,true]);
+  assert.equal(manager.pinPrefixHashes.length,2);
+  assert.equal(await evaluate("!!document.querySelector('input[type=password]')"),false);
+  console.log('PASS: typing the final digits of an older manager PIN approved the requested module without a submit.');
   await evaluate('navigator.serviceWorker.register("/groompro-offline-worker.js").then(()=>navigator.serviceWorker.ready).then(w=>w.active.postMessage({type:"prepare-shell",assets:[]}))');
   await until('(async()=>!!(await caches.match("/__groompro_offline_shell")))()');
   documentOutage=true;

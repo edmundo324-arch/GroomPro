@@ -43,6 +43,6 @@ export function usePinSignIn(open:boolean,onSignedIn:(result:any)=>void, options
   }catch(error){if(current.current===value&&visible.current)setError(error instanceof Error?error.message:'PoodleMeIn could not be reached. Press Continue to try again.')}
   finally{inFlight.current=false;setBusy(false)}
  }
- useEffect(()=>{if(!open||pin.length<3||options?.mode==='APPROVAL')return;const timer=setTimeout(()=>void submit(true),650);return()=>clearTimeout(timer)},[open,pin,busy,options?.mode]);
+ useEffect(()=>{if(!open||pin.length<3)return;const timer=setTimeout(()=>void submit(true),650);return()=>clearTimeout(timer)},[open,pin,busy,options?.mode]);
  return {pin,setPin,error,setError,notice,busy,submit};
 }
