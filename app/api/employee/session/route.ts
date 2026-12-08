@@ -99,8 +99,8 @@ async function signIn(request: NextRequest) {
     return recordQuickPunch(request,tenantId,user,body.action);
   }
   if(body.automatic){
-    // Old records must be upgraded explicitly; do not recognize a prefix of another PIN.
-    if(users.some(candidate=>!Array.isArray(candidate.pinPrefixHashes)))return NextResponse.json({pending:true,message:'An older PIN record needs verification. Press Continue to sign in securely.'},{status:202});
+    // Another employee’s unknown prefixes need explicit submission. The exact match can upgrade its own record.
+    if(users.some(candidate=>candidate.id!==user.id&&!Array.isArray(candidate.pinPrefixHashes)))return NextResponse.json({pending:true,message:'Finish entering your PIN, then press Enter or Continue.'},{status:202});
     for(const candidate of users){
       if(candidate.id===user.id)continue;
       if(await verifyPin(pin,candidate.pinHash))return NextResponse.json({pending:true,message:'Press Continue to verify this PIN securely.'},{status:202});

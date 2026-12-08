@@ -420,6 +420,7 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
   if (!read) return fetch(input, init);
   const onlineHistory=url.pathname==='/api/tickets/confirmation-request';
   async function localRead() {
+    if(url.pathname==='/api/workflow-settings'&&url.searchParams.has('verifySave'))return json({error:'Reconnect to verify your saved settings.'},503);
     if(onlineHistory)return json({error:'Reconnect to check this appointment’s confirmation history.'},503);
     const device = active || await activeDevice();
     const data = device && await projected(device,true);

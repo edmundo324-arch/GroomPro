@@ -69,3 +69,9 @@ test('both editors accept the shared catalog and keep five ticket fields, order 
  inOrder(html,ticket.map(key=>'data-popup-field="'+key+'"'));
  assert.match(html,/data-popup-field="payments" style="font-weight:700"/);
 });
+
+test('a saved customer-first arrangement renders before the time and each dog',()=>{
+ const fields=['customer','time','pet.name'];
+ const html=renderToStaticMarkup(React.createElement(CalendarHover,{hover:{ticket:sample,x:0,y:0,width:320},fields,bold:['customer'],details:buildHoverDetails(sample,fields)}));
+ inOrder(html,['data-popup-field="customer"','data-popup-field="time"','data-popup-field="pet.name"']);
+});

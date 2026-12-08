@@ -8,6 +8,7 @@ export type SettingsSearchEntry = {
   keywords: string;
   access?: 'admin' | 'manager' | 'platform' | 'owner';
   aliases?: string[];
+  showAccessHint?: boolean;
   anchor?: string;
   field?: string;
   steps?: string[];
@@ -87,6 +88,7 @@ for(const [path,title] of Object.entries(sectionLabels)){
  if(!sections[path])sections[path]=[title,'Open '+title+' settings.',title];
 }
 export const settingsSearchEntries: SettingsSearchEntry[] = [
+  {path:['workflow','authorization'], title:'PIN timeout after inactivity', description:'Set how many minutes of inactivity pass before staff enter a PIN again.', keywords:'pin idle lock screen timer duration how long before asking for a pin minutes timeout automatic log out', aliases:['pin','pin timeout','inactivity','idle timeout'], access:'admin', showAccessHint:true, anchor:'employee-pin-timeout', steps:['Inactivity minutes']},
   {path:['communications','pickup'], title:'Ready for Pickup Reminder Interval', description:'Choose a timed reminder or wait until another appointment is marked ready.', keywords:'ready for pick-up pickup notices popup pop up frequency snooze repeat notification minutes', access:'manager', anchor:'pickup-reminder-interval', aliases:['ready for pickup','ready for pick up'], steps:['Ready for Pickup Reminder Interval']},
  {path:['payroll'],title:'Payroll Setup',description:'Choose individual employee pay methods or one shared method. Payroll payments and tax filings are not connected.',keywords:'payroll hourly commission salary whichever higher employee pay method business common shared',access:'manager',anchor:'payroll-setup',steps:['Payroll Setup']},
  {path:['rewards','promotions'],title:'Discounts & promotions',description:'Create percent or dollar offers and choose eligible customers and items.',keywords:'discount coupon promotion military VIP percent dollar best largest offer',access:'manager',anchor:'promotion-settings',steps:['Discounts & promotions']},
@@ -249,7 +251,7 @@ export function findSettings(query: string, role?: string, mounted:SettingsSearc
     if(!unique.get(key)?.anchor)unique.set(key,entry);
   }
   return [...unique.values()].flatMap(entry => {
-    if (role && entry.access && !(entry.access === 'owner' ? role === 'PLATFORM_OWNER' : entry.access === 'platform' ? platform : admin || entry.access === 'manager' && role === 'MANAGER')) return [];
+    if (role && entry.access && !entry.showAccessHint && !(entry.access === 'owner' ? role === 'PLATFORM_OWNER' : entry.access === 'platform' ? platform : admin || entry.access === 'manager' && role === 'MANAGER')) return [];
     const title = terms(entry.title), keywords = terms(entry.keywords);
     const haystack = [title, keywords, terms(entry.description), terms(settingsBreadcrumb(entry))].join(' ');
     if (!normalized.split(' ').every(word => haystack.includes(word))) return [];

@@ -29,7 +29,7 @@ require('./load-ts.cjs');
 const deps={'./db':{db:{user:{findFirst:async({where})=>disabled.has(where.id)?null:users[where.id]}}},'./request-location':{requestLocation:async()=>scope.locationId},'./device-authorization':{deviceApprovalCookie:'groompro_device_approval',deviceApproved:async()=>true},'./roles':{isPlatformRole:()=>false},'./workflow-settings':{workflowSettings:async()=>({securityMode:'SESSION'})},'./platform-restrictions':{platformRestriction:async()=>false},'./offline-actions':require('../src/lib/offline-actions.ts'),'./offline-pin-proof':require('../src/lib/offline-pin-proof.ts')};
 const verifier={};
 new Function('require','exports',ts.transpileModule(fs.readFileSync('src/lib/offline-pin-server.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(n=>deps[n]||require(n),verifier);
-let cloudEmployee,documentOutage=false;const trace=[];
+let cloudEmployee,documentOutage=false;const trace=[],approvalAttempts=[];
 function app(){
  const {createElement:h,useState,useEffect}=m.react;
  function Workspace(){
@@ -58,6 +58,11 @@ const server=http.createServer(async(req,res)=>{
  const reply=(value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value))};
  if(url.pathname==='/api/employee/session' && req.method==='POST'){
    const b=JSON.parse(body);
+   if(b.mode==='APPROVAL'){
+     approvalAttempts.push(b.automatic);
+     if(b.automatic)return reply({pending:true},202);
+     return b.pin==='51234'?reply({approval:'verified-action'}):reply({error:'Manager PIN required'},403);
+   }
    if(b.mode==='CHECK_PREPARED_PIN'){checks.push(b.grant.employeeId);return reply({allowed:await verifier.checkPreparedPin(request,'shop',b.grant,b.proof)})}
    if(b.mode==='RESUME_OFFLINE'){cloudEmployee=await verifier.resumeShift(request,'shop',b.grant,b.key);return reply({employee:users[cloudEmployee]},cloudEmployee?200:403)}
    const name=b.pin==='51234'?'Abby':b.pin==='72345'?'Zagla-M':null;if(!name)return reply({error:'Wrong PIN'},401);
@@ -117,6 +122,14 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   for(const [button,name,code] of [['PIN','Zagla-M','72345'],['Zagla-M','Abby','51234']]){await click(button);await pin(code);await until('document.querySelector("output")?.textContent==='+JSON.stringify(name))}
   // The full shop prepares active-employee during snapshot refresh. Activate the same saved scope here.
   await evaluate('m.device.activateLocalEmployee({...'+JSON.stringify(scope)+',employeeId:"Abby",idleMinutes:30,issuedAt:Date.now()})');
+  await evaluate("void m.employee.requestEmployeePin('APPROVAL','a'.repeat(64)).then(result=>window.openedProtectedModule=result?.approval)");
+  await until('!!document.querySelector("input[type=password]")');
+  await call('Input.insertText',{text:'51234'});
+  await delay(850);
+  assert.deepEqual(approvalAttempts,[]);
+  await click('Continue');
+  await until("window.openedProtectedModule==='verified-action'");
+  assert.deepEqual(approvalAttempts,[false]);
   await evaluate('navigator.serviceWorker.register("/groompro-offline-worker.js").then(()=>navigator.serviceWorker.ready).then(w=>w.active.postMessage({type:"prepare-shell",assets:[]}))');
   await until('(async()=>!!(await caches.match("/__groompro_offline_shell")))()');
   documentOutage=true;

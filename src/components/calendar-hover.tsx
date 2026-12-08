@@ -1,6 +1,6 @@
 "use client";
 import {Fragment} from 'react';
-import {informationGroups,selectedInformation,informationLabel,defaultPopupBold} from '../lib/calendar-hover-fields';
+import {popupOrderGroups,selectedInformation,informationLabel,defaultPopupBold} from '../lib/calendar-hover-fields';
 import {appointmentDetailValue} from '../lib/appointment-display';
 import {popupPosition} from '../lib/calendar-interaction';
 import {DismissButton} from './dismiss-button';
@@ -68,7 +68,7 @@ export function CalendarHover({hover,fields,labels,bold,details,onEnter,onLeave,
    if(!content)return null;
    return <span key={key} data-popup-field={key} style={{fontWeight:emphasis.has(key)?700:400}}>{labels&&informationLabel(key==='pet.name'?'pet':key)+': '}{content}</span>;
   };
-  return informationGroups.map(group=>{
+  return popupOrderGroups.map(group=>{
    const keys=selectedInformation(chosen,group);
    if(!keys.length)return null;
    if(group.match('pet.name'))return (t.pets||[]).map(({pet}:any)=>{

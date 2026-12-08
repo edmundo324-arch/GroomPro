@@ -150,7 +150,13 @@ export const informationGroups=[{name:'Ticket information',help:'Appointment tim
 export const informationLabel=(key:string)=>calendarHoverFields[key].replace(/^(Ticket|Customer|Pet|Service line) — /,'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\bCents\b/g,'($)').replace(/\bPct\b/g,'percent').replace(/\bId\b|\bid\b/g,'ID');
 
 export const canonicalChoice=(key:string)=>key==='pet'?'pet.name':key;
-export function selectedInformation(fields:string[],group:typeof informationGroups[number]){
+export function selectedInformation(fields:string[],group:{match:(key:string)=>boolean}){
  return popupFields(fields).filter(key=>Object.hasOwn(calendarHoverFields,key)&&group.match(key));
 }
 export const defaultPopupBold=['time','ticket.arrivalPriority','customer','pet.name'];
+
+// Ticket and customer facts appear once per appointment. Pet facts repeat for each dog.
+export const popupOrderGroups=[
+ {name:'Ticket and customer information',match:(key:string)=>informationGroups[0].match(key)||informationGroups[1].match(key)},
+ informationGroups[2]
+];

@@ -62,6 +62,10 @@ export function SettingsSearch({role,children,featureCatalog}:{featureCatalog?:{
   const show=open&&!!query.trim();
   function go(entry:SettingsSearchEntry) {
     setOpen(false);
+    if(entry.showAccessHint && role && !['PLATFORM_OWNER','DEVELOPER','ADMIN'].includes(role)){
+      setMessage('An administrator can change the PIN timeout in Settings → Calendar & workflow → PIN & approvals → Inactivity minutes.');
+      return;
+    }
     setMessage("");setDestination({...entry});
   }
   return <SettingsDestination.Provider value={destination?{entry:destination,done:()=>setDestination(null)}:null}>
