@@ -339,6 +339,7 @@ export const guideScreenshots:Record<string,{src:string;caption:string}>={
 "23":{src:"/testing-guide/prepaid-packages.png",caption:"Packages → + PrePaid Package → Add PrePaid"},
 "36":{src:"/testing-guide/pickup-notices.png",caption:"Pickup Notices → Dog Name, Send Text and ⋯"},
 "37":{src:"/testing-guide/find-items.png",caption:"Day → POS → Items → Search Items"},
+"96":{src:"/testing-guide/shop-device-setup.png",caption:"Settings → Network & Offline Operations → Set up a second device or review offline changes → Shop Device Connection"},
 "38":{src:"/testing-guide/prepaid-packages.png",caption:"Packages → PrePaid Packages → Each Visit Covers"},
 "40":{src:"/testing-guide/pickup-notices.png",caption:"Pickup Notices → Undo Completion"},
 "41":{src:"/testing-guide/message-templates.png",caption:"Messaging → Message Templates"},

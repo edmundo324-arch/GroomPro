@@ -125,10 +125,14 @@ export function OfflineIndicator({ scope, employeeId }: { scope: string; employe
       <section aria-label="Offline changes">
       <p role="status"><strong>{mode}</strong> · {hostStatus}</p>
       <fieldset><legend>Shop Device Connection</legend>
+        <details><summary>How to connect a shop computer and phone</summary><ol>
+          <li><strong>Shop computer.</strong> Open this shop while online, enable sharing below, then choose Use This Device as Shop Host. Keep the app open.</li>
+          <li><strong>Phone or tablet.</strong> Join the same shop Wi-Fi. Open the same business and location, sign in, then enable sharing on that device too.</li>
+        </ol></details>
         <label><input type="checkbox" checked={linkEnabled===linkKey} onChange={e=>{const enabled=e.target.checked;localStorage.setItem(linkKey,enabled?'on':'off');setLinkEnabled(enabled?linkKey:'');}}/> Enable Shop Device Sharing</label>
         {linkEnabled===linkKey&&<div><p role="status">{state.ready?linkStatus:'Preparing local records.'}</p>
           <button type="button" className="gp-btn" disabled={!link.current} onClick={()=>void link.current?.chooseHost()}>Use This Device as Shop Host</button>
-          <p>Connect each device while online on the same Wi-Fi. Keep PoodleMeIn open on the host during an outage.</p></div>}
+          <p>Open Network diagnostics & troubleshooting below. Direct shop connections shows how many other devices this one can reach.</p></div>}
       </fieldset>
       <details><summary>Network diagnostics &amp; troubleshooting</summary>
         <p>Device network: {online?'Connected':'Offline'}. PoodleMeIn cloud: {cloud}. Direct shop connections: {peers?.connected||0}.</p>
