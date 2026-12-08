@@ -25,7 +25,7 @@ export async function employeeQualification(tenantId:string,userId:string,now=ne
 
 // Called inside the close transaction. Historical closed tickets retain their
 // original amounts; changing a compensation plan never rewrites past payroll.
-export async function finalizeTicketCommissions(tx:any,tenantId:string,ticketId:string,prepaidBases:Map<string,number>=new Map()){
+export async function finalizeTicketCommissions(tx:any,tenantId:string,ticketId:string,prepaidBases:Map<string,number>=new Map(),asOf=new Date()){
  const lines=await tx.ticketLine.findMany({where:{ticketId,ticket:{tenantId}},include:{service:true,product:true},orderBy:{sortOrder:'asc'}});
  const employees=new Map<string,Awaited<ReturnType<typeof employeeQualification>>>();const perDog=new Set<string>();
  for(const line of lines){
@@ -37,9 +37,9 @@ export async function finalizeTicketCommissions(tx:any,tenantId:string,ticketId:
    await tx.ticketLine.update({where:{id:line.id},data:{commissionCents:line.assignedUserId?payout:0}});
    continue;
   }
-  if(!line.assignedUserId||isPrepaidPurchaseLine(line)){await tx.ticketLine.update({where:{id:line.id},data:{commissionCents:0}});continue}
+  if(!line.assignedUserId||isPrepaidPurchaseLine(line)||(line.totalCents===0&&line.description?.endsWith(' · Not needed'))){await tx.ticketLine.update({where:{id:line.id},data:{commissionCents:0}});continue}
   let context=employees.get(line.assignedUserId);
-  if(!context){context=await employeeQualification(tenantId,line.assignedUserId,new Date(),tx);employees.set(line.assignedUserId,context)}
+  if(!context){context=await employeeQualification(tenantId,line.assignedUserId,asOf,tx);employees.set(line.assignedUserId,context)}
   const {employee,rules,qualification}=context;
   const scope=line.packageId?'PACKAGE':line.lineType==='PRODUCT'?'PRODUCT':'SERVICE';
   const keys=[line.serviceId,line.service?.code,line.service?.category,line.productId,line.product?.category,line.packageId,line.role].filter(Boolean);

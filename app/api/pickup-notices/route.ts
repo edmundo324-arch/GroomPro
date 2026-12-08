@@ -1,3 +1,5 @@
+import {getServicePrice} from '@/src/lib/pricing';
+import {expressionLine} from '@/src/lib/board-display';
 import {zonedParts} from '@/src/lib/operating-hours';
 import {deliveryMessage} from '@/src/lib/human-communication';
 import {pickupCallAction,pickupContactAction,recordedPickupContact,pickupContactMethods} from '@/src/lib/pickup-call';
@@ -51,9 +53,12 @@ export async function GET(r:NextRequest){
  const front=[];
  if(rows.length){
   const display=(await (await import('@/src/lib/workflow-settings')).workflowSettings(c.tenantId)).boardDisplay;
+  const services=rows.some(row=>(row.value as any)?.result==='DONE_NOT_REQUESTED')?
+   (await db.service.findMany({where:{tenantId:c.tenantId,active:true,name:{contains:'Anal'}},select:{id:true,name:true}})).filter(service=>expressionLine({service})):[];
+  const priced=await Promise.all(services.map(async service=>({...service,cents:(await getServicePrice(c.tenantId,locationId,service.id))?.finalPriceCents})));
   for(const row of rows){
    const n=row.value as any,rule=display.notices[n.result as keyof typeof display.notices];
-   if(display.analEnabled&&rule?.enabled&&(!todayOnly||zonedParts(new Date(n.readyAt),zone).date===today))front.push({...n,state:rule.text});
+   if(display.analEnabled&&rule?.enabled&&(n.result==='DONE_NOT_REQUESTED'||!todayOnly||zonedParts(new Date(n.readyAt),zone).date===today))front.push({...n,state:rule.text,services:n.result==='DONE_NOT_REQUESTED'?priced:undefined});
   }
  }
  return reply({enabled,locationId,locations,notices:[...front,...notices.filter(Boolean)],snoozeMinutes:policy.pickupNoticeSnoozeMinutes??5});
@@ -73,8 +78,10 @@ export const POST=withRequestPolicy(async(r:NextRequest)=>{
  const locationId=saved?.locationId||(locations.length===1?locations[0].id:'');
  if(!locationId||b.locationId!==locationId)return reply({error:'Open the reminder at this device’s assigned shop.'},403);
  if(b.kind==='ANAL'){
-  const key={tenantId:c.tenantId,settingKey:'PICKUP_ANAL:'+locationId+':'+b.ticketId+':'+b.petId};
-  await db.tenantSetting.deleteMany({where:{...key,value:{path:'$.readyAt',equals:b.readyAt}}});
+  try{
+   const {resolveAnalNotice}=await import('@/src/lib/board-anal');
+   await resolveAnalNotice(c.tenantId,locationId,b.ticketId,b.petId,c.session.user.id,b.readyAt,b.decision||'DISMISS',b.serviceId);
+  }catch(error){return reply({error:(error as Error).message},409)}
   return reply({ok:true});
  }
  const t=await db.ticket.findFirst({where:{id:String(b.ticketId||''),tenantId:c.tenantId,locationId,status:'READY',pickupCompletedAt:null},select:{id:true,pickupAt:true}});

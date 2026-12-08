@@ -3,7 +3,7 @@
 import {helpfulError} from '../lib/human-communication';
 import {createContext,useEffect,useId,useRef,useState} from 'react';
 import {fieldLabel} from '../lib/field-discovery';
-import {findSettings,settingsBreadcrumb,type SettingsSearchEntry} from '../lib/settings-search';
+import {findSettings,settingsBreadcrumb,settingsResultKey,type SettingsSearchEntry} from '../lib/settings-search';
 
 export const SettingsBranch = createContext<string[]>([]);
 export const SettingsDestination = createContext<{
@@ -79,7 +79,7 @@ export function SettingsSearch({role,children,featureCatalog}:{featureCatalog?:{
           onChange={event=>{setQuery(event.target.value);setMessage("");setOpen(true)}}/>
       </div>
       {message&&<p className="gp-settings-finder-message" role="status">{helpfulError(message)}</p>}{show&&<div className="gp-settings-finder-results" id={id}>
-        {matches.length?<ul ref={results}>{matches.map(entry=><li key={settingsBreadcrumb(entry)}>
+        {matches.length?<ul ref={results}>{matches.map(entry=><li key={settingsResultKey(entry)}>
           <button type="button" onClick={()=>go(entry)}>
             <strong>{entry.title}</strong>
             <small>{settingsBreadcrumb(entry)}</small>

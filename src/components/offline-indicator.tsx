@@ -133,7 +133,7 @@ export function OfflineIndicator({ scope, employeeId }: { scope: string; employe
       <details><summary>Network diagnostics &amp; troubleshooting</summary>
         <p>Device network: {online?'Connected':'Offline'}. PoodleMeIn cloud: {cloud}. Direct shop connections: {peers?.connected||0}.</p>
         {linkEnabled===linkKey&&!peers?.connected&&<p>Keep the host open on the same private network. Guest Wi-Fi, client isolation, a firewall or separate network segments can prevent a connection. This device cannot determine which one applies.</p>}
-        <p>Pending changes: {pending}. Messages waiting for sync: {state.pending.filter(c=>c.url.split('?')[0]==='/api/communications').length}. Changes needing review: {state.pending.filter(c=>c.issue).length}.</p>
+        <p>Pending changes: {pending}. Messages waiting for sync: {state.pending.filter(c=>c.url?.split('?')[0]==='/api/communications').length}. Changes needing review: {state.pending.filter(c=>c.issue).length}.</p>
         <button type="button" disabled={testing} onClick={testOffline}>Test offline readiness</button>
         {testResult&&<p role="status">{testResult}</p>}{storage!==null&&<p>Browser storage available on this device: {storage} MB.</p>}
         <button type="button" onClick={downloadReport}>Download support diagnostic report</button>

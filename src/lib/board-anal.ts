@@ -1,3 +1,5 @@
+import type {Prisma} from '@prisma/client';
+import {getServicePrice} from './pricing';
 import {db} from './db';
 import {workflowSettings} from './workflow-settings';
 import {expressionLine,outcomes,Outcome} from './board-display';
@@ -15,22 +17,20 @@ export async function recordAnalResult(tenantId:string,locationId:string,ticketI
   const requested=lines.filter(l=>l.sourceKey!=='WHITEBOARD_ANAL_FREE');
   if(Boolean(requested.length)===(result==='DONE_NOT_REQUESTED'))throw Error('The booked services changed. Refresh the board.');
   const key={tenantId,settingKey:'WB_ANAL_STATE:'+ticketId+':'+petId};
-  type Price={unitPriceCents:number;discountCents:number;totalCents:number;commissionCents:number};
+  type Price={description?:string;unitPriceCents:number;discountCents:number;totalCents:number;commissionCents:number};
   const previous=(await tx.tenantSetting.findUnique({where:{tenantId_settingKey:key}}))?.value as {result?:string,prices?:Record<string,Price>}|null;
   if(previous?.result===result&&pet.analSituation===result)return;
   const prices:Record<string,Price>={...previous?.prices};
-  if(result==='DONE_NOT_REQUESTED'&&!lines.length)await tx.ticketLine.create({data:{ticketId,petId,lineType:'SERVICE',role:'ADD_ON',sourceKey:'WHITEBOARD_ANAL_FREE',description:'Anal Expression',sortOrder:ticket.lines.length}});
+  if(result==='DONE_NOT_REQUESTED'&&!lines.length)await tx.ticketLine.create({data:{ticketId,petId,lineType:'SERVICE',role:'ADD_ON',sourceKey:'WHITEBOARD_ANAL_FREE',assignedUserId:userId,description:'Anal Expression',sortOrder:ticket.lines.length}});
   if(result==='NOT_NEEDED')for(const line of requested){
    const {unitPriceCents,discountCents,totalCents,commissionCents}=line;
-   prices[line.id]={unitPriceCents,discountCents,totalCents,commissionCents};
-   await tx.ticketLine.update({where:{id:line.id},data:{unitPriceCents:0,discountCents:0,totalCents:0,commissionCents:0}});
+   prices[line.id]={description:line.description,unitPriceCents,discountCents,totalCents,commissionCents};
+   await tx.ticketLine.update({where:{id:line.id},data:{description:line.description+" · Not needed",unitPriceCents:0,discountCents:0,totalCents:0,commissionCents:0}});
   }
   if(result==='DONE_REQUESTED'&&previous?.result==='NOT_NEEDED')for(const line of requested){
    if(prices[line.id]&&line.unitPriceCents===0)await tx.ticketLine.update({where:{id:line.id},data:prices[line.id]});
   }
-  const subtotal=(await tx.ticketLine.aggregate({where:{ticketId},_sum:{totalCents:true}}))._sum.totalCents||0;
-  const tax=settings.posLayout.automaticNewTicketTax?Math.round(subtotal*settings.posLayout.taxRatePct/100):ticket.salesTaxCents;
-  await tx.ticket.update({where:{id:ticketId},data:{salesTaxCents:tax,totalCents:subtotal+tax+ticket.tipCents}});
+  await refreshAnalTotal(tx,ticket,settings);
   await tx.ticketPet.update({where:{id:pet.id},data:{analSituation:result}});
   const value={result,prices};
   await tx.tenantSetting.upsert({where:{tenantId_settingKey:key},create:{...key,value},update:{value}});
@@ -40,3 +40,36 @@ export async function recordAnalResult(tenantId:string,locationId:string,ticketI
   await tx.auditEntry.create({data:{tenantId,actorType:"EMPLOYEE",actorUserId:userId,customerId:ticket.customerId,entityType:'TICKET',entityId:ticketId,action:'WHITEBOARD_ANAL',summary:'Recorded anal expression result for '+pet.pet.name,details:{petId,result}}});
  });
 }
+// FRONT DESK EXPRESSION DECISION STARTS HERE
+async function refreshAnalTotal(tx: Prisma.TransactionClient,ticket:{id:string;salesTaxCents:number;tipCents:number},settings:Awaited<ReturnType<typeof workflowSettings>>){
+ const ticketId=ticket.id;
+  const subtotal=(await tx.ticketLine.aggregate({where:{ticketId},_sum:{totalCents:true}}))._sum.totalCents||0;
+  const tax=settings.posLayout.automaticNewTicketTax?Math.round(subtotal*settings.posLayout.taxRatePct/100):ticket.salesTaxCents;
+  await tx.ticket.update({where:{id:ticketId},data:{salesTaxCents:tax,totalCents:subtotal+tax+ticket.tipCents}});
+}
+
+export async function resolveAnalNotice(tenantId:string,locationId:string,ticketId:string,petId:string,userId:string,readyAt:string,decision:string,serviceId?:string){
+ await db.$transaction(async tx=>{
+  await tx.$queryRaw`SELECT id FROM Ticket WHERE tenantId=${tenantId} AND locationId=${locationId} AND id=${ticketId} FOR UPDATE`;
+  const key={tenantId,settingKey:'PICKUP_ANAL:'+locationId+':'+ticketId+':'+petId};
+  const notice=(await tx.tenantSetting.findUnique({where:{tenantId_settingKey:key}}))?.value as {result:string;readyAt:string}|null;
+  if(!notice||notice.readyAt!==readyAt)throw Error('This notice has changed. Refresh the front desk window.');
+  if(notice.result==='DONE_NOT_REQUESTED'){
+   if(!['APPROVE','DECLINE'].includes(decision))throw Error('Record whether the customer approved the charge.');
+   const ticket=await tx.ticket.findFirst({where:{id:ticketId,tenantId,locationId},include:{lines:{where:{petId,sourceKey:'WHITEBOARD_ANAL_FREE'}}}});
+   if(!ticket||ticket.lines.length!==1)throw Error('Open the ticket and review the expression line.');
+   if(decision==='APPROVE'){
+    if(['CLOSED','CANCELLED','NO_SHOW'].includes(ticket.status))throw Error('Review this closed ticket before adding a charge.');
+    const service=await tx.service.findFirst({where:{id:serviceId||'',tenantId,active:true}});
+    if(!service||!expressionLine({service}))throw Error('Choose the expression service the customer approved.');
+    const price=await getServicePrice(tenantId,locationId,service.id);
+    if(!price)throw Error('Review this service price before charging.');
+    await tx.ticketLine.update({where:{id:ticket.lines[0].id},data:{serviceId:service.id,description:service.name,commissionPct:service.commissionPct,unitPriceCents:price.finalPriceCents,totalCents:price.finalPriceCents}});
+    await refreshAnalTotal(tx,ticket,await workflowSettings(tenantId,tx));
+   }else if(ticket.lines[0].totalCents!==0)throw Error('Review the existing charge before recording a courtesy service.');
+  }else if(decision!=='DISMISS')throw Error('Refresh to review the updated service result.');
+  await tx.auditEntry.create({data:{tenantId,actorType:'EMPLOYEE',actorUserId:userId,entityType:'TICKET',entityId:ticketId,action:'ANAL_FRONT_DECISION',summary:'Front desk recorded the expression discussion.',details:{petId,decision,result:notice.result}}});
+  await tx.tenantSetting.delete({where:{tenantId_settingKey:key}});
+ });
+}
+// FRONT DESK EXPRESSION DECISION ENDS HERE

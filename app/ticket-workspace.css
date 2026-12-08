@@ -734,3 +734,8 @@ dialog.gp-warning-dialog{box-sizing:border-box;max-width:min(420px,calc(100vw - 
 
 .gp-conflict-field {outline:2px solid #bd2534;outline-offset:-2px;border-radius:4px;background:#fff4f3;padding:4px}
 .gp-warning-dialog section {margin-block:.6rem;overflow-wrap:anywhere}
+
+/* Reserve the employee label's space while its floating picker is open. */
+:is(.gp-pos-desktop,.gp-pos-phone) .gp-flat-items .gp-inline-item-value.is-editing:has([role="combobox"]){position:relative}
+:is(.gp-pos-desktop,.gp-pos-phone) .gp-flat-items .gp-inline-item-value.is-editing:has([role="combobox"])>.gp-inline-value-text{display:block;visibility:hidden}
+:is(.gp-pos-desktop,.gp-pos-phone) .gp-flat-items .gp-inline-item-value.is-editing:has([role="combobox"])>.gp-inline-value-editor{display:block;position:absolute;inset-inline:0;top:50%;transform:translateY(-50%)}

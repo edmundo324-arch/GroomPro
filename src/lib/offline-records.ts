@@ -1,6 +1,7 @@
 // OFFLINE RECORD OPERATIONS STARTS HERE
+import {petServiceType} from './calendar-presentation';
 import {expressionLine} from './board-display';
-import {boardHandoffs,boardLinesForDog,waitingLabel,boardAssignmentRoles} from './whiteboard-roles';
+import {boardHandoffs,boardLinesForDog,waitingLabel,boardAssignmentRoles,employeeCanHandleBoardRoles} from './whiteboard-roles';
 import {startedPackage,rememberWork,restoreWork} from './package-work';
 import {pickupContactMethods} from './pickup-call';
 import {ticketSettledCents} from './ticket-settlement';
@@ -393,8 +394,8 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
     if(body.value==='DONE_NOT_REQUESTED'&&!anal.length)ticket.lines.push({id:'anal:'+ticket.id+':'+pet.petId,petId:pet.petId,lineType:'SERVICE',role:'ADD_ON',quantity:1,unitPriceCents:0,totalCents:0,discountCents:0,description:'Anal Expression',sourceKey:'WHITEBOARD_ANAL_FREE'});
     for(const line of requested){
       if(body.value==='NOT_NEEDED'&&!line.analPreviousPrice){
-        line.analPreviousPrice={unitPriceCents:line.unitPriceCents,totalCents:line.totalCents,discountCents:line.discountCents,commissionCents:line.commissionCents};
-        Object.assign(line,{unitPriceCents:0,totalCents:0,discountCents:0,commissionCents:0});
+        line.analPreviousPrice={description:line.description,unitPriceCents:line.unitPriceCents,totalCents:line.totalCents,discountCents:line.discountCents,commissionCents:line.commissionCents};
+        Object.assign(line,{description:line.description+" · Not needed",unitPriceCents:0,totalCents:0,discountCents:0,commissionCents:0});
       }else if(body.value==='DONE_REQUESTED'&&line.analPreviousPrice){Object.assign(line,line.analPreviousPrice);delete line.analPreviousPrice}
     }
     const subtotal=ticket.lines.reduce((sum:number,l:any)=>sum+(l.totalCents||0),0);
@@ -407,6 +408,14 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
     if(body.lineRole==='GROOM'&&!ticket.checkedInAt)throw Error('Check this dog in before choosing Groomed By.');
     if(body.handoff && (body.handoff!==waitingLabel(body.lineRole)||!boardHandoffs(state.lookups['/api/workflow-settings']?.settings?.boardHandoffs)[body.handoff as "PAW"|"WAG"]?.enabled||body.userId))throw Error('Choose a valid handoff.');
     if(!lines.length)throw Error('Open the ticket again to refresh this service.');
+    if(body.userId&&ticket.scheduledStart){
+      const day=zonedParts(new Date(ticket.scheduledStart),state.location.timezone).date;
+      const staff=state.lookups['/api/whiteboard?date='+day]?.employees;
+      if(staff){
+        const employee=staff.find((e:any)=>e.id===body.userId);
+        if(!employee||!employeeCanHandleBoardRoles(employee.jobTitle,lines.map(l=>l.role),petServiceType(ticket,body.petId)))throw Error('Choose a qualified employee for this step.');
+      }
+    }
     ticket.handoffs={...ticket.handoffs,[body.petId+':'+body.lineRole]:body.handoff||null};
     if(!body.handoff)for(const l of lines){l.assignedUserId=body.userId||null;l.assignedUser=state.lookups['/api/employees']?.employees?.find((e:any)=>e.id===body.userId)||null;l.assignedAt=body.userId?now:null}
   } else if (path === '/api/whiteboard' && body.action==='PRIORITY') {

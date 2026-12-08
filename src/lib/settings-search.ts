@@ -219,6 +219,10 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
   }),
 ];
 
+export function settingsResultKey(entry: SettingsSearchEntry) {
+  return JSON.stringify([entry.path, entry.title]);
+}
+
 export function settingsBreadcrumb(entry: SettingsSearchEntry) {
   return ['Settings', ...entry.path.map((_, index) => sections[entry.path.slice(0, index + 1).join('/')]?.[0]||entry.path[index]), ...(entry.steps || [])].join(' → ');
 }
@@ -241,7 +245,7 @@ export function findSettings(query: string, role?: string, mounted:SettingsSearc
   const unique=new Map<string,SettingsSearchEntry>();
   const capabilities:SettingsSearchEntry[]=catalog.flatMap(f=>f.code&&f.name?[{path:['administration','access'],title:f.name,description:'Review business access to '+f.name+'.',keywords:'feature module capability '+f.code,anchor:'feature-'+f.code,access:'admin'}]:[]);
   for(const entry of [...fieldEntries,...mounted,...settingsSearchEntries,...capabilities]){
-    const key=entry.path.join('/')+'|'+entry.title;
+    const key=settingsResultKey(entry);
     if(!unique.get(key)?.anchor)unique.set(key,entry);
   }
   return [...unique.values()].flatMap(entry => {

@@ -8,7 +8,7 @@ function route(file,deps){
  new Function('exports','require',code)(exported,name=>deps[name]||{});
  return exported;
 }
-const common={'@/src/lib/arrival-order':require('../src/lib/arrival-order.ts'),'@/src/lib/whiteboard-roles':require('../src/lib/whiteboard-roles.ts'),'next/server':{NextResponse:Response},'@/src/lib/request-policy':{withRequestPolicy:fn=>fn,hidePlatformOwners:async()=>false}};
+const common={'@/src/lib/calendar-presentation':presentation,'@/src/lib/arrival-order':require('../src/lib/arrival-order.ts'),'@/src/lib/whiteboard-roles':require('../src/lib/whiteboard-roles.ts'),'next/server':{NextResponse:Response},'@/src/lib/request-policy':{withRequestPolicy:fn=>fn,hidePlatformOwners:async()=>false}};
 test('all six types survive notes validation and resolve separately for booked dogs, including old tickets',async()=>{
  const types=['GR','FW','FFT','VIP GR','VIP FW','VIP FFT'];
  const stored=['GR','FW','FFT','GR/FFT VIP','FW VIP','FFT VIP'];
@@ -45,7 +45,7 @@ test('Bonita has one package assignment per column, and waiting states survive c
   {id:'wash',packageGroupKey:'pkg',petId:dog,role:'BATH'},{id:'groom',packageGroupKey:'pkg',petId:dog,role:'GROOM'}]};
  const values=new Map(),changes=[];
  const tx={$queryRaw:async()=>{},tenantSetting:{findUnique:async q=>values.get(q.where.tenantId_settingKey.settingKey),upsert:async q=>values.set(q.create.settingKey,{value:q.update.value})},ticketLine:{updateMany:async q=>{changes.push(q);return {count:q.where.id.in.length}}}};
- const db={ticket:{findFirst:async()=>ticket},user:{findFirst:async()=>({id:'groomer',jobTitle:null})},$transaction:fn=>fn(tx)};
+ const db={tenantSetting:{findMany:async()=>[]},ticket:{findFirst:async()=>ticket},user:{findFirst:async()=>({id:'groomer',jobTitle:null})},$transaction:fn=>fn(tx)};
  let settings={};
  const api=route('app/api/whiteboard/route.ts',{...common,'@/src/lib/db':{db},'@/src/lib/whiteboard-roles':rules,'@/src/lib/workflow-settings':{workflowSettings:async()=>settings},'@/src/lib/request-location':{requestLocation:async()=>'here'},'@/src/lib/groomer-assignment':{syncActualGroomers:async()=>{}},'@/src/lib/employee-session':{getActiveEmployeeSession:async()=>({user:{id:'staff'}})},'@/src/lib/audit':{writeAudit:async()=>{}}});
  const patch=(lineRole,fields)=>api.PATCH({headers:{get:()=>'shop'},cookies:{get:()=>({value:'cookie'})},json:async()=>({ticketId:'t',petId:dog,action:'ASSIGN',lineRole,...fields})});
@@ -68,4 +68,12 @@ test('Bonita has one package assignment per column, and waiting states survive c
  ticket.lines=[{id:'one',petId:dog,role:'PREP'},{id:'two',petId:dog,role:'PREP'},{id:'other',petId:'honey',role:'PREP'}];
  assert.equal((await patch('PREP',{userId:'staff'})).status,200);
  assert.deepEqual(changes.at(-1).where.id.in,['one','two']);
+});
+
+test('FFT qualification is specific to the dog’s booked service',()=>{
+ const {employeeCanHandleBoardRoles:can}=require('../src/lib/whiteboard-roles.ts');
+ for(const type of ['FFT','FFT VIP'])assert.equal(can('Prep, Bath, FFT',['GROOM'],type),true);
+ for(const type of ['GR','GR/FFT VIP','FW',''])assert.equal(can('Prep, Bath, FFT',['GROOM'],type),false);
+ assert.equal(can('Prep,Bath',['PREP','BATH'],'GR'),true);
+ assert.equal(can('Prep,Bath,Groom',['GROOM'],'GR'),true);
 });
