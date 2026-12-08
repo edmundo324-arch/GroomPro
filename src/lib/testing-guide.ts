@@ -42,8 +42,8 @@ export const guideItems:GuideItem[]=[
     "id": "01",
     "section": "START HERE — EVERYDAY SHOP WORK",
     "title": "Clicking a dog's name — the reported error",
-    "steps": "Open Day, open a test POS ticket, and click Test Gizmo's name. Use a dog with an assigned grooming package. Click again to remove that package, then again to add it.",
-    "expected": "no saved-information error. The assigned package toggles without duplicating its items. Separate extras, products and other dogs' packages remain. Existing grooming history is preserved. Pet-name clicking adds/removes the package; editing the dog remains in the pet editor."
+    "steps": "Open Day, open a test POS ticket, and click Test Gizmo's name. Use a dog with an assigned grooming package. Select the other dog and switch back. Use the Add/Remove package control when you want to change the booking.",
+    "expected": "Selecting a dog shows that dog’s items and preserves its package. An explicit package change updates the intended dog. Separate extras, other dogs’ packages and grooming history are preserved."
   },
   {
     "id": "02",
@@ -56,7 +56,7 @@ export const guideItems:GuideItem[]=[
     "id": "03",
     "section": "START HERE — EVERYDAY SHOP WORK",
     "title": "Reorder Menu and Search",
-    "steps": "Right-click the blue menu, choose Reorder Menu, move two items and save. Refresh. Open Search, search for Rewards, follow the customer account result, then search for a different item.",
+    "steps": "Right-click the blue menu, choose Reorder Menu, drag one item to a new position, then move another with an arrow. Refresh. Open Search, search for Rewards, follow the customer account result, then search for a different item.",
     "expected": "menu order survives refresh. Search keeps its wording and remains open until you close it with X. You can move its window. It finds working modules/fields, not merely Settings. Multiple destinations let you choose; the destination uses the current customer where applicable and highlights the requested field."
   },
   {
@@ -64,7 +64,7 @@ export const guideItems:GuideItem[]=[
     "section": "START HERE — EVERYDAY SHOP WORK",
     "title": "Customer information and family contacts",
     "steps": "Open Customer Profile → Details. Enter three phone contacts and add another. Try creating another customer with the same primary phone, then a different phone with the same name/email.",
-    "expected": "family contacts remain on that customer's account. Matching phone numbers prevent duplicate customer creation; matching names/emails alone do not. New customers require a phone. Save and reopen to verify persistence."
+    "expected": "family contacts remain on that customer's account. A matching phone opens a red warning with choices to check the number or open the existing customer. Matching phone numbers prevent duplicate customer creation; matching names/emails alone do not. New customers require a phone. Save and reopen to verify persistence."
   },
   {
     "id": "05",
