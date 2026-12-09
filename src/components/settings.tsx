@@ -57,7 +57,7 @@ async function bulk(){
   pricingSaved(data,`${data.changedCount||0} ${type.toLowerCase()} base prices updated.`);setPricingScope('NONE');await load();
  }catch(error){setMessage(error instanceof Error?error.message:'Could not update pricing.')}finally{setPricingBusy(false)}
 }
-const items=type==="SERVICE"?services:packages;return <section className="gp-settings gp-settings-workspace"><div className="gp-calendar-head"><div><h1 className="gp-title">Settings</h1><p className="gp-subtitle">Business configuration · locations · pricing · data</p></div></div>{message&&<div className="gp-form-success">{message}</div>}<SettingsSearch featureCatalog={featureCatalog} role={role}><SettingsSections id="settings" label="Settings section" initial="workflow" sections={[
+const items=type==="SERVICE"?services:packages;return <section className="gp-settings gp-settings-workspace"><div className="gp-calendar-head"><div><h1 className="gp-title">Settings</h1><p className="gp-subtitle">Business configuration · locations · pricing · data</p></div></div>{message&&<div className="gp-form-success">{message}</div>}<SettingsSearch campaignAccess={campaignAccess} featureCatalog={featureCatalog} role={role}><SettingsSections id="settings" label="Settings section" initial="workflow" sections={[
  {id:'network-offline',label:'Network & Offline Operations',content:<section><h2>Network &amp; Offline Operations</h2><button className="gp-btn" onClick={()=>window.dispatchEvent(new Event('groompro:review-offline'))}>Set up a second device or review offline changes</button></section>},
  {id:'visual-layouts',label:'Visual module settings',content:<VisualSettingsEntry/>},
  {id:'workflow',label:'Calendar & workflow',content:<WorkflowSettings/>},

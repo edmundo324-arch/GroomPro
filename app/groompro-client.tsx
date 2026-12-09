@@ -158,7 +158,18 @@ function ShopWorkspace(){
 
  {m==="Calendar"&&<CalendarWorkspace activeTicketId={openTickets.find(t=>t.key===visibleTicket?.key)?.ticketId} employeeRole={employee?.role} viewShortcut={calendarShortcut} onWhiteboardPrepared={date=>setWhiteboardDate(new Date(date+"T12:00:00"))} requestedDate={scheduledCalendarDate} refreshKey={calendarRevision} onSlot={(date,resource)=>{if(!navigationRef.current.key)return false;window.dispatchEvent(new CustomEvent('groompro:calendar-slot',{detail:{date,resource}}));return true}} onNewTicket={(date,employeeId)=>openTicket(undefined,date,undefined,employeeId)} onOpenTicket={(id,petId)=>openTicket(id,undefined,undefined,undefined,false,petId)}/>}
  {m==="Customers"&&<CustomersWorkspace onCreateTicket={newForCustomer}/>}
- {m==="Tickets"&&<TicketsWorkspace onOpenCustomer={id=>setCustomer(id)} requestsOnly={requestsOnly} refreshKey={calendarRevision} date={new Date()} onOpenTicket={id=>openTicket(id)} onNewTicket={()=>openTicket()}/>}
+ {m==="Tickets"&&<TicketsWorkspace onOpenCustomer={id=>setCustomer(id)} requestsOnly={requestsOnly} refreshKey={calendarRevision} date={new Date()} onOpenTicket={id=>openTicket(id)} onNewTicket={()=>openTicket()}
+   draftActions={openTickets.filter(editor=>!editor.ticketId && editor.key!==visibleTicket?.key).map(editor=>(
+    <button key={editor.key} className="gp-btn" onClick={()=>{
+     setOpenedFrom("Tickets");
+     setPosInFront(false);
+     setCustomer(null);
+     setPosTicket(editor);
+    }}>
+     Resume draft {editor.key} · {editor.date.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+    </button>
+   ))}
+  />}
  {m==="Whiteboard"&&<section className="gp-whiteboard-host" style={{height:"calc(100vh - 140px)",minHeight:400,background:"var(--gp-secondary)"}}><Whiteboard date={whiteboardDate} boardOnly={boardDisplay.enabled} onBoardOnlyChange={boardDisplay.change}/></section>}
  {m==="Schedule"&&<section className="gp-settings"><h1 className="gp-title">Schedule</h1><StaffAvailabilitySettings key={scope+':'+(employee?.id||'')} taskOpen={!!employee&&taskOwner===scope+':'+employee.id} onToggleTask={employee?()=>setTaskOwner(current=>current===scope+':'+employee.id?'':scope+':'+employee.id):undefined}/>{active==='Schedule'&&employee&&taskOwner===scope+':'+employee.id&&<FloatingEditorWindow windowKey="schedule-staff-tasks" title="Staff tasks" onClose={()=>setTaskOwner('')}><StaffTasks/></FloatingEditorWindow>}</section>}
  {m==="Settings"&&<Settings featureCatalog={features} role={employee?.role} campaignAccess={features.some(f=>(f.code||f.featureCode)==="VISUAL_CAMPAIGNS"&&f.enabled===true)&&!features.some(f=>(f.code||f.featureCode)==="MESSAGING"&&f.enabled===false)}/>}
