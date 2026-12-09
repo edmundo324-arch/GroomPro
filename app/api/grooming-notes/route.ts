@@ -11,7 +11,7 @@ import {db} from '@/src/lib/db';
 import {getActiveEmployeeSession} from '@/src/lib/employee-session';
 import {ensureGroomingNotes,freezeNote,noteDeadline} from '@/src/lib/grooming-notes-store';
 import {initialGroomingInstructions} from '@/src/lib/grooming-note-defaults';
-import {noteFields,noteLabels,validInstructions} from '@/src/lib/grooming-notes-rules';
+import {priorGroomingNotes,noteFields,noteLabels,validInstructions} from '@/src/lib/grooming-notes-rules';
 import {loadBreeds} from '@/src/lib/breed-store';
 const tenant=(r:NextRequest)=>r.headers.get('x-tenant-id')||r.cookies.get('groompro_tenant')?.value||process.env.GROOMPRO_DEV_TENANT_ID||'';
 async function handlePolicyGET(r:NextRequest){
@@ -30,7 +30,8 @@ async function handlePolicyGET(r:NextRequest){
  if(imported.length){const dates=imported.map(n=>new Date(n.appointmentAt).getTime());const candidates=await tx.ticket.findMany({where:{tenantId,lines:{some:{petId:{in:pets.map(p=>p.id)}}},scheduledStart:{gte:new Date(Math.min(...dates)-86400000),lte:new Date(Math.max(...dates)+86400000)}},select:{id:true,orderNumber:true,scheduledStart:true,location:{select:{timezone:true}},lines:{select:{petId:true}}}});records.push(...importedGroomingHistory(pets,customerId,candidates.map(t=>({...t,historyDate:t.scheduledStart?zonedParts(t.scheduledStart,t.location.timezone||'America/Chicago').date:''}))));}
  records.sort((a,b)=>+(new Date(b.appointmentAt||0))-+(new Date(a.appointmentAt||0)));
  const breeds=await loadBreeds(tx,tenantId);
- return {customer:{...customer,notes:combinedCustomerNotes(customer)},pets,records,defaults:Object.fromEntries(pets.map(p=>{const history=records.filter(n=>n.petId===p.id&&n.ticketId!==ticketId&&!['CANCELLED','NO_SHOW'].includes(n.status)&&n.appointmentAt&&+new Date(n.appointmentAt)<=Date.now()),usual=history.filter(n=>n.usual).sort((a,b)=>+(b.usualAt||0)-+(a.usualAt||0))[0];const v=initialGroomingInstructions(p,usual?.instructions as any,history[0]?.instructions as any,breeds);if(!usual&&!history.length&&p.groomingNotes)v.specialNotes=p.groomingNotes;return [p.id,v]}))};
+ const prior=priorGroomingNotes<any>(records,ticketId);
+ return {customer:{...customer,notes:combinedCustomerNotes(customer)},pets,records,defaults:Object.fromEntries(pets.map(p=>{const history=prior.filter(n=>n.petId===p.id),usual=history.filter(n=>n.usual).sort((a,b)=>+(b.usualAt||0)-+(a.usualAt||0))[0];const v=initialGroomingInstructions(p,usual?.instructions as any,history[0]?.instructions as any,breeds);if(!usual&&!history.length&&p.groomingNotes)v.specialNotes=p.groomingNotes;return [p.id,v]}))};
  },{timeout:30000});return NextResponse.json(result,{headers:{'Cache-Control':'no-store'}});
  }catch(e){return NextResponse.json({error:(e as Error).message},{status:400})}
 }

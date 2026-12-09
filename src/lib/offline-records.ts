@@ -21,7 +21,7 @@ import { localToInstant, zonedParts, defaultHours, parseHours } from './operatin
 import { removePackageLine } from './package-removal';
 import { plannedKey } from './planned-package-rules';
 import { initialGroomingInstructions } from './grooming-note-defaults';
-import { notesDeadline } from './grooming-notes-rules';
+import { groomingHistoryCutoff, notesDeadline } from './grooming-notes-rules';
 import { buildHoverDetails } from './calendar-hover-details';
 import { reportCardText } from './report-card';
 import { offlineAction, offlineRecordId, type OfflineCommand } from './offline-actions';
@@ -103,7 +103,7 @@ function ticketSummary(state: OfflineRecords, ticket: any) {
 
 function noteDefaults(state: OfflineRecords, pet: any, before = Date.now(), ticketId?: string) {
   const history = state.notes.filter(note => note.petId === pet.id && note.ticketId !== ticketId &&
-    note.appointmentAt && +new Date(note.appointmentAt) < before)
+    note.appointmentAt && +new Date(note.appointmentAt) < Math.min(before, Date.now()))
     .filter(note => state.tickets.some(ticket => ticket.id === note.ticketId && !['CANCELLED', 'NO_SHOW'].includes(ticket.status)))
     .sort((a, b) => +new Date(b.appointmentAt) - +new Date(a.appointmentAt));
   const usual = history.filter(note => note.usual).sort((a, b) => +new Date(b.usualAt) - +new Date(a.usualAt))[0];
@@ -588,7 +588,7 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
       return { ...note, status: ticket?.status, orderNumber: ticket?.orderNumber };
     }).sort((a, b) => +new Date(b.appointmentAt) - +new Date(a.appointmentAt));
     return { customer, pets: customer.pets, records,
-      defaults: Object.fromEntries(customer.pets.map((pet: any) => [pet.id, noteDefaults(state, pet, Date.now(), ticketId || undefined)])) };
+      defaults: Object.fromEntries(customer.pets.map((pet: any) => [pet.id, noteDefaults(state, pet, groomingHistoryCutoff(records.find(n=>n.ticketId===ticketId)?.appointmentAt), ticketId || undefined)])) };
   }
   return state.lookups[url.pathname + url.search] ?? state.lookups[path];
 }

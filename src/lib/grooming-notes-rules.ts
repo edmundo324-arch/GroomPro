@@ -17,3 +17,14 @@ export function validInstructions(value:any):GroomingInstructions {
  const result:any={classification:value.classification};for(const key of noteFields.slice(1)){if(typeof value[key]!=='string'||value[key].length>4000)throw Error('Grooming instructions must be text of 4,000 characters or fewer per box.');result[key]=value[key]}return result;
 }
 export function groomingSummary(value:any){if(!value)return '';return [value.classification?groomingChoiceLabels[value.classification as keyof typeof groomingChoiceLabels]:'',value.body,value.tbf,value.ears,value.tail,value.specialNotes].filter(Boolean).join(' · ')}
+
+export function groomingHistoryCutoff(visit?: string | Date | null, now = Date.now()) {
+  const time = visit ? +new Date(visit) : NaN;
+  return Number.isFinite(time) ? Math.min(time, now) : now;
+}
+
+export function priorGroomingNotes<T extends {ticketId?: string | null, appointmentAt?: string | Date | null, status?: string}>(records: T[], ticketId: string, now = Date.now()) {
+  const cutoff = groomingHistoryCutoff(records.find(row => row.ticketId === ticketId)?.appointmentAt, now);
+  return records.filter(row => row.ticketId !== ticketId && row.appointmentAt &&
+    +new Date(row.appointmentAt) < cutoff && row.status !== 'CANCELLED' && row.status !== 'NO_SHOW');
+}

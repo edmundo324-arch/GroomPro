@@ -464,21 +464,24 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
   }
   if (offline) return localRead();
   try {
+    // Unposted appointment edits never change the saved layout. Avoid loading
+    // and replaying the device queue before reading the signed-in user's settings.
+    const appearance = url.pathname === '/api/workflow-settings' || url.pathname === '/api/appearance';
     const board=url.pathname==='/api/whiteboard';
     const calendar=url.pathname==='/api/calendar';
     const appointmentHistory=url.pathname==='/api/tickets/upcoming';
-    const device=await activeDevice();
+    const device=appearance ? undefined : await activeDevice();
     const queue=device && await deviceRead<OfflineOutbox>(outboxKey(device.scope));
     const revision=identityRevision;
     const detailId=/^\/api\/tickets\/([^/]+)$/.exec(url.pathname)?.[1];
     const ticketDetail=detailId && queue?.pending.length && device &&
       (await deviceRead<OfflineRecords>(snapshotKey(device.scope)))?.tickets.some(ticket=>ticket.id===detailId);
     const liveTickets=board||calendar||appointmentHistory||ticketDetail;
-    if (!liveTickets && !onlineHistory && url.pathname!=='/api/communications' && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
+    if (!liveTickets && !onlineHistory && url.pathname!=='/api/reports' && url.pathname!=='/api/communications' && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
       const result=await localRead();
       if(result.ok)return result;
     }
-    const response=await fetch(input,liveTickets?{...init,cache:'no-store'}:init);
+    const response=await fetch(input,liveTickets||appearance?{...init,cache:'no-store'}:init);
     if(response.status===404 && detailId && queue?.pending.some(command=>offlineRecordId(command.id)===detailId)){
       const local=await localRead();
       if(local.ok)return local;

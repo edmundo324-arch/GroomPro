@@ -6,7 +6,7 @@ import {helpfulError} from '../lib/human-communication';
 import {useEffect,useRef,useState} from 'react';
 import {HelpPopup} from './help-popup';
 import {employeeFetch} from '../lib/employee-fetch';
-import {groomingSummary,noteLabels} from '../lib/grooming-notes-rules';
+import {priorGroomingNotes,groomingSummary,noteLabels} from '../lib/grooming-notes-rules';
 const emptyInstructions={classification:null,body:'',tbf:'',ears:'',tail:'',specialNotes:''};
 
 export function useGroomingNoteVisibility(enabled=true){
@@ -72,7 +72,7 @@ export function GroomingNotes({familyOrder,customerId,ticketId='',petId='',petNa
  if(!customerId)return <p>Choose a customer to view grooming notes.</p>;
  const roster=inFamilyOrder<any>(data?.pets||[],familyOrder);
  const pets=data?roster.filter((p:any)=>!filter||p.id===filter):petId?[{id:petId,name:petName}]:[],records=(data?.records||[]).filter((n:any)=>!filter||n.petId===filter),name=(id:string)=>pets.find((p:any)=>p.id===id)?.name||'Pet';
- const history=records.filter((n:any)=>n.ticketId!==ticketId);
+ const history=ticketId?priorGroomingNotes<any>(data?.records||[],ticketId).filter(n=>!filter||n.petId===filter):records.filter((n:any)=>n.ticketId!==ticketId);
  const historyDates=[...new Set(history.map((n:any)=>n.appointmentAt?new Date(n.appointmentAt).toLocaleDateString():''))];
  function profileNote(id:string){const today=new Date().toLocaleDateString();const own=records.filter((r:any)=>r.petId===id&&!r.imported);return own.find((r:any)=>r.id===profileRecord)||own.find((r:any)=>r.appointmentAt&&new Date(r.appointmentAt).toLocaleDateString()===today)||own.filter((r:any)=>r.appointmentAt&&+new Date(r.appointmentAt)>Date.now()).sort((a:any,b:any)=>+new Date(a.appointmentAt)-+new Date(b.appointmentAt))[0]||own[0]}
  return <section className="gp-grooming-notes" aria-busy={!data&&!error}><h3>Grooming notes</h3>{error&&<p role="alert">{helpfulError(error)} {!data&&<button type="button" onClick={()=>setReadAttempt(v=>v+1)}>Retry</button>}</p>}

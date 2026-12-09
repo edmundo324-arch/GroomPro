@@ -1,5 +1,6 @@
 "use client";
 // CALENDAR WORKSPACE STARTS HERE
+import {useAppointmentAppearance} from './use-appointment-appearance';
 import {preparedCalendar} from "../lib/offline-device";
 import {watchVisibleView} from "../lib/visible-sync";
 import {helpfulError} from '../lib/human-communication';
@@ -54,28 +55,22 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
  },[viewShortcut]);
  useEffect(()=>{const navigate=(event:Event)=>{const value=(event as CustomEvent).detail?.date;if(/^\d{4}-\d{2}-\d{2}$/.test(value||'')){setDate(dayStart(new Date(value+'T12:00:00')));setView('Day')}};window.addEventListener('groompro:calendar-date',navigate);return()=>window.removeEventListener('groompro:calendar-date',navigate)},[]);
  const {visible,revision:moduleRevision}=useModuleRefresh(['/api/employee','/api/staff','/api/booking','/api/operating-hours','/api/whiteboard','/api/calendar/blocks','/api/workflow-settings']);
- const[presentation,setPresentation]=useState<any>({hoverFields:['time','pet','package','notes','customer'],statusStyles:{}});
  const scope=usePreferenceScope();
- const appearanceRequest=useRef(0);
+ const [savedPresentation,setSavedPresentation]=useState<any>({hoverFields:['time','pet','package','notes','customer'],statusStyles:{}});
+ const [previewAppearance,setPreviewAppearance]=useState<any>(null);
+ useAppointmentAppearance(setSavedPresentation,visible,scope);
  useEffect(()=>{
-  if(!visible)return;
-  function refresh(){
-   const request=++appearanceRequest.current;
-   employeeFetch('/api/workflow-settings').then(async response=>response.ok?response.json():null).then(data=>{
-    if(request===appearanceRequest.current&&data?.settings)setPresentation(data.settings);
-   }).catch(()=>{});
-  }
+  if(!visible){setPreviewAppearance(null);return}
   function preview(event:Event){
-   const change=(event as CustomEvent).detail;if(change?.module!=='Calendar')return;
-   if(change.clear)refresh();
-   else if(change.appearance){++appearanceRequest.current;setPresentation((previous:any)=>({...previous,...change.appearance}));}
+   const change=(event as CustomEvent).detail;
+   if(change?.module!=='Calendar')return;
+   if(change.clear)setPreviewAppearance(null);
+   else if(change.appearance)setPreviewAppearance(change.appearance);
   }
-  refresh();
-  window.addEventListener('groompro:appearance-changed',refresh);
   window.addEventListener('groompro:module-appearance-preview',preview);
-  return ()=>{++appearanceRequest.current;window.removeEventListener('groompro:appearance-changed',refresh);window.removeEventListener('groompro:module-appearance-preview',preview)};
- },[visible,moduleRevision,scope]);
-
+  return ()=>window.removeEventListener('groompro:module-appearance-preview',preview);
+ },[visible]);
+ const presentation=useMemo(()=>previewAppearance?{...savedPresentation,...previewAppearance}:savedPresentation,[savedPresentation,previewAppearance]);
 
  const [width,changeWidth]=useCalendarWidth(scope,JSON.stringify(presentation.posLayout?.calendarPreferences||{}));
  const[optionsOpen,setOptionsOpen]=useState(false);const calendarRoot=useRef<HTMLElement>(null);

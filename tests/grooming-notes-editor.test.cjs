@@ -5,8 +5,9 @@ test('staff can type directly and copy all six fields from a past groom in one c
  const previous={classification:'FFT',body:'#5 Body',tbf:'Round',ears:'Short',tail:'Leave long',specialNotes:'Keep lashes'};
  const today={...previous,classification:'GR',body:'#7 Body'};
  const pet={id:'fluffy',name:'Fluffy'};
- const records=[{id:'current',ticketId:'booking',petId:pet.id,instructions:today,revision:0},
-  {id:'past',ticketId:'older',petId:pet.id,instructions:previous,revision:2,lockedAt:'2025-01-01'}];
+ const records=[{id:'current',appointmentAt:'2025-02-01',ticketId:'booking',petId:pet.id,instructions:today,revision:0},
+  {id:'later',appointmentAt:'2025-03-01',ticketId:'later',petId:pet.id,instructions:today,revision:0},
+  {id:'past',appointmentAt:'2024-12-31',ticketId:'older',petId:pet.id,instructions:previous,revision:2,lockedAt:'2025-01-01'}];
  const state=[],effects=[],writes=[];let cursor=0;
  const react={useState(initial){const i=cursor++;if(!(i in state))state[i]=initial;
   return [state[i],value=>{state[i]=typeof value==='function'?value(state[i]):value}]},

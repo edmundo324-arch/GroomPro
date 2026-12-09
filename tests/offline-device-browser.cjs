@@ -100,7 +100,15 @@ const save = async (url, payload, method='POST') => {
   assert(pendingReport.closedSalesCents===0&&pendingReport.collectedCents===0,'Pending appointment changed financial reports');
   const shopComparison=await (await api.deviceFetch('/api/reports?locations=compare&from=2020-01-01&through=2020-01-31')).json();
   assert(shopComparison.rows.length===2&&shopComparison.totals.salesCents===10000,'Offline shop comparison did not use both prepared histories');
+  const cached = await (await api.deviceFetch('/api/workflow-settings')).json();
+  assert(cached.settings.source==='online','Offline settings unavailable');
   online = true;
+  const refreshed = await (await api.deviceFetch('/api/workflow-settings')).json();
+  assert(refreshed.settings.version>cached.settings.version,'Pending edits restored the old calendar layout');
+  const latest = await (await api.deviceFetch('/api/workflow-settings?verifySave=1')).json();
+  assert(latest.settings.source==='online','Pending tickets blocked settings verification');
+  const report = await (await api.deviceFetch('/api/reports?from=2020-01-01&through=2020-01-31&locationId='+scope.locationId)).json();
+  assert(!report.offlineReport && report.locations?.length===2,'A pending edit hid the online report');
   await api.syncOffline();
   assert((await api.offlineStatus()).pending.length===4,'A missing acknowledgement removed a pending edit');
   await api.syncOffline();
@@ -109,6 +117,7 @@ const save = async (url, payload, method='POST') => {
 })().catch(error=>fetch('/result',{method:'POST',body:error.stack || error.message}));
 `;
 
+let settingsVersion=0;
 const server = createServer(async (req, res) => {
   const pathname = new URL(req.url, 'http://local').pathname;
   if (pathname === '/') {
@@ -118,6 +127,7 @@ const server = createServer(async (req, res) => {
   }
   const reply = (value, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
   if (req.method === 'GET') {
+    if (pathname === '/api/workflow-settings') return reply({settings:{source:'online',version:++settingsVersion}});
     if (pathname === '/api/employee/session') return reply({employee});
     if (pathname === '/api/offline/snapshot') {
       return reply({ scope, employee, ...serverRecords, start: '2026-11-07T06:00:00.000Z', since: '2026-07-18T05:00:00.000Z',

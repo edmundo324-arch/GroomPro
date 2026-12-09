@@ -65,6 +65,14 @@ async function main(){
   console.log('PASS: missing arrival order repaired on hover and displayed beside the scheduled time.');return;
  }
  const day=await state('.gp-day-appointment'),dayPopup=await hover('.gp-day-appointment');assert.match(dayPopup,/Order 2/);assert.match(dayPopup,/Gizmo/);const dayHover=await hoverStyle('.gp-day-appointment');await screenshot('calendar-day');await closeHover();
+ await evaluate(`window.dispatchEvent(new CustomEvent('groompro:module-appearance-preview',{detail:{module:'Calendar',appearance:{appointmentDisplay:{fields:[{key:'customer',row:0,bold:true}]}}}}))`);
+ await wait(`!document.querySelector('.gp-day-appointment [data-appointment-field="pet.name"]')`);
+ await evaluate(`window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('groompro:appearance-changed'))`);
+ await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+ assert.equal(await evaluate(`document.querySelector('.gp-day-appointment [data-appointment-field]')?.dataset.appointmentField`),'customer');
+ await evaluate(`window.dispatchEvent(new CustomEvent('groompro:module-appearance-preview',{detail:{module:'Calendar',clear:true}}))`);
+ await wait(`!!document.querySelector('.gp-day-appointment [data-appointment-field="pet.name"]')`);
+ assert.deepEqual(await state('.gp-day-appointment'),day,'Clearing preview restores the saved layout');
  await clickText('List');await wait(`!!document.querySelector('.gp-agenda-card .gp-appointment-summary')`);assert.deepEqual(await state('.gp-agenda-card'),day,'List retains appointment details, emphasis, colors and border');assert.equal(await hover('.gp-agenda-card'),dayPopup,'List uses the same appointment popup');assert.deepEqual(await hoverStyle('.gp-agenda-card'),dayHover,'List has the same hovered outline and shape');await screenshot('calendar-list');await closeHover();
  await clickText('Calendar');await clickText('Week');await wait(`!!document.querySelector('.gp-week-day .gp-appointment-summary,.gp-week-calendar .gp-appointment-summary')||!!document.querySelector('.gp-week-column .gp-appointment-summary')`);
  const weekSelector=await evaluate(`(()=>{const summary=document.querySelector('.gp-appointment-summary');const b=summary.closest('button');b.id='fixture-week-appointment';return '#fixture-week-appointment'})()`);assert.deepEqual(await state(weekSelector),day,'Week retains the appointment details and colors');assert.equal(await hover(weekSelector),dayPopup);assert.deepEqual(await hoverStyle(weekSelector),dayHover,'Week has the same hovered outline and shape');await closeHover();
