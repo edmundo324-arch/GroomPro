@@ -2,7 +2,7 @@
 // scheduling overrides, delivery state, or any other business decision.
 export function helpfulError(value:string){
  const text=String(value||'').replace(/^Error:\s*/, '');
- if(/^(?:SyntaxError: )?(?:Failed to execute 'json' on 'Response': |JSON\.parse: )?(?:Unexpected end of JSON input|Unexpected token ['"]?<|unexpected end of data)/i.test(text))
+ if(/^(?:SyntaxError: )?(?:Failed to execute 'json' on 'Response': |JSON\.parse: )?(?:Unexpected end of JSON input|Unexpected token |unexpected end of data)/i.test(text))
   return 'PoodleMeIn didn’t receive a complete reply. Reopen the record and check your last change before trying again.';
  if(/^(?:TypeError: )?(?:[\w.$]+ is not a function|Cannot read properties of (?:null|undefined)|Cannot destructure property )/.test(text))
   return 'PoodleMeIn couldn’t finish this step. Reopen the record to check what was saved. If it happens again, tell support which action you selected.';

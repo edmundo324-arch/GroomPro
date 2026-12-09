@@ -63,7 +63,7 @@ export function PosWindowFrame({children,sheetSummary,active=true,className='',s
    drag.current=null;
    const saved=readPlacement(scope,direction);
    if(saved?.full)apply(fullGeometry(),true);
-   else apply(saved?.geometry||defaultPosGeometry(document.documentElement.clientWidth,window.innerHeight),!!saved);
+   else apply(saved?.geometry||defaultPosGeometry(document.documentElement.clientWidth,window.innerHeight),!!saved,false);
    setFull(saved?.full===true);
   };
   resize();
@@ -100,7 +100,7 @@ export function PosWindowFrame({children,sheetSummary,active=true,className='',s
   const direction=orientation(),saved=readPlacement(scope,direction);
   const next={geometry:full&&saved?saved.geometry:geometry(),full:!full};
   rememberPlacement(scope,direction,next);
-  apply(next.full?fullGeometry():next.geometry,true);
+  apply(next.full?fullGeometry():next.geometry,true,false);
   setFull(next.full);
  }
  function start(e:React.PointerEvent<HTMLDivElement>){

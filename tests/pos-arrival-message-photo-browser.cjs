@@ -124,6 +124,9 @@ async function main(){
    assert.deepEqual(layout,{inOrder:true,sameRow:true,stamp:'2026-11-27T15:01:00Z'},'Phone layout at '+width);
   }
   await screenshot('phone-header-first-message');
+  await click('[aria-label="Other ticket actions"]');
+  await wait("document.querySelector('.gp-phone-ticket-actions')?.innerText.includes('#575')");
+  await click('[aria-label="Other ticket actions"]');
   await click('[aria-label="Ticket actions"]');await wait("document.querySelector('.gp-menu-ticket-number')?.innerText.includes('#575')");
   const rows=await evaluate("Array.from(document.querySelectorAll('.gp-pos-stamp-action'),b=>{const r=b.getBoundingClientRect();return {top:r.top,bottom:r.bottom}})");
   assert.equal(rows.length,4);assert.ok(Math.max(...rows.map(r=>r.top))<Math.min(...rows.map(r=>r.bottom)));

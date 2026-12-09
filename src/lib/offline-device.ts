@@ -472,6 +472,12 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
     const appointmentHistory=url.pathname==='/api/tickets/upcoming';
     const device=appearance ? undefined : await activeDevice();
     const queue=device && await deviceRead<OfflineOutbox>(outboxKey(device.scope));
+    const petId=url.searchParams.get('petId');
+    if (petId && url.pathname.startsWith('/api/pets/') &&
+        queue?.pending.some(c=>offlineRecordId(c.id)===petId && c.method==='POST' &&
+          new URL(c.url,location.origin).pathname==='/api/pets')) {
+      return json({error:'This pet is saved on this device and is waiting to sync. Open Review offline changes, then reopen the pet after the shop confirms the save.'},409);
+    }
     const revision=identityRevision;
     const detailId=/^\/api\/tickets\/([^/]+)$/.exec(url.pathname)?.[1];
     const ticketDetail=detailId && queue?.pending.length && device &&
@@ -572,6 +578,35 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
 }
 
 // A saved edit on another appointment can need staff review for hours.
+// Only new families can pass an unrelated blocked ticket. Never reorder a
+// transfer, a payment, a message, or a change to an existing family.
+function independentFamilyChange(pending: OfflineCommand[], confirmed: OfflineOutbox['confirmed']) {
+  const first = pending[0];
+  if (!first?.issue) return;
+  const families = new Set<string>(), pets = new Set<string>();
+  for (const {command} of confirmed) {
+    if (!same(first, command) || command.createdAt < first.createdAt || command.method !== 'POST') continue;
+    const path = new URL(command.url, location.origin).pathname;
+    if (path === '/api/customers') families.add(offlineRecordId(command.id));
+    if (path === '/api/pets' && families.has(JSON.parse(command.body).customerId)) pets.add(offlineRecordId(command.id));
+  }
+  for (const command of pending) {
+    if (!same(first, command)) return;
+    const url = new URL(command.url, location.origin);
+    const body = JSON.parse(command.body || '{}');
+    const action = offlineAction(url, command.method, body);
+    if (action?.target?.entity === 'ticket') {
+      if (!command.issue || families.has(body.customerId) || pets.has(body.petId)) return;
+      continue;
+    }
+    if (command.issue || command.follows && pending.some(c=>c.id===command.follows)) return;
+    if (action?.create === 'customer' ||
+        (families.has(body.customerId) && (action?.create === 'pet' ||
+         (action?.target?.entity === 'pet' && pets.has(action.target.id))))) return command;
+    return;
+  }
+}
+
 function nextSyncCommand(pending: OfflineCommand[]) {
   const first = pending[0];
   if (!first?.issue) return first;
@@ -611,7 +646,9 @@ export function syncOffline() {
       let completed = false;
       for (;;) {
         const queue = await deviceRead<OfflineOutbox>(key);
-        const command = nextSyncCommand(queue?.pending || []);
+        const command = nextSyncCommand(queue?.pending || []) ||
+          (queue && current && same(current.scope,scope) && !pinLocked()
+            ? independentFamilyChange(queue.pending, queue.confirmed) : undefined);
         if (!command) break;
         if (command.issue || (command.directUntil || 0) > Date.now()) return;
         const session = await activeDevice();

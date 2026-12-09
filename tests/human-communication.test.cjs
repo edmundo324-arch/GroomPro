@@ -43,3 +43,9 @@ test('browser and database errors give a next step without exposing internal det
  }
  assert.equal(helpfulError('Gizmo’s appointment has been confirmed.'),'Gizmo’s appointment has been confirmed.');
 });
+
+test('a plain-text GoDaddy outage never exposes JSON parser details to staff',()=>{
+ const message=helpfulError(`Failed to execute 'json' on 'Response': Unexpected token 'S', "Service Unavailable " is not valid JSON`);
+ assert.match(message,/complete reply/);
+ assert.doesNotMatch(message,/Unexpected token|JSON/);
+});
