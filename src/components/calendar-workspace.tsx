@@ -1,5 +1,6 @@
 "use client";
 // CALENDAR WORKSPACE STARTS HERE
+import {readCalendarHours} from '../lib/calendar-hours-read';
 import {useAppointmentAppearance} from './use-appointment-appearance';
 import {preparedCalendar} from "../lib/offline-device";
 import {watchVisibleView} from "../lib/visible-sync";
@@ -292,9 +293,9 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
   async function refresh(){
    const readRevision=ticketRevision.current;
    try{
-    const hours=await employeeFetch('/api/operating-hours',{cache:'no-store',signal});
-    if(!hours.ok)throw Error('Location hours could not load.');
-    const config=await hours.json(),zone=config.timezone;
+    const config=await readCalendarHours(()=>employeeFetch('/api/operating-hours',{cache:'no-store'}),signal);
+    if(signal.aborted)return;
+    const zone=config.timezone;
     if(!signal.aborted&&Array.isArray(config.hours))setShopHours(config);
     const url=range(zone);
     const response=await employeeFetch(url.pathname+url.search,{cache:'no-store',signal});
