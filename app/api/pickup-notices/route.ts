@@ -53,12 +53,15 @@ export async function GET(r:NextRequest){
  const front=[];
  if(rows.length){
   const display=(await (await import('@/src/lib/workflow-settings')).workflowSettings(c.tenantId)).boardDisplay;
+  const finalized=new Set((await db.ticket.findMany({where:{tenantId:c.tenantId,locationId,
+   id:{in:rows.map(r=>(r.value as any)?.ticketId).filter(id=>typeof id==='string')},
+   status:{in:['CLOSED','CANCELLED','NO_SHOW']}},select:{id:true}})).map(t=>t.id));
   const services=rows.some(row=>(row.value as any)?.result==='DONE_NOT_REQUESTED')?
    (await db.service.findMany({where:{tenantId:c.tenantId,active:true,name:{contains:'Anal'}},select:{id:true,name:true}})).filter(service=>expressionLine({service})):[];
   const priced=await Promise.all(services.map(async service=>({...service,cents:(await getServicePrice(c.tenantId,locationId,service.id))?.finalPriceCents})));
   for(const row of rows){
    const n=row.value as any,rule=display.notices[n.result as keyof typeof display.notices];
-   if(display.analEnabled&&rule?.enabled&&(n.result==='DONE_NOT_REQUESTED'||!todayOnly||zonedParts(new Date(n.readyAt),zone).date===today))front.push({...n,state:rule.text,services:n.result==='DONE_NOT_REQUESTED'?priced:undefined});
+   if(display.analEnabled&&rule?.enabled&&(n.result==='DONE_NOT_REQUESTED'||!todayOnly||zonedParts(new Date(n.readyAt),zone).date===today))front.push({...n,finalized:finalized.has(n.ticketId),state:rule.text,services:n.result==='DONE_NOT_REQUESTED'?priced:undefined});
   }
  }
  return reply({enabled,locationId,locations,notices:[...front,...notices.filter(Boolean)],snoozeMinutes:policy.pickupNoticeSnoozeMinutes??5});

@@ -1,5 +1,5 @@
 export type ClockBreak={start:string;end?:string};
-export type ClockShift={id:string;start:string;end?:string;breaks:ClockBreak[];locationId:string;recordedOffline?:boolean};
+export type ClockShift={id:string;start:string;end?:string;breaks:ClockBreak[];locationId:string;recordedOffline?:boolean;reportTest?:boolean};
 export type ClockState={revision:number;shifts:ClockShift[]};
 export const emptyClock=():ClockState=>({revision:0,shifts:[]});
 export function clockTotals(shift:ClockShift,now=new Date().toISOString()){

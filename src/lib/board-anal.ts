@@ -54,7 +54,10 @@ export async function resolveAnalNotice(tenantId:string,locationId:string,ticket
   const key={tenantId,settingKey:'PICKUP_ANAL:'+locationId+':'+ticketId+':'+petId};
   const notice=(await tx.tenantSetting.findUnique({where:{tenantId_settingKey:key}}))?.value as {result:string;readyAt:string}|null;
   if(!notice||notice.readyAt!==readyAt)throw Error('This notice has changed. Refresh the front desk window.');
-  if(notice.result==='DONE_NOT_REQUESTED'){
+  if(decision==='ACKNOWLEDGE_CLOSED'&&notice.result==='DONE_NOT_REQUESTED'){
+   const closed=await tx.ticket.findFirst({where:{id:ticketId,tenantId,locationId,status:{in:['CLOSED','CANCELLED','NO_SHOW']}},select:{id:true}});
+   if(!closed)throw Error('Refresh to review this ticket before recording a decision.');
+  }else if(notice.result==='DONE_NOT_REQUESTED'){
    if(!['APPROVE','DECLINE'].includes(decision))throw Error('Record whether the customer approved the charge.');
    const ticket=await tx.ticket.findFirst({where:{id:ticketId,tenantId,locationId},include:{lines:{where:{petId,sourceKey:'WHITEBOARD_ANAL_FREE'}}}});
    if(!ticket||ticket.lines.length!==1)throw Error('Open the ticket and review the expression line.');
@@ -68,7 +71,7 @@ export async function resolveAnalNotice(tenantId:string,locationId:string,ticket
     await refreshAnalTotal(tx,ticket,await workflowSettings(tenantId,tx));
    }else if(ticket.lines[0].totalCents!==0)throw Error('Review the existing charge before recording a courtesy service.');
   }else if(decision!=='DISMISS')throw Error('Refresh to review the updated service result.');
-  await tx.auditEntry.create({data:{tenantId,actorType:'EMPLOYEE',actorUserId:userId,entityType:'TICKET',entityId:ticketId,action:'ANAL_FRONT_DECISION',summary:'Front desk recorded the expression discussion.',details:{petId,decision,result:notice.result}}});
+  await tx.auditEntry.create({data:{tenantId,actorType:'EMPLOYEE',actorUserId:userId,entityType:'TICKET',entityId:ticketId,action:'ANAL_FRONT_DECISION',summary:decision==='ACKNOWLEDGE_CLOSED'?'Front desk acknowledged an old notice without changing the ticket.':'Front desk recorded the expression discussion.',details:{petId,decision,result:notice.result}}});
   await tx.tenantSetting.delete({where:{tenantId_settingKey:key}});
  });
 }

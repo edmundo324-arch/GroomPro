@@ -1,4 +1,5 @@
 // CLOSED REPORT SAMPLE WORK STARTS HERE
+import {seedScheduledTimecards} from './report-sample-timecards';
 import {db as hostedDb} from '../src/lib/db';
 import {saveShiftLocation,shiftLocationKey} from '../src/lib/employee-shift-location';
 import {createHash,randomUUID} from 'node:crypto';
@@ -183,5 +184,7 @@ export async function repairHostedSample(){
   if(!await db.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:original}}}))return;
   const result=await repairSampleWork(db,tenantId);
   if(result)console.log('Rubber Doggies report sample assignments:',result);
+  const cards=await seedScheduledTimecards(db,tenantId);
+  if(cards)console.log('Rubber Doggies scheduled test timecards:',cards);
  }finally{await db.$disconnect();}
 }

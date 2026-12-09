@@ -1,7 +1,7 @@
 import {salesBreakdowns} from './report-sales-breakdowns';
 import type {ClockState} from './time-clock';
 
-export type EmployeeReportRow={id:string;name:string;salesCents:number;commissionCents:number;tipCents:number;elapsedMinutes:number;breakMinutes:number;minutesExcludingBreaks:number;openShifts:number};
+export type EmployeeReportRow={reportTest?:boolean;id:string;name:string;salesCents:number;commissionCents:number;tipCents:number;elapsedMinutes:number;breakMinutes:number;minutesExcludingBreaks:number;openShifts:number};
 // Attendance is clipped to the requested period and the shift's recorded location.
 // Never infer grooming duration, paid breaks, wages or overtime from these records.
 export function employeeReport(employees:{id:string;firstName:string;lastName:string;displayName?:string|null}[],closed:any[],clocks:Map<string,ClockState>,locationId:string,start:Date,end:Date,asOf:Date,allocations:Map<string,{shares?:{userId:string;amountCents:number}[]}>=new Map(),refunds:any[]=[]){
@@ -18,6 +18,7 @@ export function employeeReport(employees:{id:string;firstName:string;lastName:st
    const originalStart=+new Date(shift.start),originalEnd=shift.end?+new Date(shift.end):+asOf;
    if(!Number.isFinite(originalStart)||!Number.isFinite(originalEnd)||originalEnd<originalStart){invalidRecords++;continue;}
    const a=Math.max(originalStart,+start),b=Math.min(originalEnd,+end,+asOf);if(b<=a)continue;
+   if(shift.reportTest&&!row.reportTest){row.reportTest=true;row.name+=' (includes scheduled test hours)';}
    const intervals:number[][]=[];
    for(const pause of shift.breaks||[]){const x=+new Date(pause.start),y=pause.end?+new Date(pause.end):originalEnd;if(!Number.isFinite(x)||!Number.isFinite(y)||y<x){invalidRecords++;continue;}const left=Math.max(a,x),right=Math.min(b,y);if(right>left)intervals.push([left,right]);}
    // Union intervals avoids double-subtracting overlapping legacy break records.

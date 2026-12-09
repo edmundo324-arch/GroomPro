@@ -483,7 +483,10 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
     const ticketDetail=detailId && queue?.pending.length && device &&
       (await deviceRead<OfflineRecords>(snapshotKey(device.scope)))?.tickets.some(ticket=>ticket.id===detailId);
     const liveTickets=board||calendar||appointmentHistory||ticketDetail;
-    if (!liveTickets && !onlineHistory && url.pathname!=='/api/reports' && url.pathname!=='/api/communications' && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
+    // Unrelated pending tickets must not hide current team-review permissions.
+    // Preserve local punches until their own queue has synced.
+    const liveClock=url.pathname==='/api/time-clock'&&!queue?.pending.some(c=>new URL(c.url,location.origin).pathname==='/api/time-clock');
+    if (!liveClock && !liveTickets && !onlineHistory && url.pathname!=='/api/reports' && url.pathname!=='/api/communications' && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
       const result=await localRead();
       if(result.ok)return result;
     }
