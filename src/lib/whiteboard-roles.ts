@@ -7,7 +7,7 @@ export function employeeCanHandleBoardRoles(jobTitle: string | null | undefined,
   if (!jobTitle?.trim()) return true;
   const titles = jobTitle.split(',').map(value => value.trim().toUpperCase());
   const aliases: Record<string, string[]> = {
-    PREP: ['PREP', 'PREPARATION'],
+    PREP: ['PREP', 'PREPARATION', 'PREPPER', 'PREPARER'],
     BATH: ['BATH', 'BATHER', 'BATHING'],
     DRY: ['DRY', 'DRYER', 'DRYING'],
     GROOM: ['GROOM', 'GROOMER', 'GROOMING', 'MASTER GROOMER', ...(['FFT','FFT VIP'].includes(serviceType) ? ['FFT'] : [])]

@@ -77,3 +77,13 @@ test('FFT qualification is specific to the dog’s booked service',()=>{
  assert.equal(can('Prep,Bath',['PREP','BATH'],'GR'),true);
  assert.equal(can('Prep,Bath,Groom',['GROOM'],'GR'),true);
 });
+
+test('Whiteboard recognizes prep titles without granting unrelated qualifications',()=>{
+ const {employeeCanHandleBoardRoles:can}=require('../src/lib/whiteboard-roles.ts');
+ for(const name of ['Prepper','Preparer','Prep','Preparation']){
+  assert.equal(can(name+', Bather',['PREP','BATH']),true);
+  assert.equal(can(name,['PREP','BATH']),false);
+  assert.equal(can(name+', Bather, FFT',['GROOM'],'GR'),false);
+ }
+ assert.equal(can('Bather',['PREP']),false);
+});

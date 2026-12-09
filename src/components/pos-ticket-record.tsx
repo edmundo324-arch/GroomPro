@@ -1,6 +1,7 @@
 "use client";
 // POS TICKET STARTS HERE
 import {PetTint,PetSurface} from './family-pet-color';
+import {expressionLine} from "../lib/board-display";
 import {preparedTicket} from "../lib/offline-device";
 import {watchVisibleView} from "../lib/visible-sync";
 import {FloatingEditorWindow,usePreferenceScope} from './floating-editor-window';
@@ -112,7 +113,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  }
 
  function navigateDate(value:string){if(active&&/^\d{4}-\d{2}-\d{2}T/.test(value))window.dispatchEvent(new CustomEvent('groompro:calendar-date',{detail:{date:value.slice(0,10)}}))}
- function proposeRebook(value:string){calendarWorkflow.current='Rebook';setRebookStart(value);setConfirmWarning(false);setNearbyWarning(false);navigateDate(value)}
+ function proposeRebook(value:string){calendarWorkflow.current='Rebook';setRebookChoice({id:ticketId,value});setConfirmWarning(false);setNearbyWarning(false);navigateDate(value)}
  const[recordReady,setRecordReady]=useState(false),[readError,setReadError]=useState('');
  const arrivalBeforeLoad=useRef<number|null|undefined>(undefined);
  const arrivalEdit=useRef<{ticketId:string;value:number|null}|null>(null);
@@ -162,7 +163,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  const[timezone,setTimezone]=useState("America/Chicago");
  const[showFollowUps,setShowFollowUps]=useState(false);
  const[showVoid,setShowVoid]=useState(false);
- const[ticket,setTicket]=useState<any>(emptyTicket()),[account,setAccount]=useState<Account>({balanceCents:0,creditCents:0,loyaltyPoints:0}),[rewards,setRewards]=useState<Reward[]>([]),[cardOnFile,setCardOnFile]=useState(false),[error,setErrorState]=useState(""),[moving,setMoving]=useState(false),[statusSaving,setStatusSaving]=useState(false),[rebooking,setRebooking]=useState(false),[rebookStart,setRebookStart]=useState(""),[rebookGroomerId,setRebookGroomerId]=useState(""),[groomers,setGroomers]=useState<Employee[]>([]),[groomerId,setGroomerId]=useState(initialEmployeeId||""),[confirmWarning,setConfirmWarning]=useState(false),[newStart,setNewStart]=useState(()=>{const d=new Date(date||new Date());if(!initialEmployeeId)d.setHours(9,0,0,0);return localInput(d)}),[checkout,setCheckout]=useState<Checkout|null>(null),[tip,setTip]=useState("0"),[tax,setTax]=useState("0"),[paymentType,setPaymentType]=useState("CASH"),[paymentAmount,setPaymentAmount]=useState(""),[paying,setPaying]=useState(false),[closing,setClosing]=useState(false),[accountType,setAccountType]=useState("CREDIT"),[accountAmount,setAccountAmount]=useState(""),[accountReason,setAccountReason]=useState(""),[adjusting,setAdjusting]=useState(false),[noShowing,setNoShowing]=useState(false),[redeeming,setRedeeming]=useState("");
+ const[ticket,setTicket]=useState<any>(emptyTicket()),[account,setAccount]=useState<Account>({balanceCents:0,creditCents:0,loyaltyPoints:0}),[rewards,setRewards]=useState<Reward[]>([]),[cardOnFile,setCardOnFile]=useState(false),[error,setErrorState]=useState(""),[moving,setMoving]=useState(false),[statusSaving,setStatusSaving]=useState(false),[rebooking,setRebooking]=useState(false),[rebookChoice,setRebookChoice]=useState<{id:string,value:string}|null>(null),[rebookGroomerId,setRebookGroomerId]=useState(""),[groomers,setGroomers]=useState<Employee[]>([]),[groomerId,setGroomerId]=useState(initialEmployeeId||""),[confirmWarning,setConfirmWarning]=useState(false),[newStart,setNewStart]=useState(()=>{const d=new Date(date||new Date());if(!initialEmployeeId)d.setHours(9,0,0,0);return localInput(d)}),[checkout,setCheckout]=useState<Checkout|null>(null),[tip,setTip]=useState("0"),[tax,setTax]=useState("0"),[paymentType,setPaymentType]=useState("CASH"),[paymentAmount,setPaymentAmount]=useState(""),[paying,setPaying]=useState(false),[closing,setClosing]=useState(false),[accountType,setAccountType]=useState("CREDIT"),[accountAmount,setAccountAmount]=useState(""),[accountReason,setAccountReason]=useState(""),[adjusting,setAdjusting]=useState(false),[noShowing,setNoShowing]=useState(false),[redeeming,setRedeeming]=useState("");
  const historyCustomerId=ticket?.customerId||ticket?.customer?.id;
  const historyLocationId=ticket?.locationId||ticket?.location?.id;
  const historyKey=JSON.stringify([historyCustomerId,historyLocationId]);
@@ -176,26 +177,49 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  useEffect(()=>{if(!active)return;const select=(event:Event)=>{const {date,resource}=(event as CustomEvent).detail;const selection=calendarSelection(calendarWorkflow.current,new Date(date),resource);if(selection.workflow==='rebook'){proposeRebook(selection.value);setRebookGroomerId(selection.employeeId);setRebookAsset(selection.asset)}else{if(['CLOSED','CANCELLED','NO_SHOW'].includes(ticket.status))return;slotVersion.current++;pendingSelection.current=true;setNewStart(selection.value);navigateDate(selection.value);setSlotAsset(selection.asset);if(!ticket.checkedInAt){setGroomerId(selection.employeeId);setPendingSlotEmployee(selection.employeeId)}}};window.addEventListener('groompro:calendar-slot',select);return()=>window.removeEventListener('groompro:calendar-slot',select)},[active,panel,ticket.checkedInAt,ticket.status]);
  async function ensureDraft(){if(draftRef.current)return draftRef.current;if(!reserving.current)reserving.current=(async()=>{const r=await employeeFetch('/api/pos-drafts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey:draftKey.current})});const d=await r.json();if(!r.ok)throw Error(d.error);draftRef.current=d.draft;setDraft(d.draft);draftReady.current=true;setTicket((t:any)=>({...t,createdAt:d.draft.createdAt}));return d.draft;})().finally(()=>{reserving.current=null});return reserving.current;}
  useEffect(()=>{const moved=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.ticketId!==savedId.current||!detail?.calendarMove)return;void load(savedId.current);if(detail.scheduledStart)setNewStart(wallTime(new Date(detail.scheduledStart),timezone))};window.addEventListener('groompro:ticket-changed',moved);return()=>window.removeEventListener('groompro:ticket-changed',moved)},[ticketId,timezone]);
- const syncVisit=useRef<()=>Promise<boolean>>(async()=>true),visitScope=useRef({tenantId:ticket.tenantId,locationId:ticket.locationId});visitScope.current={tenantId:ticket.tenantId,locationId:ticket.locationId};
- syncVisit.current=async()=>{
+ const [billingStatus,setBillingStatus]=useState<"checking"|"error"|"">("");
+ const syncVisit=useRef<(billing?:boolean)=>Promise<boolean>>(async()=>true),visitScope=useRef({tenantId:ticket.tenantId,locationId:ticket.locationId});visitScope.current={tenantId:ticket.tenantId,locationId:ticket.locationId};
+ syncVisit.current=async(billing=false)=>{
   if(writes.current||operationRunning.current)return false;
   const id=savedId.current,version=revision.current;if(!id)return true;
   try{
    const r=await employeeFetch(`/api/tickets/${id}`),d=await r.json();
-   if(!r.ok||!mounted.current||savedId.current!==id)return true;
+   if(!mounted.current||savedId.current!==id)return true;
+   if(!r.ok){if(billing)setBillingStatus("error");return true;}
    if(version!==revision.current||writes.current||operationRunning.current)return false;
-   // Sync only visit stamps: do not replace unsaved items, notes, or tip edits.
+   // Only reconcile expression lines on a billing event. Keep local edits to other services.
+   if(billing){
+    setTicket((current:any)=>{
+     if(current.id!==id)return current;
+     const server=d.ticket.lines.filter(expressionLine);
+     const lines=current.lines.map((line:any)=>failedEdits.current.has(line.id)?line:server.find((item:any)=>item.id===line.id)||line);
+     return {...current,lines:[...lines,...server.filter((item:any)=>!lines.some((line:any)=>line.id===item.id))]};
+    });
+    await loadCheckout(id,true);
+    if(version!==revision.current||savedId.current!==id||writes.current||operationRunning.current)return false;
+   }
+   // Preserve unsaved items, notes and tip edits when refreshing visit stamps.
    setTicket((current:any)=>current.id===id?{...current,lines:current.lines.map((line:any)=>{
      const updated=d.ticket.lines?.find((l:any)=>l.id===line.id);
      return updated&&!failedEdits.current.has(line.id)?{...line,assignedUserId:updated.assignedUserId,assignedUser:updated.assignedUser,assignedAt:updated.assignedAt}:line;
    }),...Object.fromEntries(['status','displayStatus','checkedInAt','pickupAt','pickupCompletedAt'].filter(key=>key in d.ticket).map(key=>[key,d.ticket[key]])),...(arrivalEdit.current?.ticketId===id?{}:{arrivalPriority:d.ticket.arrivalPriority,localArrivalOrder:d.ticket.localArrivalOrder,arrivalPriorityPending:Boolean(d.ticket.arrivalPriorityPending)})}:current);
-  }catch{ /* Keep entered work available when the connection is interrupted. */ }
+  }catch{ if(billing&&mounted.current&&savedId.current===id)setBillingStatus("error"); /* Keep entered work available when the connection is interrupted. */ }
   return true;
  };
  useEffect(()=>{
   let stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
-  const refresh=async()=>{if(stopped)return;if(!await syncVisit.current()&&!stopped)timer=setTimeout(()=>void refresh(),100)};
-  const changed=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail&&((!detail.offlineSync&&!detail.whiteboard)||detail.ticketId!==savedId.current||detail.locationId&&detail.locationId!==visitScope.current.locationId||detail.tenantId&&visitScope.current.tenantId&&detail.tenantId!==visitScope.current.tenantId))return;clearTimeout(timer);void refresh()};
+  let billingPending=false;
+  const refresh=async()=>{
+   if(stopped)return;
+   const billing=billingPending;
+   billingPending=false;
+   if(!await syncVisit.current(billing)&&!stopped){
+    billingPending ||= billing;
+    clearTimeout(timer);
+    timer=setTimeout(()=>void refresh(),100);
+   }
+  };
+  const changed=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail&&((!detail.offlineSync&&!detail.whiteboard)||detail.ticketId!==savedId.current||detail.locationId&&detail.locationId!==visitScope.current.locationId||detail.tenantId&&visitScope.current.tenantId&&detail.tenantId!==visitScope.current.tenantId))return;billingPending ||= Boolean(detail?.whiteboard&&detail.billingChanged);if(billingPending)setBillingStatus("checking");clearTimeout(timer);void refresh()};
   window.addEventListener('groompro:ticket-changed',changed);
   return()=>{stopped=true;clearTimeout(timer);window.removeEventListener('groompro:ticket-changed',changed)};
  },[ticketId]);
@@ -205,7 +229,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  const date=editedStart.current.date?current.split('T')[0]:incoming.slice(0,10);
  const time=editedStart.current.time?current.split('T')[1]:incoming.slice(11,16);
  return date+'T'+time;
- });setRebookStart(current=>current||wallTime(x,d.ticket.location?.timezone||"America/Chicago"))}}
+ });}}
  try{
   if(localFirst){
    const local=await preparedTicket(deviceScope,id).catch(()=>undefined);
@@ -264,7 +288,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
   try{const response=await employeeFetch('/api/tickets/receipt?ticketId='+encodeURIComponent(ticketId)+'&locationId='+encodeURIComponent(ticket.locationId||ticket.location?.id||'')),result=await response.json();if(!response.ok)throw Error(result.error||'The receipt could not be opened.');if(!preview.closed){preview.document.open();preview.document.write(result.html);preview.document.close();}}
   catch(error){preview.close();setError((error as Error).message);}
  }
- async function loadCheckout(id=ticketId,refreshPaymentAmount=false){if(!id||writes.current)return;const version=revision.current,sequence=++checkoutSequence.current;try{const r=await employeeFetch(`/api/tickets/checkout?ticketId=${id}`);if(r.ok){const d=await r.json();if(!mounted.current||version!==revision.current||writes.current||sequence!==checkoutSequence.current)return;setCheckout(d);setAccount(d.account||account);if(!checkout||refreshPaymentAmount){if(!tipManual.current)setTip(String(d.tipCents||0));if(!taxManual.current)setTax(String(d.salesTaxCents||0));}if(!paymentManual.current&&(d.dueCents>0||refreshPaymentAmount))setPaymentAmount(current=>refreshPaymentAmount?String(Math.max(0,d.dueCents)):current||String(d.dueCents))}}catch{}}
+ async function loadCheckout(id=ticketId,refreshPaymentAmount=false){if(!id||writes.current)return;const version=revision.current,sequence=++checkoutSequence.current;try{const r=await employeeFetch(`/api/tickets/checkout?ticketId=${id}`);if(!r.ok)throw Error();const d=await r.json();if(!mounted.current||version!==revision.current||writes.current||sequence!==checkoutSequence.current)return;setBillingStatus("");setCheckout(d);setAccount(d.account||account);if(!checkout||refreshPaymentAmount){if(!tipManual.current)setTip(String(d.tipCents||0));if(!taxManual.current)setTax(String(d.salesTaxCents||0));}if(!paymentManual.current&&(d.dueCents>0||refreshPaymentAmount))setPaymentAmount(current=>refreshPaymentAmount?String(Math.max(0,d.dueCents)):current||String(d.dueCents))}catch{if(mounted.current&&sequence===checkoutSequence.current&&version===revision.current)setBillingStatus("error")}}
  useEffect(()=>{let alive=true;async function initialize(){const existingRead=initialTicketId?Promise.all([load(initialTicketId,true),loadCheckout(initialTicketId)]):Promise.resolve();try{const r=await employeeFetch(initialTicketId?`/api/pos-drafts?id=${initialTicketId}`:'/api/pos-drafts',initialTicketId?undefined:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey:draftKey.current})});const d=await r.json();if(!r.ok)throw Error(d.error);if(!alive)return;const row=d.draft||d.drafts?.[0];if(row){draftRef.current=row;setDraft(row);setTicketId('');savedId.current='';const p=row.payload||{};setTicket({...emptyTicket(),...(p.ticket||{}),lines:(p.ticket?.lines||[]).map((l:any)=>({...l,clientKey:l.clientKey||crypto.randomUUID()})),timingMode:defaultTiming.current||p.ticket?.timingMode||'SEQUENTIAL',createdAt:row.createdAt});if(p.newStart&&!editedStart.current.date&&!editedStart.current.time&&!pendingSelection.current)setNewStart(p.newStart);if(p.groomerId)setGroomerId(p.groomerId);if(p.tax!==undefined&&!taxManual.current){setTax(p.tax);restoredTax.current=true;}if(p.tip&&!tipManual.current)setTip(p.tip);if(p.customerPets)setCustomerPets(p.customerPets);if(p.ticket?.customer?.id){
  const id=encodeURIComponent(p.ticket.customer.id);
  const choice=customerChoiceVersion.current;
@@ -467,6 +491,10 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
   if(next==='CONFIRMED'&&ticket.checkedInAt)return void changeStatus(next,'UNDO_CHECK_IN');
   void changeStatus(next);
  }
+ // The prepared device copy can predate a calendar move. Only an explicit
+ // choice belongs to the rebooking form, including an intentionally cleared date.
+ const rebookStart=rebookChoice?.id===ticketId ? rebookChoice.value :
+  ticket?.scheduledStart ? wallTime(new Date(ticket.scheduledStart),timezone) : "";
  function rebookAtInterval(weeks:number){const d=ticket?.scheduledStart?new Date(wallTime(new Date(ticket.scheduledStart),timezone)):new Date(newStart||(wallTime(new Date(),timezone).slice(0,10)+"T09:00"));d.setDate(d.getDate()+weeks*7);return localInput(d)}
  async function rebook(){if(!rebookStart||!ticket)return;const signature=JSON.stringify([ticket.customer.id,rebookStart,rebookGroomerId,rebookAsset?.id]);if(completedRebooks.current.has(signature))return;if(!beginAction('rebook'))return;setRebooking(true);try{const d=await operate('REBOOK',{scheduledStart:localToInstant(rebookStart,timezone).toISOString(),groomerId:rebookGroomerId||null,bookingAssetId:rebookAsset?.id||null,confirmRecentWarning:confirmWarning});if(d){completedRebooks.current.add(signature);setConfirmWarning(false);setNearbyWarning(false);await loadUpcoming()}}finally{endAction('rebook');setRebooking(false)}}
  async function recordPayment(){if(uncertainPayment)return;if(!beginAction('payment'))return;setPaying(true);try{const d=await operate('PAYMENT',{paymentType,giftCardCode,amountCents:Math.round(Number(tenderAmount)),tipCents:Math.max(0,Math.round(Number(tip))),salesTaxCents:currentTax()});if(d){paymentManual.current=false;setPaymentAmount(String(d.dueCents||''));await loadCheckout(savedId.current)}}finally{endAction('payment');setPaying(false)}}
@@ -487,6 +515,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  useEffect(()=>{if(ticket.id&&ticket.id===savedId.current&&!creating.current){for(const apply of deferredEdits.current.splice(0))void apply()}},[ticket,replayRevision]);
  handlers.current={removePetItems,toggleOfferToday,itemAction,assignGroomer,setTiming,includePet,chooseCustomer,addPetPackage};
  const loading=ticketId?!ticket.id:!recordReady;
+ const checkingTotal=Boolean(ticketId&&(!checkout||billingStatus));
  const floatingPanel=['Rebook','Notes','VIP Memberships','Account','Rewards','Report Card','History',...(messagingEnabled?['Message']:[])].includes(panel)?panel:null;
  const shownPanel=floatingPanel||panel==='Message'?'Items':panel;
  function openPanel(name:string){
@@ -556,6 +585,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  {receiptEmail&&<section aria-label="Email invoice or receipt" className="gp-settings-card"><strong>Email saved invoice or receipt</strong><p>Send this copy to {receiptEmail.email}. Unsaved ticket changes are not included.</p><button type="button" className="gp-btn primary" disabled={receiptEmailBusy} onClick={()=>void emailReceipt()}>Send email</button><button type="button" className="gp-btn" disabled={receiptEmailBusy} onClick={()=>setReceiptEmail(null)}>Cancel</button></section>}
  {receiptEmailNotice&&<p role="status">{receiptEmailNotice}<button type="button" onClick={()=>setReceiptEmailNotice('')}>Dismiss</button></p>}
  {!!inventoryWarnings.length&&<div role="status" className="gp-form-error"><strong>Ticket closed. Inventory needs attention.</strong>{inventoryWarnings.map((warning,i)=><p key={i}>{warning}</p>)}<button type="button" onClick={()=>setInventoryWarnings([])}>Dismiss</button></div>}
+ {billingStatus==="error"&&ticketId&&<div role="alert" className="gp-form-error">We couldn’t verify the total. Your edits are still here. <button type="button" onClick={()=>window.dispatchEvent(new CustomEvent("groompro:ticket-changed",{detail:{ticketId,whiteboard:true,billingChanged:true}}))}>Check total again</button></div>}
  {readError&&<div role="alert" className="gp-form-error">{readError}</div>}
  {loading&&recordReady&&ticketId&&<button type="button" className="gp-btn" onClick={()=>void load()}>Retry ticket</button>}
  {invitationNotice&&<p role="status">{invitationNotice}<button type="button" onClick={()=>setInvitationNotice('')}>Dismiss</button></p>}{error&&<div>{failedPlans.current.size>0&&<button type="button" className="gp-btn" onClick={()=>{for(const assignment of failedPlans.current.values())void planPackage(assignment)}}>Retry planned employee changes</button>}{uncertainPayment&&<button onClick={()=>void verifyPayment()}>Check payment status</button>}{failedEdits.current.size>0&&<button onClick={()=>{for(const [id,patch] of failedEdits.current){const i=ticket.lines.findIndex((l:any)=>l.id===id);if(i>=0)void itemAction('edit',patch,i)}}}>Retry unsaved edits</button>}</div>}
@@ -594,17 +624,17 @@ account:phone?null:<div className="gp-pos-account-strip"><span><span className="
  {showFollowUps&&ticketId&&<TicketFollowUps ticketId={ticketId} onClose={()=>setShowFollowUps(false)}/>}
  {showVoid&&ticketId&&<TicketVoid ticketId={ticketId} onClose={()=>setShowVoid(false)} onVoided={async()=>{await Promise.all([load(ticketId),loadCheckout(ticketId)]);onSaved?.(ticketId)}}/>}
  {!!reportCardPrompt&&<div role="status">{reportCardPrompt} <button type="button" className="gp-btn" onClick={()=>{setPanel('Report Card');setReportCardPrompt('')}}>Review report card</button><button type="button" className="gp-btn" onClick={()=>setReportCardPrompt('')}>Not now</button></div>}
- </main><div className="gp-phone-ticket-actions gp-phone-only"><span>{phoneActions&&!loading&&<strong><PosTicketLabel number={ticket.orderNumber||draft?.orderNumber}/> · </strong>}Total {loading?"":money(totals.totalCents)} · Due {loading?"":money(totals.dueCents)}</span><div><button type="button" className="gp-btn primary" onClick={()=>void saveTicket()}>Schedule / Leave Open</button><button type="button" className="gp-btn" aria-expanded={phonePayment} onClick={()=>{setPhonePayment(v=>!v);setPhoneActions(false);setPhoneDetails(false)}}>{phonePayment?'Back to ticket':'Payment / Checkout'}</button><button type="button" className="gp-btn" aria-label="Other ticket actions" aria-expanded={phoneActions} onClick={()=>{setPhoneActions(v=>!v);setPhonePayment(false);setPhoneDetails(false)}}>⋯</button></div></div><TicketBottomLayout layout={layout} controls={{
+ </main><div className="gp-phone-ticket-actions gp-phone-only"><span>{phoneActions&&!loading&&<strong><PosTicketLabel number={ticket.orderNumber||draft?.orderNumber}/> · </strong>}Total {loading?"":checkingTotal?"Checking…":money(totals.totalCents)} · Due {loading?"":checkingTotal?"Checking…":money(totals.dueCents)}</span><div><button type="button" className="gp-btn primary" onClick={()=>void saveTicket()}>Schedule / Leave Open</button><button type="button" className="gp-btn" aria-expanded={phonePayment} onClick={()=>{setPhonePayment(v=>!v);setPhoneActions(false);setPhoneDetails(false)}}>{phonePayment?'Back to ticket':'Payment / Checkout'}</button><button type="button" className="gp-btn" aria-label="Other ticket actions" aria-expanded={phoneActions} onClick={()=>{setPhoneActions(v=>!v);setPhonePayment(false);setPhoneDetails(false)}}>⋯</button></div></div><TicketBottomLayout layout={layout} controls={{
  save:<button className="gp-btn primary" onClick={()=>void saveTicket()}>Schedule / Leave Open</button>,
  noShow:<div><button className="gp-btn" disabled={terminal||noShowing||pendingKeys.includes("payment")||!!uncertainPayment} onClick={processNoShow}>MARK NO-SHOW — PROCESS FEE</button><small style={{display:"block",marginTop:3}}>{cardOnFile?"Customer Credit is used first. Charging any remainder requires a connected card processor.":"Customer Credit is used first. With no card on file, any remaining fee is added to Balance Owed."}</small></div>,
- subtotal:<label><span className="gp-field-caption">Subtotal</span> <span>{loading?"":money(totals.subtotalCents)}</span></label>,
+ subtotal:<label><span className="gp-field-caption">Subtotal</span> <span>{loading?"":checkingTotal?"Checking…":money(totals.subtotalCents)}</span></label>,
  tax:<label>Sales Tax ($)<CurrencyInput value={loading&&!taxManual.current?"":String(currentTax())} onValueChange={v=>{taxManual.current=true;setTax(v)}}/></label>,
  tip:<div><label>Tip ($)<CurrencyInput selectOnEntry value={loading&&!tipManual.current?"":tip} onValueChange={value=>{tipManual.current=true;setTip(value)}}/></label><button className="gp-btn" disabled={!ticketId} onClick={()=>setShowTips(true)}>Split Tip</button></div>,
- summary:<div className="gp-ticket-money-summary"><span><span className="gp-field-caption">Total</span> {loading?"":money(totals.totalCents)}</span><span><span className="gp-field-caption">Paid</span> {loading?"":money(totals.paidCents)}</span><span><span className="gp-field-caption">Due</span> {loading?"":money(totals.dueCents)}</span></div>,
+ summary:<div className="gp-ticket-money-summary"><span><span className="gp-field-caption">Total</span> {loading?"":checkingTotal?"Checking…":money(totals.totalCents)}</span><span><span className="gp-field-caption">Paid</span> {loading?"":checkingTotal?"Checking…":money(totals.paidCents)}</span><span><span className="gp-field-caption">Due</span> {loading?"":checkingTotal?"Checking…":money(totals.dueCents)}</span></div>,
  paymentType:<div><label>Payment Type<select disabled={terminal||totals.dueCents<=0||paying||!!uncertainPayment} value={loading?"":paymentType} onChange={e=>setPaymentType(e.target.value)}>{loading&&<option value=""/>}{['CASH','VISA','MASTERCARD','AMEX','DISCOVER','DEBIT','GIFT_CARD','OTHER','CHECK'].map(type=><option key={type}>{type}</option>)}</select></label>{paymentType==="GIFT_CARD"&&<label>Gift card code<input value={giftCardCode} disabled={paying||!!uncertainPayment} onChange={e=>setGiftCardCode(e.target.value)} data-help="Enter the card code to use its remaining balance. If the card does not cover the ticket, record its available amount and use another payment for the rest."/></label>}</div>,
  amount:<label>Amount ($)<CurrencyInput disabled={terminal||totals.dueCents<=0||paying||!!uncertainPayment} value={loading&&!paymentManual.current?"":tenderAmount} onValueChange={value=>{paymentManual.current=true;setPaymentAmount(value)}}/></label>,
- recordPayment:<button className="gp-btn primary" disabled={terminal||totals.dueCents<=0||paying||pendingKeys.includes("payment")||!!uncertainPayment} onClick={recordPayment}>RECORD PAYMENT</button>,
- checkout:<button className="gp-btn primary" disabled={terminal||closing||pendingKeys.includes("payment")||!!uncertainPayment||totals.dueCents!==0} onClick={closeTicket}>CHECK OUT / CLOSE</button>
+ recordPayment:<button className="gp-btn primary" disabled={checkingTotal||terminal||totals.dueCents<=0||paying||pendingKeys.includes("payment")||!!uncertainPayment} onClick={recordPayment}>RECORD PAYMENT</button>,
+ checkout:<button className="gp-btn primary" disabled={checkingTotal||terminal||closing||pendingKeys.includes("payment")||!!uncertainPayment||totals.dueCents!==0} onClick={closeTicket}>CHECK OUT / CLOSE</button>
  }}/>
 
  </>}

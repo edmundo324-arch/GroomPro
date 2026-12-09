@@ -10,3 +10,15 @@ test('nearby conflict shows only confirmation and does not become an error',asyn
 test('hard rebook errors remain visible',async()=>{const f=fixture({error:'Outside operating hours'},false);await f.context.operate('REBOOK',{});assert.ok(f.calls.some(c=>c[0]==='error'&&c[1]==='Outside operating hours'));assert.equal(f.calls.some(c=>c[0]==='warning'),false)});
 
 test('check-in updates the POS header before slow detail reads finish',async()=>{const f=fixture({ticket:{id:'original',status:'CHECKED_IN',checkedInAt:'2030-01-01T15:00:00Z',arrivalPriority:4}});let finish;f.context.load=()=>new Promise(r=>finish=r);const pending=f.context.operate('STATUS',{status:'CHECKED_IN'});await new Promise(r=>setImmediate(r));assert.equal(f.context.ticket.status,'CHECKED_IN');assert.equal(f.context.ticket.arrivalPriority,4);assert.equal(f.context.ticket.checkedInAt,'2030-01-01T15:00:00Z');finish();await pending});
+
+test('Rebook follows a refreshed visit time until staff choose a date for that ticket',()=>{
+ const src=fs.readFileSync('src/components/pos-ticket-record.tsx','utf8');
+ const expression=src.match(/const rebookStart=([^;]+);/)[1];
+ const read=(scheduledStart,rebookChoice=null)=>vm.runInNewContext(expression,{ticketId:'a',ticket:{scheduledStart},rebookChoice,timezone:'UTC',wallTime:d=>d.toISOString()});
+ const first='2026-12-09T19:00:00.000Z',move='2026-12-09T21:10:00.000Z';
+ assert.equal(read(first),first);
+ assert.equal(read(move),move);
+ assert.equal(read(move,{id:'a',value:'2026-12-16T15:10'}),'2026-12-16T15:10');
+ assert.equal(read(move,{id:'a',value:''}),'');
+ assert.equal(read(move,{id:'b',value:first}),move);
+});

@@ -3,3 +3,10 @@ test('Chicago hours accept starts before closing even if the visit runs later',(
 test('time conversion uses location timezone across daylight saving and rejects nonexistent times',()=>{assert.equal(localToInstant('2026-09-17T08:30','America/Chicago').toISOString(),'2026-09-17T13:30:00.000Z');assert.equal(localToInstant('2026-12-17T08:30','America/Chicago').toISOString(),'2026-12-17T14:30:00.000Z');assert.throws(()=>localToInstant('2026-03-08T02:30','America/Chicago'),/does not exist/)});
 test('invalid hours cannot silently disable the guard',()=>{assert.throws(()=>parseHours([]));const h=defaultHours();h[0].close='08:00';assert.throws(()=>parseHours(h));});
 
+
+test('contact in the ready minute keeps seconds without rounding a previous minute forward',()=>{
+ const contact=value=>exp.pickupContactInstant('2026-12-09T'+value,'America/Chicago','2026-12-09T14:37:42.513Z').toISOString();
+ assert.equal(contact('08:37'),'2026-12-09T14:37:42.513Z');
+ assert.equal(contact('08:36'),'2026-12-09T14:36:00.000Z');
+ assert.equal(contact('08:38'),'2026-12-09T14:38:00.000Z');
+});

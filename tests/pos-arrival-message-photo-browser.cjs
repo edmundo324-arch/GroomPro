@@ -210,6 +210,12 @@ async function main(){
  await evaluate('window.__online=true;window.__device.syncOffline()');await wait(`document.querySelector('[aria-label="Arrival priority"]')?.value==='5'`);
  assert.equal(await evaluate(`!!document.querySelector('.gp-pos-arrival [role="status"]')`),false,'Cloud confirmation replaces the pending arrival without reopening POS');assert.equal(await evaluate(`window.__ticket.checkedInAt` ),offlineCheckIn,'Sync preserves the offline check-in time');assert.equal(await evaluate(`window.__ticket.scheduledStart`),'2026-11-27T15:00:00Z','Repair preserves the drop-off time');await screenshot('offline-arrival-synced');
  await evaluate(`window.__peer=window.open(location.href,'groompro-fixture-second-window');true`);await wait(`window.__peer?.document.querySelector('[aria-label="Arrival priority"]')?.value==='7'`);
+ await remount({arrivalPriority:7});
+ const beforeBilling=await evaluate(`window.__requests.filter(r=>r.url.includes('/api/tickets/checkout')).length`);
+ await evaluate(`window.__ticket.lines.push({...window.__ticket.lines[0],id:'expression',description:'Anal Expression G · Not needed',role:'ADD_ON',unitPriceCents:0,totalCents:0});window.dispatchEvent(new CustomEvent('groompro:ticket-changed',{detail:{ticketId:'fixture-ticket',whiteboard:true,billingChanged:true}}))`);
+ await wait(`document.body.innerText.includes('Anal Expression G')`);
+ assert.ok(await evaluate(`window.__requests.filter(r=>r.url.includes('/api/tickets/checkout')).length`)>beforeBilling,'Whiteboard charge changes refresh checkout');
+ assert.equal(await evaluate(`document.querySelector('[aria-label="Arrival priority"]').value`),'7','Billing refresh keeps arrival order');
  await remount({arrivalPriority:null,status:'CONFIRMED',checkedInAt:null});await evaluate(`window.__prepareDevice().then(()=>{window.__peer.__mount({arrivalPriority:null});window.__peer.__online=true})`);await wait(`window.__peer.document.querySelector('[aria-label="Arrival priority"]')?.value===''`);
  await evaluate('window.__online=false');await click('[aria-label="Checked in"]');await wait(`document.querySelector('[aria-label="Arrival priority"]')?.value==='1'`);
  const capturedCheckIn=await evaluate(`window.__device.offlineStatus().then(s=>new Date(s.pending[0].createdAt).toISOString())`);await screenshot('offline-arrival-pending');
