@@ -3,7 +3,7 @@ import { db } from '@/src/lib/db';
 import { platformSession } from '@/src/lib/platform-access';
 import { requestLocation } from '@/src/lib/request-location';
 import { withRequestPolicy } from '@/src/lib/request-policy';
-import { pickupCallAction, pickupCallTime, pickupContactAction, pickupContactMethods, recordedPickupContact } from '@/src/lib/pickup-call';
+import { pickupCallAction, pickupCallTime, pickupContactAction, pickupContactMethods, recordedPickupContact, chronologicalVisitEntries } from '@/src/lib/pickup-call';
 
 async function history(request: NextRequest) {
   const session = await platformSession(request);
@@ -18,7 +18,7 @@ async function history(request: NextRequest) {
     select: { action: true, details: true, occurredAt: true }, orderBy: { occurredAt: 'desc' }, take: 100
   });
   const labels: Record<string, string> = { CHECKED_IN: 'Checked in', READY: 'Ready for pickup', UNDO_CHECK_IN: 'Check-in reversed', UNDO_READY: 'Ready status reversed', CLOSE: 'Pickup completed', [pickupCallAction]: 'Pickup call recorded' };
-  const events = entries.flatMap(entry => {
+  const events = chronologicalVisitEntries(entries).flatMap(entry => {
     if(entry.action===pickupContactAction){const c=recordedPickupContact(entry);return c?[{label:'Customer Contacted — '+pickupContactMethods[c.method]+(c.note?' — '+c.note:''),at:c.contactedAt}]:[];}
     const key = entry.action === 'STATUS_CHANGE' ? (entry.details as { newStatus?: string } | null)?.newStatus : entry.action;
     return key && labels[key] ? [{ label: labels[key], at: key===pickupCallAction?pickupCallTime(entry):entry.occurredAt }] : [];

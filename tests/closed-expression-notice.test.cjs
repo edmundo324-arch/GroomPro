@@ -16,7 +16,7 @@ test('acknowledge only finalized notices without changing any service, amount or
   assert.deepEqual([where.tenantId,where.locationId,where.id],['shop','main','id']);
   return where.status.in.includes(status)?{id:'id'}:null;
  }},auditEntry:{create:async({data})=>{audit=data}}};
- const {resolveAnalNotice}=load('src/lib/board-anal.ts',{'./pricing':{},'./db':{db:{$transaction:fn=>fn(tx)}},'./workflow-settings':{},'./board-display':{}});
+ const {resolveAnalNotice}=load('src/lib/board-anal.ts',{'./dog-ticket-summary':require('../src/lib/dog-ticket-summary.ts'),'./pricing':{},'./db':{db:{$transaction:fn=>fn(tx)}},'./workflow-settings':{},'./board-display':{}});
  const acknowledge=stamp=>resolveAnalNotice('shop','main','id','pet','operator',stamp,'ACKNOWLEDGE_CLOSED');
  await assert.rejects(acknowledge('initial'),/Refresh/);
  assert.equal(removed,false);

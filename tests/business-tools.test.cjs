@@ -15,7 +15,7 @@ test('vendor product associations are deduplicated without changing supplier det
 });
 test('reports keep receipts, booked line revenue, commissions and period boundaries separate',()=>{
  const start=new Date('2026-11-01T00:00:00Z'),end=new Date('2026-12-01T00:00:00Z');
- const result=reportSummary([{totalCents:9000,status:'OPEN'}],[{amount:'25.50'}],[{totalCents:10000,tipCents:1000,lines:[{lineType:'SERVICE',serviceId:'s',description:'Groom',quantity:1,totalCents:8000,assignedUserId:'u',assignedUser:{displayName:'Sam'},commissionCents:4000}]}],[{status:'ACTIVE',startedAt:start},{status:'ACTIVE',startedAt:end}],[{source:'Friend'}],start,end);
+ const result=reportSummary([{totalCents:9000,status:'OPEN'}],[{amount:'25.50'}],[{totalCents:10000,tipCents:1000,lines:[{lineType:'SERVICE',serviceId:'s',description:'Groom',quantity:1,totalCents:8000,assignedUserId:'u',assignedUser:{displayName:'Sam'},commissionCents:4000}]}],[{status:'ACTIVE',startedAt:start},{status:'ACTIVE',startedAt:end}],[{source:'Friend'}],start,end,new Set(['u']));
  assert.equal(result.closedSalesCents,8000);assert.equal(result.tipsCents,1000);assert.equal(result.collectedCents,2550);assert.equal(result.projectedSalesCents,9000);assert.equal(result.serviceSales[0].amountCents,8000);assert.equal(result.commissions[0].amountCents,4000);assert.equal(result.membershipStarts,1);assert.equal(result.referrals.Friend,1);
 });
 test('calendar invitations preserve identity and time, escape content and fold long UTF-8 lines',()=>{
@@ -40,4 +40,13 @@ test('learned picks stay in the business and a cleared library stays empty until
  await learnGroomingPicks(tx,'salon',{}, {body:'hand scissor'});
  assert.deepEqual(groomingPickLibrary(values.get('salon').value).rows.map(p=>p.text),['Hand scissor']);
  assert.deepEqual(groomingPickLibrary(values.get('another')).rows,factoryGroomingPicks);
+});
+
+test('recorded commission visibility follows employee scope without reducing shop sales',()=>{
+ const lines=['anton','other'].map(id=>({lineType:'SERVICE',description:'Bath',assignedUserId:id,totalCents:2000,quantity:1,commissionCents:450}));
+ const run=ids=>reportSummary([],[],[{lines}],[],[],new Date(0),new Date(),new Set(ids));
+ assert.deepEqual(run(['anton']).commissions.map(r=>r.id),['anton']);
+ assert.equal(run([]).commissions.length,0);
+ assert.equal(run(['other','anton']).commissions.length,2);
+ assert.equal(run(['anton']).closedSalesCents,4000);
 });

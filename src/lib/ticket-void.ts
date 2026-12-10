@@ -5,7 +5,10 @@ export const ticketVoidPolicyKey='TICKET_VOID_POLICY';
 export const voidRoleChoices=GROOMPRO_ROLES.filter(r=>!isPlatformRole(r));
 export function voidRoles(input:any):string[]{if(!Array.isArray(input)||input.some(r=>!voidRoleChoices.includes(r)))throw Error('Choose the employee roles allowed to void unpaid tickets.');return [...new Set<string>(input)];}
 export function mayVoid(role:string,roles:string[]){return isPlatformRole(role)||roles.includes(role);}
-export function voidEligibility(ticket:any){if(!ticket)return 'This ticket is not available. Reopen it from the customer’s history.';if(['CLOSED','CANCELLED','NO_SHOW'].includes(ticket.status))return 'This ticket is already closed or cancelled. Its history will be retained.';if(ticket.payments?.length||Number(ticket.accountCreditCents)>0||ticket.noShowFeeProcessedAt)return 'This ticket has a payment, applied credit or processed fee. Review its payments or refund options instead of voiding it.';return null;}
+export function voidEligibility(ticket:any){if(!ticket)return 'This ticket is not available. Reopen it from the customer’s history.';if(ticket.status==='CLOSED')return ticket.payments?.length||Number(ticket.accountCreditCents)>0
+ ? 'This ticket is closed and has a payment or credit. To return money to the customer, review the refund options. The original ticket stays in history.'
+ : 'This ticket is closed and cannot be voided. You can still review it in ticket history.';
+ if(['CANCELLED','NO_SHOW'].includes(ticket.status))return 'This visit was cancelled or marked as a no-show. You can still review it in ticket history.';if(ticket.payments?.length||Number(ticket.accountCreditCents)>0||ticket.noShowFeeProcessedAt)return 'This ticket has a payment, applied credit or processed fee. Review its payments or refund options instead of voiding it.';return null;}
 export async function voidTicket(tenantId:string,actor:{id:string;role:string},ticketId:string,reason:unknown,client:any=db){
  if(typeof reason!=='string'||!reason.trim()||reason.trim().length>1000)throw Error('Explain why this unpaid ticket should be voided, using up to 1,000 characters.');
  return client.$transaction(async(tx:any)=>{

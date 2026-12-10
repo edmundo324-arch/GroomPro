@@ -61,3 +61,15 @@ test('a kept appointment can receive a fresh cancellation request without replay
 });
 
 test('an in-flight no-show charge prevents a second cancellation fee',async()=>{const f=fixture();await f.api.requestCancellation('business','customer','t','',true,4500,f.warning);f.state().rows['NO_SHOW_OPERATION:t']={value:{state:'RUNNING'}};await assert.rejects(f.api.reviewCancellation('business','t','manager',false,'Apply fee'),/processing or needs verification/);assert.equal(f.state().fees,0);assert.equal(f.state().rows['PORTAL_CANCELLATION:t'].value.state,'PENDING');});
+
+test('a stale portal cannot request a fee or cancel a visit at or past its start',async()=>{
+ for(const elapsed of [0,86400000]){
+  const f=fixture();
+  f.state().ticket.scheduledStart=new Date(Date.now()-elapsed);
+  await assert.rejects(f.api.requestCancellation('business','customer','t','',true,4500,f.warning),/already started/);
+  assert.deepEqual(f.state().rows,{});
+  assert.equal(f.state().fees,0);
+  assert.equal(f.state().audits.length,0);
+  assert.equal(f.state().ticket.status,'CONFIRMED');
+ }
+});

@@ -30,8 +30,9 @@ function CompensationForm({userId,initiallyOpen=false}:Props){
   {conflict&&<p className="gp-compensation-conflict" role="alert">The saved compensation differs from your edits. Review before saving. <button type="button" className="gp-btn" onClick={()=>setConflict(false)}>Keep My Edits</button><button type="button" className="gp-btn" onClick={()=>{if(incoming.current)accept(incoming.current);setConflict(false)}}>Use Saved Values</button></p>}
   <fieldset className="gp-compensation-content" disabled={locked}>
    <label className="gp-compensation-check gp-compensation-enable"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> Use These Pay &amp; Commission Settings</label>
+   <p id={'hourly-help-'+userId} className="gp-subtitle">Hourly Rate is the amount paid for each hour worked.{!enabled&&' To edit it, select “Use These Pay & Commission Settings” above.'}</p>
    <fieldset className="gp-compensation-basic" disabled={!enabled} aria-label="Base Pay and Tips">
-    <label>Hourly Rate ($)<input type="number" min="0" step="0.01" value={rules.hourlyCents/100} onChange={e=>setRules({...rules,hourlyCents:Math.round(Number(e.target.value)*100)})}/></label>
+    <label>Hourly Rate ($)<input aria-describedby={'hourly-help-'+userId} type="number" min="0" step="0.01" value={rules.hourlyCents/100} onChange={e=>setRules({...rules,hourlyCents:Math.round(Number(e.target.value)*100)})}/></label>
     <label>Base Service Commission (%)<input type="number" min="0" max="100" value={rules.basePercent} onChange={e=>setRules({...rules,basePercent:Number(e.target.value)})}/></label>
     <label className="gp-compensation-check"><input type="checkbox" checked={rules.participatesInTips} onChange={e=>setRules({...rules,participatesInTips:e.target.checked})}/> Participates in Tips</label>
    </fieldset>

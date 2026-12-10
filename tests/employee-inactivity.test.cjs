@@ -12,3 +12,17 @@ test('only visible trusted interactions send activity; no polling or focus heart
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/components/employee-activity.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,document,Date,AbortController,AbortSignal,navigator:{onLine:true},fetch:(...args)=>{calls.push(args);return Promise.resolve({status:204})},require:id=>id==='react'?{useEffect:fn=>fn(),useRef:value=>({current:value})}:require(id)});
  exports.EmployeeActivity({employee:{id:'employee',role:'GROOMER',firstName:'Test',lastName:'Staff'},scope:'tenant',onExpired:()=>{},onEmployeeChange:()=>{}});assert.equal(calls.length,0);assert.equal(listeners.has('focus'),false);listeners.get('pointerdown')({isTrusted:false});assert.equal(calls.length,0);document.visibilityState='hidden';listeners.get('keydown')({isTrusted:true});assert.equal(calls.length,0);document.visibilityState='visible';listeners.get('input')({isTrusted:true});assert.equal(calls.length,1);
 });
+
+test('returning to a tab checks identity without extending a shift or silently adopting another role',async()=>{
+ const staff={id:'a',role:'BACK',firstName:'Test',lastName:'Staff'};
+ for(const confirmed of [null,{...staff,id:'b',role:'ADMIN'},{...staff,role:'ADMIN'},{...staff,displayName:'Updated'}]){
+  const listeners=new Map(),calls=[],exports={},changes=[];
+  const document={visibilityState:'visible',addEventListener:(key,cb)=>listeners.set(key,cb),removeEventListener:key=>listeners.delete(key)};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/components/employee-activity.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,document,Date,AbortController,AbortSignal,navigator:{onLine:true},fetch:async url=>{calls.push(url);return {ok:true,json:async()=>({employee:confirmed})}},require:()=>({useEffect:fn=>fn(),useRef:current=>({current})})});
+  exports.EmployeeActivity({employee:staff,scope:'shop',onExpired:()=>changes.push('expired'),onEmployeeChange:e=>changes.push(e.displayName)});
+  listeners.get('visibilitychange')();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls,['/api/employee/session']);
+  assert.deepEqual(changes,[confirmed?.displayName||'expired']);
+ }
+});

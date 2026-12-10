@@ -1,0 +1,20 @@
+const test=require('node:test'), assert=require('node:assert/strict'),ts=require('typescript'),fs=require('node:fs');
+test('open pet history follows saved POS and calendar moves without dropping earlier pages',()=>{
+ const browser=new EventTarget(), effects=[], exports={};
+ let rows=[{id:'other',scheduledStart:'original'},{id:'visit',scheduledStart:'before'}];
+ const react={useEffect:f=>effects.push(f),useState:value=>[value,fn=>{rows=fn(rows)}]};
+ const js=ts.transpileModule(fs.readFileSync('src/components/pet-family-history.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','exports','window',js)(name=>name==='react'?react:{useAppointmentAppearance:()=>{},jsx:()=>null,jsxs:()=>null},exports,browser);
+ exports.PetTicketHistory({petId:'dog'});
+ const remove=effects.at(-1)();
+ const send=(type,scheduledStart,calendarMove=false)=>browser.dispatchEvent(Object.assign(new Event(type),{detail:{ticketId:'visit',scheduledStart,calendarMove}}));
+ send('groompro:appointment-moved','pos');
+ assert.deepEqual(rows.map(r=>r.scheduledStart),['original','pos']);
+ send('groompro:ticket-changed','unrelated');
+ assert.equal(rows[1].scheduledStart,'pos');
+ send('groompro:ticket-changed','calendar',true);
+ assert.equal(rows[1].scheduledStart,'calendar');
+ remove();
+ send('groompro:appointment-moved','late');
+ assert.equal(rows[1].scheduledStart,'calendar');
+});

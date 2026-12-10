@@ -10,7 +10,7 @@ export async function customerEmailConfig(tenantId:string):Promise<{apiKey:strin
  }catch{return null;}
 }
 
-export async function sendCustomerEmail({tenantId,customerId,body,document,expectedRecipient,appointmentMessage=false}:{tenantId:string;customerId:string;body:string;expectedRecipient?:string;appointmentMessage?:boolean;document?:{id:string;ticketId?:string;subject:string;html:string;expectedEmail:string;recipientEmail?:string}}){
+export async function sendCustomerEmail({tenantId,customerId,body,subject:customSubject,document,expectedRecipient,appointmentMessage=false}:{tenantId:string;customerId:string;body:string;subject?:string;expectedRecipient?:string;appointmentMessage?:boolean;document?:{id:string;ticketId?:string;subject:string;html:string;expectedEmail:string;recipientEmail?:string}}){
  const customer=await db.customer.findFirst({where:{id:customerId,tenantId,active:true}});
  if(appointmentMessage&&customer&&(customer.appointmentEmail===false||customer.invalidEmail))throw Error('Appointment email is turned off or the address is marked invalid on this customer’s profile. Review their communication preferences before sending.');
  const text=body.trim(),deliveryEmail=document?.recipientEmail?.trim()||customer?.email;
@@ -20,7 +20,8 @@ export async function sendCustomerEmail({tenantId,customerId,body,document,expec
  if(document&&deliveryEmail!==document.expectedEmail)throw Error('The customer’s email address changed. Reopen the receipt action to review it.');
  if(document?.ticketId&&!await db.ticket.findFirst({where:{id:document.ticketId,tenantId,customerId}}))throw Error('This appointment no longer belongs to the selected customer. Refresh it before sending.');
  const tenant=await db.tenant.findUniqueOrThrow({where:{id:tenantId},select:{name:true}});
- const config=await customerEmailConfig(tenantId),subject=document?.subject||`A message from ${tenant.name}`;
+ if(customSubject!==undefined&&(typeof customSubject!=='string'||customSubject.length>150||/[\r\n\x00]/.test(customSubject)))throw Error('Use one line of up to 150 characters for the email subject.');
+ const config=await customerEmailConfig(tenantId),subject=document?.subject||customSubject?.trim()||`A message from ${tenant.name}`;
  let communication;
  try{communication=await db.communication.create({data:{...(document?{id:document.id,ticketId:document.ticketId||null}:{}),tenantId,customerId:customer.id,channel:'EMAIL',direction:'OUTBOUND',body:text,subject,toAddress:deliveryEmail,fromAddress:config?.from||null,deliveryStatus:config?'SENDING':'NOT_CONFIGURED'}});}catch(error){
   if(!document||(error as {code?:string}).code!=='P2002')throw error;

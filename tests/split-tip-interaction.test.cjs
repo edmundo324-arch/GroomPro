@@ -35,3 +35,13 @@ test('ticket 620 includes both dogs’ six distinct workers and assigns the full
  assert.deepEqual(f.posts[0].shares.map(row=>row.userId).sort(),[...workers].sort());
  assert.equal(f.posts[0].shares.reduce((sum,row)=>sum+row.amountCents,0),10000);
 });
+test('unbalanced shares cannot be saved and excess is shown as a positive correction',async()=>{
+ const f=harness();await f.settle();
+ const share=()=>f.find(n=>n.type===f.CurrencyInput&&n.props['aria-label']==='Tip for Solo Groomer');
+ const save=()=>f.find(n=>n.type==='button'&&n.props.children==='Save Tip');
+ for(const value of ['4100','3900','4000']){
+  share().props.onValueChange(value);await f.settle();
+  assert.equal(save().props.disabled,value!=='4000');
+  if(value==='4100')assert.ok(f.find(n=>n.props?.children==='Reduce the shares by $1.00 to match the tip.'));
+ }
+});

@@ -4,7 +4,7 @@ import {useVisualRoot,visualWindowName} from './visual-layout-studio';
 import {useWindowRecovery} from "./window-recovery";
 import {createContext,useContext,useLayoutEffect,useRef,useState} from 'react';
 import type {CSSProperties,ReactNode} from 'react';
-import {fitWindow,dragWindow,resizeEditorWindow,validWindowGeometry,WindowGeometry} from '../lib/window-geometry';
+import {clearLauncher,fitWindow,dragWindow,resizeEditorWindow,validWindowGeometry,WindowGeometry} from '../lib/window-geometry';
 import {useNeutralFormFocus} from './use-neutral-form-focus';
 import {useModuleVisible} from './module-view';
 const PreferenceScope=createContext('');
@@ -17,7 +17,7 @@ export function WindowLayoutScope({scope,children}:{scope:string;children:ReactN
 export function useStationaryHeight(variable:string){const ref=useRef<HTMLDivElement>(null);useLayoutEffect(()=>{const el=ref.current,parent=el?.parentElement;if(!el||!parent)return;const measure=()=>parent.style.setProperty(variable,el.getBoundingClientRect().height+'px');measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>{observer.disconnect();parent.style.removeProperty(variable)}},[variable]);return ref}
 export function EditorWindowControls({icon=false}:{icon?:boolean}={}){const c=useContext(Controls);const label=c.maximized?'Restore Size':'Full Size';return <button type="button" className="gp-btn" onClick={c.toggle} aria-label={label} title={label}>{icon?<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={c.maximized?'M2 14l5-5m0 4V9H3m11-7L9 7m0-4v4h4':'M9 2h5v5m0-5-5 5M7 14H2V9m0 5 5-5'}/></svg>:label}</button>}
 type Preference={geometry:WindowGeometry;restore?:WindowGeometry;maximized:boolean};
-export function FloatingEditorWindow({windowKey,title,children,onClose,closeDisabled=false,existing=false,style,className='',initialSize,headerActions,onActivate}:{onActivate?:()=>void;windowKey:string;title:string;children:ReactNode;headerActions?:ReactNode;onClose?:()=>void;closeDisabled?:boolean;existing?:boolean;style?:CSSProperties;className?:string;initialSize?:{width:number;height:number}}){
+export function FloatingEditorWindow({windowKey,title,children,onClose,closeDisabled=false,existing=false,style,className='',initialSize,headerActions,onActivate,avoidOnOpen}:{avoidOnOpen?:string;onActivate?:()=>void;windowKey:string;title:string;children:ReactNode;headerActions?:ReactNode;onClose?:()=>void;closeDisabled?:boolean;existing?:boolean;style?:CSSProperties;className?:string;initialSize?:{width:number;height:number}}){
  const scope=useContext(PreferenceScope),visible=useModuleVisible(),key=scope?'groompro:window:v1:'+scope+':'+windowKey:'';
  const root=useRef<HTMLDivElement>(null),preferred=useRef<Preference|null>(null),drag=useRef<{start:WindowGeometry;x:number;y:number;edge:string}|null>(null);
  useNeutralFormFocus(root,visible);
@@ -27,9 +27,14 @@ export function FloatingEditorWindow({windowKey,title,children,onClose,closeDisa
  const full=()=>({left:8,top:8,width:document.documentElement.clientWidth-16,height:window.innerHeight-16});
  function remember(p:Preference){preferred.current=p;if(key)try{localStorage.setItem(key,JSON.stringify(p))}catch{}}
  useLayoutEffect(()=>{let saved:Preference|null=null;if(key)try{const value=JSON.parse(localStorage.getItem(key)||'null');if(value&&validWindowGeometry(value.geometry)&&(!value.restore||validWindowGeometry(value.restore)))saved=value}catch{}
- const w=Math.min(initialSize?.width??900,document.documentElement.clientWidth-32),h=Math.min(initialSize?.height??780,window.innerHeight-32);const initial=saved||{geometry:{left:(document.documentElement.clientWidth-w)/2,top:(window.innerHeight-h)/2,width:w,height:h},maximized:false};preferred.current=initial;setMaximized(initial.maximized===true);apply(initial.maximized?full():initial.geometry);
+ const w=Math.min(initialSize?.width??900,document.documentElement.clientWidth-32),h=Math.min(initialSize?.height??780,window.innerHeight-32);const initial=saved||{geometry:{left:(document.documentElement.clientWidth-w)/2,top:(window.innerHeight-h)/2,width:w,height:h},maximized:false};const place=(g:WindowGeometry)=>{
+ const launcher=avoidOnOpen?document.querySelector(avoidOnOpen)?.getBoundingClientRect():null;
+ return launcher?clearLauncher(g,launcher,document.documentElement.clientWidth,window.innerHeight):g;
+ };
+
+ preferred.current=initial;setMaximized(initial.maximized===true);apply(initial.maximized?full():place(initial.geometry));
  const header=root.current?.querySelector<HTMLElement>(':scope > .gp-floating-head');const measure=()=>{if(header)root.current?.style.setProperty('--gp-editor-head-height',header.getBoundingClientRect().height+'px')};measure();const observer=new ResizeObserver(measure);if(header)observer.observe(header);
- const resize=()=>{const p=preferred.current;if(p)apply(p.maximized?full():p.geometry)};window.addEventListener('resize',resize);const viewportObserver=new ResizeObserver(resize);viewportObserver.observe(document.documentElement);return()=>{observer.disconnect();viewportObserver.disconnect();window.removeEventListener('resize',resize)};
+ const resize=()=>{const p=preferred.current;if(p)apply(p.maximized?full():place(p.geometry))};window.addEventListener('resize',resize);const viewportObserver=new ResizeObserver(resize);viewportObserver.observe(document.documentElement);return()=>{observer.disconnect();viewportObserver.disconnect();window.removeEventListener('resize',resize)};
  },[key]);
  useWindowRecovery(root,()=>{const g=fitWindow(bounds(),document.documentElement.clientWidth,window.innerHeight);apply(g);remember({...preferred.current!,geometry:g})});
  function toggle(){if(!maximized){const g=bounds();remember({geometry:g,restore:g,maximized:true});apply(full());setMaximized(true)}else{const g=preferred.current?.restore||preferred.current!.geometry;apply(g);remember({geometry:g,maximized:false});setMaximized(false)}}

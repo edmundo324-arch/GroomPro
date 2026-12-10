@@ -40,6 +40,9 @@ function main() {
     if(!['sales','admin'].includes(siteRole())){
       reportWorker=spawn(process.execPath,[require.resolve('./report-sample-worker.cjs')],{cwd:ROOT,stdio:'inherit',env:process.env});
       reportWorker.on('error',()=>console.warn('Report sample update could not start.'));
+      reportWorker.once('exit',(code,signal)=>{
+        if(code!==0)console.warn('Rubber Doggies scheduled test timecards: check report worker logs for incomplete updates.',signal||code);
+      });
       child.once('exit',()=>reportWorker?.kill());
     }
     if(!development&&runsSchedulers()){const options={port:process.env.PORT||'3000',token:process.env.GROOMPRO_SCHEDULER_TOKEN},stopMessages=startAppointmentScheduler(options),stopReports=startReportScheduler(options);stopScheduler=()=>{stopMessages();stopReports();};}

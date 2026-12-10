@@ -34,3 +34,23 @@ export function recordedPickupContact(entry:{details:unknown;occurredAt:Date}|nu
  if(!d||!Object.hasOwn(pickupContactMethods,d.method)||!Number.isFinite(Date.parse(d.contactedAt)))return null;
  return {method:d.method as keyof typeof pickupContactMethods,contactedAt:d.contactedAt as string,note:typeof d.note==='string'?d.note:''};
 }
+
+/** Audit writes can land just after a same-minute contact's effective time.
+ * Use the ready timestamp for that cycle and preserve insertion order on ties. */
+export function chronologicalVisitEntries<T extends {action:string;occurredAt:Date;details:unknown}>(newestFirst:T[]):T[]{
+ const rows=[...newestFirst].reverse();
+ let readyIndex=-1;
+ for(const [i,row] of rows.entries()){
+  const details=row.details as {newStatus?:string;readyAt?:string}|null;
+  if(row.action==='STATUS_CHANGE'||row.action==='UNDO_READY'||row.action==='CLOSE'){
+   readyIndex=row.action==='STATUS_CHANGE'&&details?.newStatus==='READY'?i:-1;
+   if(readyIndex===-1)continue;
+  }else if(row.action!==pickupContactAction||readyIndex===-1)continue;
+  // Older status entries lack readyAt. Their contact records hold the locked pickup timestamp.
+  const at=Date.parse(details?.readyAt||'');
+  const ready=rows[readyIndex];
+  if(Number.isFinite(at)&&at<=+ready.occurredAt&&+ready.occurredAt-at<60000)
+   rows[readyIndex]={...ready,occurredAt:new Date(at)};
+ }
+ return rows;
+}

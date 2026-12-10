@@ -39,3 +39,12 @@ test('vaccination reminders need no appointment and retry without sending a seco
 test('an explicitly addressed gift card can go to a non-customer recipient without changing purchaser contact information',async()=>{const f=fixture(),args={tenantId:'tenant',customerId:'customer',body:'Your gift card',document:{id:'gift-copy',ticketId:'ticket',subject:'Gift card',html:'<p>Card</p>',expectedEmail:'recipient@example.test',recipientEmail:'recipient@example.test'}};f.customer.email=null;await f.api.sendCustomerEmail(args);assert.equal(JSON.parse(f.calls[0][1].body).to[0],'recipient@example.test');assert.equal(f.customer.email,null);await f.api.sendCustomerEmail(args);assert.equal(f.calls.length,1);await assert.rejects(f.api.sendCustomerEmail({...args,document:{...args.document,expectedEmail:'other@example.test',recipientEmail:'other@example.test'}}));assert.equal(f.calls.length,1);});
 
 test('configured incoming replies use a saved reply address without changing the sender',async()=>{const f=fixture();f.env.GROOMPRO_AGREEMENT_EMAIL_TENANTS_JSON=JSON.stringify({tenant:{apiKey:'secret',from:'shop@example.test',receivingDomain:'replies.example.test'}});await f.send();const sent=JSON.parse(f.calls[0][1].body);assert.equal(sent.reply_to,'gp-test@replies.example.test');assert.equal(sent.from,'shop@example.test');});
+
+test('manual subject is preserved, blank falls back and unsafe headers never send',async()=>{
+ const f=fixture(),send=subject=>f.api.sendCustomerEmail({tenantId:'tenant',customerId:'customer',body:'Test',subject});
+ for(const subject of ['bad\r\nBcc: example','x'.repeat(151),123]) await assert.rejects(send(subject),/one line/);
+ assert.equal(f.calls.length,0);
+ await send(' Poodle Me In Test ');
+ await send(' ');
+ assert.deepEqual(f.calls.map(c=>JSON.parse(c[1].body).subject),['Poodle Me In Test','A message from Test Grooming']);
+});

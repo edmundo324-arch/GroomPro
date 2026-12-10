@@ -7,7 +7,7 @@ test('staff can type directly and copy all six fields from a past groom in one c
  const pet={id:'fluffy',name:'Fluffy'};
  const records=[{id:'current',appointmentAt:'2025-02-01',ticketId:'booking',petId:pet.id,instructions:today,revision:0},
   {id:'later',appointmentAt:'2025-03-01',ticketId:'later',petId:pet.id,instructions:today,revision:0},
-  {id:'past',appointmentAt:'2024-12-31',ticketId:'older',petId:pet.id,instructions:previous,revision:2,lockedAt:'2025-01-01'}];
+  {id:'past',appointmentAt:'2024-12-31',ticketId:'older',orderNumber:1096,petId:pet.id,instructions:previous,revision:2,lockedAt:'2025-01-01'}];
  const state=[],effects=[],writes=[];let cursor=0;
  const react={useState(initial){const i=cursor++;if(!(i in state))state[i]=initial;
   return [state[i],value=>{state[i]=typeof value==='function'?value(state[i]):value}]},
@@ -20,7 +20,7 @@ test('staff can type directly and copy all six fields from a past groom in one c
   if(!options)return Response.json({pets:[pet],records,customer:{},defaults:{}});
   writes.push(JSON.parse(options.body));return Response.json({record:{revision:writes.length}});
  };
- const deps={'../lib/family-pet-order':require('../src/lib/family-pet-order.ts'),'../lib/grooming-note-defaults':require('../src/lib/grooming-note-defaults.ts'),'./family-pet-color':{PetTint:()=>null},'react':react,'react/jsx-runtime':require('react/jsx-runtime'),'./help-popup':{HelpPopup:()=>null},
+ const deps={'../lib/grooming-visit-label':require('../src/lib/grooming-visit-label.ts'),'../lib/family-pet-order':require('../src/lib/family-pet-order.ts'),'../lib/grooming-note-defaults':require('../src/lib/grooming-note-defaults.ts'),'./family-pet-color':{PetTint:()=>null},'react':react,'react/jsx-runtime':require('react/jsx-runtime'),'./help-popup':{HelpPopup:()=>null},
   '../lib/employee-fetch':{employeeFetch},'../lib/human-communication':{helpfulError:String},
   '../lib/grooming-notes-rules':require('../src/lib/grooming-notes-rules.ts')};
  const api={},code=ts.transpileModule(fs.readFileSync('src/components/grooming-notes.tsx','utf8'),
@@ -32,6 +32,7 @@ test('staff can type directly and copy all six fields from a past groom in one c
  const settle=()=>new Promise(resolve=>setImmediate(resolve));
  render();await settle();
  let elements=nodes(render());
+ assert.ok(elements.some(n=>n.type==='button'&&JSON.stringify(n.props.children).includes('Ticket #1096')));
  assert.ok(elements.some(n=>n.props.label==="Important Customer's Notes"&&n.props.hideLabel));
  assert.ok(!elements.some(n=>n.props.label==='Fluffy'));
  assert.equal(elements.filter(n=>n.type==='textarea').length,0);

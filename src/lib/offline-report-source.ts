@@ -28,9 +28,17 @@ export async function reportHistoryPage(tenantId:string,locationId:string,userId
  let rows:any[]=[];
  if(part==='customers')rows=await client.customer.findMany({...page,where:{tenantId,...(id?{id}:{})},select:{id:true,firstName:true,lastName:true,active:true,createdAt:true,balanceCents:true,creditCents:true}});
  if(part==='tickets')rows=await client.ticket.findMany({...page,where:{tenantId,locationId,...(id?{id}:{})},select:{id:true,customerId:true,locationId:true,orderNumber:true,scheduledStart:true,createdAt:true,closedAt:true,status:true,bookingDecision:true,totalCents:true,tipCents:true,salesTaxCents:true,accountCreditCents:true,noShowFeeCents:true,noShowFeeProcessedAt:true,customer:{select:{firstName:true,lastName:true,active:true}},pets:{select:{petId:true}},payments:{select:{id:true,amount:true}},lines:{select:{id:true,ticketId:true,lineType:true,role:true,sourceKey:true,serviceId:true,productId:true,petId:true,description:true,quantity:true,unitPriceCents:true,discountCents:true,totalCents:true,commissionCents:true,durationMin:true,assignedUserId:true,packageId:true,packageGroupKey:true,packageName:true,service:{select:{name:true}},assignedUser:{select:{id:true,firstName:true,lastName:true,displayName:true}}}}}});
+ if(part==='tickets'&&(!manager||hideOwners)){
+  const allowed=new Set(manager?(await client.user.findMany({where:employeeWhere,select:{id:true}})).map((u:{id:string})=>u.id):[userId]);
+  rows=rows.map(ticket=>({...ticket,lines:ticket.lines.map((line:any)=>{
+   if(allowed.has(line.assignedUserId))return line;
+   const {commissionCents,...rest}=line;
+   return rest;
+  })}));
+ }
  if(part==='visits')rows=await client.ticket.findMany({...page,where:{tenantId,...(id?{id}:{})},select:{id:true,customerId:true,status:true,bookingDecision:true,createdAt:true,closedAt:true,scheduledStart:true,lines:{select:{lineType:true,role:true,petId:true}}}});
  if(part==='payments')rows=await client.payment.findMany({...page,where:{tenantId,ticket:{tenantId,locationId},...(id?{id}:{})},select:{id:true,ticketId:true,amount:true,paymentType:true,paidAt:true,ticket:{select:{orderNumber:true}}}});
- if(part==='employees')rows=await client.user.findMany({...page,where:{AND:[employeeWhere,...(id?[{id}]:[])]},select:{id:true,firstName:true,lastName:true,displayName:true,locationId:true}});
+ if(part==='employees')rows=await client.user.findMany({...page,where:{AND:[employeeWhere,...(id?[{id}]:[])]},select:{id:true,firstName:true,lastName:true,displayName:true,active:true,locationId:true}});
  if(part==='products')rows=await client.product.findMany({...page,where:{tenantId,...(id?{id}:{})},select:{id:true,name:true,sku:true,active:true,quantity:true,costCents:true,priceCents:true}});
  let raw:any[]|undefined;
  if(part==='settings'){
@@ -42,8 +50,8 @@ export async function reportHistoryPage(tenantId:string,locationId:string,userId
   rows=raw!.map(r=>reportingSetting(r,new Set(visibleCustomers.map((c:any)=>c.id)),new Set(tickets.map((t:any)=>t.id)),new Set(staffIds),manager,userId,locationId)).filter(Boolean);
  }
  if(part==='audits'){
-  raw=await client.auditEntry.findMany({...page,where:{tenantId,...(id?{id}:{}),action:{in:['TICKET_STOCK_SALE','CANCELLATION_REVIEW','MEMBERSHIP_RESUME','MEMBERSHIP_STATUS','CUSTOM_RULE_TASK','CUSTOM_RULE_NOTICE']},OR:[{customerId:null},{customerId:{in:customerIds}}]},select:{id:true,entityId:true,customerId:true,action:true,occurredAt:true,details:true}});
-  rows=raw!.filter(a=>!a.action.startsWith('CUSTOM_RULE_')||manager||a.details?.assigneeId===userId).map(a=>({...a,details:pick(a.details,['ticketId','sold','unitCostCents','id','state','feeAppliedCents','ruleId','recordId','assigneeId','from','to','status','previousStatus'])}));
+  raw=await client.auditEntry.findMany({...page,where:{tenantId,...(id?{id}:{}),action:{in:['TICKET_STOCK_SALE','CANCELLATION_REVIEW','NO_SHOW_FEE_TO_ACCOUNT','NO_SHOW_FEE_CHARGED','MEMBERSHIP_RESUME','MEMBERSHIP_STATUS','CUSTOM_RULE_TASK','CUSTOM_RULE_NOTICE']},OR:[{customerId:null},{customerId:{in:customerIds}}]},select:{id:true,entityId:true,customerId:true,action:true,occurredAt:true,details:true}});
+  rows=raw!.filter(a=>!a.action.startsWith('CUSTOM_RULE_')||manager||a.details?.assigneeId===userId).map(a=>({...a,details:pick(a.details,['ticketId','sold','unitCostCents','id','state','feeAppliedCents','noShowStatus','ruleId','recordId','assigneeId','from','to','status','previousStatus'])}));
  }
  if(part==='messages')rows=await client.communication.findMany({...page,where:{tenantId,direction:'OUTBOUND',customerId:{in:customerIds},...(id?{id}:{})},select:{id:true,customerId:true,ticketId:true,createdAt:true,subject:true,channel:true,deliveryStatus:true}});
  if(['memberships','membershipRequests','membershipPayments','accountEntries'].includes(part)&&customerIds.length){

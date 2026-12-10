@@ -92,6 +92,13 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
   const pastel=mobileStageColor(card,presentation);
   return {...(pastel?{"--pmi-stage-color":pastel}:{}),...appointmentStyle(card,presentation)};
  }
+ const [compactCards,setCompactCards]=useState(false);
+ useEffect(()=>{
+  const media=window.matchMedia('(max-width:1024px), (pointer:coarse) and (max-width:1400px)');
+  const sync=()=>setCompactCards(media.matches);
+  sync();media.addEventListener('change',sync);
+  return()=>media.removeEventListener('change',sync);
+ },[]);
  const[touchInput,setTouchInput]=useState(false);useEffect(()=>{setTouchInput(window.matchMedia('(any-pointer:coarse)').matches)},[]);
  const longPressed=useRef(false),pointerKind=useRef('mouse'),hold=useRef<ReturnType<typeof setTimeout>|null>(null),touchStart=useRef<{x:number;y:number}|null>(null),ignoreClickUntil=useRef(0),ticketOpen=useRef(false),touchMove=useRef<{pointerId:number;x:number;y:number;offsetY:number;moved:boolean}|null>(null);const[touchGhost,setTouchGhost]=useState<{x:number;y:number;ticket:Ticket;destination?:string}|null>(null);
  function clearHold(){if(hold.current)clearTimeout(hold.current);hold.current=null;}
@@ -430,7 +437,7 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
   const full=calendarHoverTicket(t,tickets),state=mobileVisitStatus(full);
   const pets=t.calendarPetId?full.pets.filter(p=>p.pet.id===t.calendarPetId):t.pets;
   const order=full.arrivalPriority??(full.arrivalPriorityPending?full.localArrivalOrder:null);
-  return <><span className="pmi-mobile-card"><strong>{order?'#'+order+' · ':''}{state.label}</strong>{pets.map(({pet})=><span key={pet.id||pet.name}><b>{pet.name}</b> · {pet.breed||'Breed unknown'} · {pet.weightLbs!=null?Number(pet.weightLbs)+' lb':'Weight unknown'}</span>)}<span>{full.customer.firstName} {full.customer.lastName}</span></span><AppointmentSummary ticket={t} settings={presentation}/></>;
+  return <><span className="pmi-mobile-card"><strong>{order?'#'+order+' · ':''}{state.label}</strong>{pets.map(({pet})=><span key={pet.id||pet.name}><b>{pet.name}</b> · {pet.breed||'Breed unknown'} · {pet.weightLbs!=null?Number(pet.weightLbs)+' lb':'Weight unknown'}</span>)}<span>{full.customer.firstName} {full.customer.lastName}</span></span><AppointmentSummary ticket={t} settings={presentation} compactHeader={compactCards}/></>;
  };
  return <section ref={calendarRoot} className={"gp-calendar gp-calendar-dense gp-adaptive-calendar"+(optionsOpen?" gp-calendar-options-open":"")}><CalendarSidebar date={date} onDate={d=>{setDate(d);setView("Day")}} settings={ticketWorkspace(presentation.posLayout)} onFilters={showCalendarOptions} onSearch={focusSearch} onWhiteboard={()=>void pushSelectedDate()}/><div className="gp-calendar-primary"><div className="gp-calendar-compact-controls">
  {(ticketWorkspace(presentation.posLayout).showCalendarHeading||ticketWorkspace(presentation.posLayout).showNewPosTicket)&&<div className="gp-calendar-head">{ticketWorkspace(presentation.posLayout).showCalendarHeading&&<h1 className="gp-title">Calendar</h1>}{ticketWorkspace(presentation.posLayout).showNewPosTicket&&<button className="gp-btn primary" onClick={()=>onNewTicket(date)}>New POS Ticket</button>}</div>}

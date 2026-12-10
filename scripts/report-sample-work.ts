@@ -1,5 +1,8 @@
+import {runReportUpdates} from './report-sample-updates';
 // CLOSED REPORT SAMPLE WORK STARTS HERE
-import {seedScheduledTimecards} from './report-sample-timecards';
+import {resourceBlocked} from '../src/lib/calendar-blocks';
+import type {ClockState} from '../src/lib/time-clock';
+import {lateCoverage,seedScheduledTimecards} from './report-sample-timecards';
 import {db as hostedDb} from '../src/lib/db';
 import {saveShiftLocation,shiftLocationKey} from '../src/lib/employee-shift-location';
 import {createHash,randomUUID} from 'node:crypto';
@@ -101,12 +104,24 @@ export async function repairSampleWork(db:PrismaClient,tenantId:string){
   });
  }
  const expression=service;
+ const prefix=batch+':ROSTER_V2:';
+ const done=await db.tenantSetting.findMany({where:{tenantId,settingKey:{startsWith:prefix}},select:{settingKey:true}});
+ const completed=new Set(done.map(row=>row.settingKey));
+ const remaining=tickets.filter(t=>!completed.has(prefix+t.id));
+ // Restrict the exception to the outstanding December 9 report repair, including retries.
+ const allowLate=remaining.length>0&&remaining.length<=18&&completed.size>0;
+ if(allowLate){
+  const cards=await seedScheduledTimecards(db,tenantId);
+  if(cards)console.log('Rubber Doggies scheduled test timecards:',cards);
+ }
+ const shops=await db.location.findMany({where:{tenantId},select:{id:true,timezone:true}});
  const availability=new Map<string,boolean>();
  const review:string[]=[];
- for(const ticket of tickets){
+ for(const ticket of remaining){
   const key={tenantId,settingKey:batch+':ROSTER_V2:'+ticket.id};
   if(await db.tenantSetting.findUnique({where:{tenantId_settingKey:key}}))continue;
   await db.$transaction(async tx=>{
+   if(allowLate)await tx.$queryRaw`SELECT id FROM Tenant WHERE id=${tenantId} FOR UPDATE`;
    await tx.$queryRaw`SELECT id FROM Ticket WHERE id=${ticket.id} AND tenantId=${tenantId} FOR UPDATE`;
    if(await tx.tenantSetting.findUnique({where:{tenantId_settingKey:key}}))return;
    const t=await tx.ticket.findUniqueOrThrow({where:{id:ticket.id},include:{lines:true,pets:true,payments:true}});
@@ -131,12 +146,29 @@ export async function repairSampleWork(db:PrismaClient,tenantId:string){
       if(!availability.has(k))availability.set(k,await employeeAvailable(tenantId,employee.id,t.locationId,t.scheduledStart,t.durationMin));
       if(availability.get(k))available.push(employee);
      }
-     const candidates=available;
-     if(!candidates.length)throw Error('No qualified '+stage+' employee for report ticket '+t.orderNumber);
+     const candidates=[...available];
+     const extensions=new Map<string,NonNullable<ReturnType<typeof lateCoverage>>>();
+     const shop=shops.find(l=>l.id===t.locationId);
+     if(!available.length&&allowLate&&shop){
+      for(const employee of qualified){
+       const row=await tx.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:'TIME_CLOCK:'+employee.id}}});
+       const coverage=row&&lateCoverage(row.value as unknown as ClockState,employee.id,shop,t.scheduledStart,t.durationMin);
+       if(!coverage||!await employeeAvailable(tenantId,employee.id,t.locationId,t.scheduledStart,1)||
+         await resourceBlocked(tenantId,t.locationId,'employee',employee.id,t.scheduledStart,t.durationMin))continue;
+       extensions.set(employee.id,coverage);
+       candidates.push(employee);
+      }
+     }
+     if(!candidates.length)throw Error('No qualified '+stage+' employee for report ticket '+t.orderNumber+
+      (qualified.length?' (no available full shift, '+t.scheduledStart.toISOString()+', '+t.durationMin+' min)':' (check role and location)'));
      const assigned=candidates.find(e=>group.some(l=>l.assignedUserId===e.id))||candidates.sort((a,b)=>rank(pet.id+stage+a.id).localeCompare(rank(pet.id+stage+b.id)))[0];
+     const extension=extensions.get(assigned.id);
+     if(extension?.extraMinutes){
+      await tx.tenantSetting.update({where:{tenantId_settingKey:{tenantId,settingKey:'TIME_CLOCK:'+assigned.id}},data:{value:extension.value}});
+     }
      await tx.ticketLine.updateMany({where:{id:{in:group.map(l=>l.id)},ticketId:t.id},data:{assignedUserId:assigned.id,assignedAt:t.scheduledStart,assignmentUnavailable:false}});
      if(stage==='BATH')bather=assigned.id;
-     decisions.push({petId:pet.petId,stage,employeeId:assigned.id,scheduled:available.length>0});
+     decisions.push({petId:pet.petId,stage,employeeId:assigned.id,scheduled:available.length>0,...(extension?{testOvertimeMinutesAdded:extension.extraMinutes,scheduledEnd:extension.scheduledEnd,extendedUntil:extension.until}:{})});
     }
     if(previous){
      if(bather)await tx.ticketLine.updateMany({where:{ticketId:t.id,petId:pet.petId,sourceKey:{in:['WHITEBOARD_ANAL_FREE','REPORT_SAMPLE_ANAL']}},data:{assignedUserId:bather}});
@@ -169,7 +201,11 @@ export async function repairSampleWork(db:PrismaClient,tenantId:string){
    review.push(message);
   });
  }
- if(review.length)throw Error(review.length+' report tickets need review. '+review.slice(0,10).join('. '));
+ if(review.length){
+  // Keep exceptions retryable. Do not mark the assignment batch complete.
+  for(const reason of review)console.warn('Report ticket review:',reason);
+  return {reviewRequired:review.length};
+ }
  await db.tenantSetting.upsert({where:{tenantId_settingKey:complete},create:{...complete,value:{tickets:tickets.length,dogs:dogs.length}},update:{}});
  return {tickets:tickets.length,dogs:dogs.length};
 }
@@ -179,12 +215,15 @@ export async function repairHostedSample(){
  const db=hostedDb;
  try{
   const shops=await db.tenant.findMany({where:{name:'Rubber Doggies Grooming'},select:{id:true},take:2});
-  if(shops.length!==1)return;
+  if(shops.length!==1){
+   console.info('Rubber Doggies scheduled test timecards: skipped because '+(shops.length?'multiple shops matched.':'no matching shop was found.'));
+   return;
+  }
   const tenantId=shops[0].id;
-  if(!await db.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:original}}}))return;
-  const result=await repairSampleWork(db,tenantId);
-  if(result)console.log('Rubber Doggies report sample assignments:',result);
-  const cards=await seedScheduledTimecards(db,tenantId);
-  if(cards)console.log('Rubber Doggies scheduled test timecards:',cards);
+  if(!await db.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:original}}})){
+   console.info('Rubber Doggies scheduled test timecards: skipped because report-test history was not initialized.');
+   return;
+  }
+  await runReportUpdates(()=>repairSampleWork(db,tenantId),()=>seedScheduledTimecards(db,tenantId));
  }finally{await db.$disconnect();}
 }

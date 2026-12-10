@@ -33,3 +33,14 @@ test('date shortcuts use shop dates and Monday to Sunday across year boundaries'
  assert.deepEqual(dateRangeShortcut('Yesterday','2026-01-01'),{from:'2025-12-31',through:'2025-12-31'});
  assert.deepEqual(dateRangeShortcut('Tomorrow','2026-01-31'),{from:'2026-02-01',through:'2026-02-01'});
 });
+
+test('short breaks retain seconds and net time across multiple punches',()=>{
+ const {clockDuration}=require('../src/lib/time-clock.ts');
+ const iso=s=>'2026-12-09T'+s+'Z';
+ const t=clockTotals({start:iso('10:14:43'),end:iso('10:19:33'),breaks:[{start:iso('10:18:04'),end:iso('10:19:14')}]});
+ assert.equal(clockDuration(t.elapsedMinutes),'4 min 50 sec');
+ assert.equal(clockDuration(t.breakMinutes),'1 min 10 sec');
+ assert.equal(clockDuration(t.minutesExcludingBreaks),'3 min 40 sec');
+ assert.equal(clockDuration(59.9999),'1 hr');
+ assert.equal(clockDuration(0),'0 sec');
+});

@@ -11,3 +11,13 @@ export function coverageQualified(employee:{role:string;jobTitle?:string|null},t
  if(['FFT','FFT VIP','VIP FFT'].includes(type))return bather&&(groomer||titles.includes('FFT'));
  return !!type&&titles.includes(type.toUpperCase());
 }
+
+// One Rebook selection covers the whole family. Keep individual package plans separate.
+export function rebookChoices<T extends {id:string;role:string;active?:boolean;jobTitle?:string|null}>(
+ employees:T[],scheduledIds:readonly string[],types:string[]){
+ const working=new Set(scheduledIds);
+ const services=[...new Set(types.filter(Boolean))];
+ return employees.filter(e=>e.active&&working.has(e.id)&&(services.length
+  ?services.every(type=>coverageQualified(e,type))
+  :['GROOMER','MASTER_GROOMER','BACK'].includes(e.role)));
+}

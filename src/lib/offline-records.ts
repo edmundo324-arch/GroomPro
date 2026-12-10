@@ -12,7 +12,8 @@ import {editOfflineSchedule} from './offline-schedules';
 import {dateRange} from './schedule-dates';
 import {catalogInput} from './catalog-input';
 import {serviceIsCurrentOffer,serviceIsPromoting,servicePromotionFields} from './service-promotion';
-import {applyClock} from './time-clock';
+import {applyClock,offDuty,closeForgotten,missedWarning} from './time-clock';
+import {cachedEnd} from './shift-end';
 import { bookedPetIds } from './appointment-pets';
 import { expandPackage } from './package-lines';
 import { lineSchedule, movePetTimes, responsibleEmployee, scheduleBounds } from './pet-scheduling';
@@ -148,6 +149,7 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
    if(action.target&&!old)throw Error('This catalog item is not available on this device.');
    const item={...old,...Object.fromEntries(Object.entries(data).filter(([,v])=>v!==undefined)),id:old?.id||id,updatedAt:old?.updatedAt||now};
    if(data.kind==='services'){
+    if(data.serviceTaxable!==undefined)throw Error('Reconnect to verify administrator access before changing service tax settings.');
     if(data.code&&rows.some((row:any)=>row.id!==item.id&&row.code===data.code))throw Error('Service ID is already used.');
     const recordOffer=serviceIsCurrentOffer(old)||data.active&&(data.promotingServices??serviceIsPromoting(old));
     item.customFields=servicePromotionFields(old?.customFields,data.promotingServices,data.offerTodayLabel,recordOffer);
@@ -169,7 +171,22 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
    if(body.action==='CORRECT'&&!data.canManage)throw Error('Ask a manager to correct this time record.');
    const userId=body.action==='CORRECT'?body.userId:command.employeeId,previous=data.clocks[userId];
    if(!previous)throw Error('This employee’s time is not available on this device.');
-   const clock=applyClock(previous,body,body.at||now,id,command.locationId,true);data.clocks[userId]=clock;return {clock,userId};
+   const at=body.at||now,zone=state.location.timezone;
+   let end,warning='';
+   const before=structuredClone(previous);
+   if(body.action==='IN'){
+    if(data.employeeId!==userId||!Array.isArray(data.schedule))throw Error('Open Time clock while connected to check your schedule before clocking in.');
+    end=cachedEnd(data.schedule,at,zone,command.locationId);
+    if(!end)throw Error(offDuty);
+    for(const shift of before.shifts)if(!shift.end)closeForgotten(shift,at);
+   }
+   const clock=applyClock(before,body,at,id,command.locationId,true);
+   if(end){
+    clock.shifts[clock.shifts.length-1].scheduledEnd=end;
+    const missed=clock.shifts.find(s=>s.autoClosedAt&&!s.warningShownAt);
+    if(missed){warning=missedWarning(missed,data.locations?.find((l:any)=>l.id===missed.locationId)?.timezone||zone);missed.warningShownAt=at}
+   }
+   data.clocks[userId]=clock;return {clock:{...clock,warning},userId};
   }
 
   if (action.create === 'customer' || action.target?.entity === 'customer' && path !== '/api/grooming-notes') {
@@ -458,6 +475,11 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
   if(path==='/api/reports'){
     const saved=state.lookups[path+url.search];
     if(!saved)throw Error('This report has not been saved on this device. Open these dates while connected before using them offline.');
+    // Older saved reports may predate employee-scoped commissions.
+    if(!state.employee||!['PLATFORM_OWNER','DEVELOPER','ADMIN','MANAGER'].includes(state.employee.role)){
+      const personal=(period:any)=>period?.commissions?{...period,commissions:period.commissions.filter((row:any)=>!!state.employee?.id&&row.id===state.employee.id)}:period;
+      return {...personal(saved),...(saved.previous?{previous:personal(saved.previous)}:{}),offlineReport:true};
+    }
     return {...saved,offlineReport:true};
   }
   const customerId = params.get('customerId');

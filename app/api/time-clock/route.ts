@@ -4,6 +4,7 @@ import {db} from '@/src/lib/db';
 import {getActiveEmployeeSession} from '@/src/lib/employee-session';
 import {hidePlatformOwners,withRequestPolicy} from '@/src/lib/request-policy';
 import {requestLocation} from '@/src/lib/request-location';
+import {ownHours} from '@/src/lib/shift-end';
 import {emptyClock} from '@/src/lib/time-clock';
 const key=(id:string)=>'TIME_CLOCK:'+id;
 async function handle(r:NextRequest){
@@ -20,7 +21,8 @@ async function handle(r:NextRequest){
   const employees=await db.user.findMany({where:{tenantId,...(!team?{id:session.userId}:await hidePlatformOwners(r,tenantId)?{role:{not:'PLATFORM_OWNER' as const}}:{})},select:{id:true,firstName:true,lastName:true,displayName:true,active:true,locationId:true},orderBy:{lastName:'asc'}});
   const records=await db.tenantSetting.findMany({where:{tenantId,settingKey:{in:employees.map(e=>key(e.id))}}});
   const locations=await db.location.findMany({where:{tenantId},select:{id:true,name:true,timezone:true}});
-  return NextResponse.json({locations,employeeId:session.userId,mayReview:canManage,canManage:team,employees,clocks:Object.fromEntries(employees.map(e=>[e.id,records.find(r=>r.settingKey===key(e.id))?.value||emptyClock()]))},{headers:{'Cache-Control':'no-store'}});
+  const schedule=await ownHours(db,tenantId,session.userId,employees.find(e=>e.id===session.userId)?.locationId);
+  return NextResponse.json({locations,schedule,employeeId:session.userId,mayReview:canManage,canManage:team,employees,clocks:Object.fromEntries(employees.map(e=>[e.id,records.find(r=>r.settingKey===key(e.id))?.value||emptyClock()]))},{headers:{'Cache-Control':'no-store'}});
  }
  try{
   const b=await r.json(),userId=b.action==='CORRECT'?String(b.userId||''):session.user.id;

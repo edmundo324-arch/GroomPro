@@ -21,5 +21,19 @@ export function PetTicketHistory({petId}:{petId:string}){
  const [tickets,setTickets]=useState<any[]>([]),[next,setNext]=useState<string|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  async function load(after=''){setBusy(true);setError('');try{const r=await employeeFetch('/api/pets/history?petId='+encodeURIComponent(petId)+(after?'&after='+encodeURIComponent(after):'')),d=await r.json();if(!r.ok)throw Error(d.error);setTickets(previous=>after?[...previous,...d.tickets]:d.tickets);setNext(d.next)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  useEffect(()=>{setTickets([]);setNext(null);void load()},[petId]);
+ useEffect(()=>{
+  function moved(event:Event){
+   const detail=(event as CustomEvent).detail;
+   if(event.type==='groompro:ticket-changed'&&!detail?.calendarMove)return;
+   if(!detail?.ticketId||!detail.scheduledStart)return;
+   setTickets(rows=>rows.map(row=>row.id===detail.ticketId?{...row,scheduledStart:detail.scheduledStart}:row));
+  }
+  window.addEventListener('groompro:appointment-moved',moved);
+  window.addEventListener('groompro:ticket-changed',moved);
+  return()=>{
+   window.removeEventListener('groompro:appointment-moved',moved);
+   window.removeEventListener('groompro:ticket-changed',moved);
+  };
+ },[petId]);
  return <section><h4>Ticket history · all families</h4><p>Open the original ticket, including visits before this pet changed families.</p>{error&&<p role="alert">{helpfulError(error)} <button type="button" onClick={()=>void load()}>Retry</button></p>}<div className="gp-list">{tickets.map(t=><button type="button" className="gp-customer-result gp-colored-ticket gp-appointment-view" style={appointmentStyle(t,appearance)} key={t.id} onClick={()=>window.dispatchEvent(new CustomEvent('groompro:open-ticket',{detail:{ticketId:t.id,fromPetHistory:true}}))}>#{t.orderNumber} · {t.scheduledStart?new Date(t.scheduledStart).toLocaleString():'Unscheduled'} · {t.customer.firstName} {t.customer.lastName} · {t.status}</button>)}</div>{next&&<button type="button" disabled={busy} onClick={()=>void load(next)}>More tickets</button>}</section>;
 }

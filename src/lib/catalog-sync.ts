@@ -20,7 +20,11 @@ export function catalogSyncTicketAllowed(ticket:any,scope:CatalogSyncScope,now:D
  const date=ticket.scheduledStart?zonedParts(new Date(ticket.scheduledStart),zone).date:null;
  return scope==='FUTURE'?!!date&&date>today&&!ticket.checkedInAt:!date||date>=today;
 }
-function locationPrice(base:number,locationId:string,rules:any[]=[]){const rule=rules.find(r=>r.locationId===locationId&&r.active!==false);return rule?.priceOverrideCents??Math.round(base*(1+Number(rule?.priceAdjustmentPct||0)/100));}
+export function catalogDay(ticket:any,now:Date){
+ const zone=ticket.location?.timezone||'America/Chicago';
+ return zonedParts(now,zone).date;
+}
+export function locationPrice(base:number,locationId:string,rules:any[]=[]){const rule=rules.find(r=>r.locationId===locationId&&r.active!==false);return rule?.priceOverrideCents??Math.round(base*(1+Number(rule?.priceAdjustmentPct||0)/100));}
 function net(line:any,price:number,discount=line.discountCents){
  const gross=price*line.quantity;
  if(!Number.isSafeInteger(gross)||gross>2147483647||discount>gross)throw Error('The saved discount needs review before this price can change.');
@@ -61,7 +65,8 @@ export function planCatalogTicketUpdate(ticket:any,change:CatalogChange){
    if(!line.packageId&&!line.packageName){
     const oldPrice=locationPrice(before.priceCents,ticket.locationId,change.beforeLocationPricing??change.locationPricing),newPrice=locationPrice(after.priceCents,ticket.locationId,change.locationPricing);
     if(oldPrice!==newPrice){
-    if(line.unitPriceCents===oldPrice)Object.assign(line,net(line,newPrice));else notes.push('A staff-entered item price was kept.');
+    if(line.unitPriceCents===oldPrice||ticket.excludedCatalogPrices?.get(line.id)===line.unitPriceCents)Object.assign(line,net(line,newPrice));
+    else notes.push('This saved price differs from the previous catalog price. Check the price in POS before changing it.');
     }
    }
    if(!line.packageId&&!line.packageName&&before.workflowRole!==after.workflowRole&&after.workflowRole&&line.role===before.workflowRole){

@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
     ticket = await db.ticket.findFirst({ where: { id: ticketId, tenantId, locationId }, include: { lines: true, payments: true, customer: true } });
     if (!ticket) throw new Error("Ticket could not be reloaded.");
     const tipCents = body.tipCents == null ? ticket.tipCents : Math.max(0, Math.round(Number(body.tipCents)));
-    const salesTaxCents = body.salesTaxCents == null ? ticket.salesTaxCents : Math.max(0, Math.round(Number(body.salesTaxCents)));
+    const salesTaxCents = body.salesTaxCents == null || (action==="PAYMENT"&&body.useSavedDraftTax===true) ? ticket.salesTaxCents : Math.max(0, Math.round(Number(body.salesTaxCents)));
     if (!Number.isFinite(tipCents) || !Number.isFinite(salesTaxCents)) return NextResponse.json({ error: "Tip and sales tax must be valid amounts." }, { status: 400 });
     const t = totals(ticket.lines, tipCents, salesTaxCents);
     const paidCents = ticketSettledCents(ticket);
@@ -77,6 +77,9 @@ export async function POST(request: NextRequest) {
       if(paymentType==="GIFT_CARD")giftCardCode(body.giftCardCode);
       if (!PAYMENT_TYPES.includes(paymentType as typeof PAYMENT_TYPES[number])) return NextResponse.json({ error: "Valid payment type is required." }, { status: 400 });
       if (!Number.isInteger(amountCents) || amountCents <= 0) return NextResponse.json({ error: "Payment amount must be a positive dollar amount with no more than two decimal places." }, { status: 400 });
+      if (body.expectedDueCents != null && body.expectedDueCents !== dueBefore) {
+        return NextResponse.json({error:`The amount due changed to $${(dueBefore/100).toFixed(2)}. No payment was recorded. Review the updated total and choose Record Payment again.`}, {status:409});
+      }
       if (amountCents > dueBefore) return NextResponse.json({ error: "Payment cannot exceed the ticket balance. Closed tickets cannot carry a credit." }, { status: 409 });
       const result = await db.$transaction(async tx => {
         await tx.$queryRaw`SELECT id FROM Ticket WHERE id=${ticket.id} AND tenantId=${tenantId} FOR UPDATE`;

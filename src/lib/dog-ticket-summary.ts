@@ -12,4 +12,8 @@ export function dogTicketTotals(lines:any[],taxCents:number,catalog?:any){
 }
 export function defaultTicketTax(lines:any[],rate:number,catalog?:any){return Math.round(lines.reduce((n,l)=>n+(prepaidTaxableCents(l)??(taxable(l,catalog)?Math.max(0,Number(l.totalCents)||0):0)),0)*rate/100)}
 
+// On reopen, the draft and shop defaults can arrive after the final receipt.
+export function receiptAmount(status:string|undefined, saved:number|undefined, draft:number, manual:boolean){
+ return status==='CLOSED'&&!manual&&saved!==undefined?saved:draft;
+}
 export function automaticTicketTax(status:string|undefined,enabled:boolean,manual:boolean){return enabled&&!manual&&!['CLOSED','CANCELLED','NO_SHOW','VOID','VOIDED'].includes(status||'')}

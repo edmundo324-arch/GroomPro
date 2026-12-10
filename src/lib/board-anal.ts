@@ -1,6 +1,7 @@
 import type {Prisma} from '@prisma/client';
 import {getServicePrice} from './pricing';
 import {db} from './db';
+import {defaultTicketTax} from './dog-ticket-summary';
 import {workflowSettings} from './workflow-settings';
 import {expressionLine,outcomes,Outcome} from './board-display';
 
@@ -43,8 +44,11 @@ export async function recordAnalResult(tenantId:string,locationId:string,ticketI
 // FRONT DESK EXPRESSION DECISION STARTS HERE
 async function refreshAnalTotal(tx: Prisma.TransactionClient,ticket:{id:string;salesTaxCents:number;tipCents:number},settings:Awaited<ReturnType<typeof workflowSettings>>){
  const ticketId=ticket.id;
-  const subtotal=(await tx.ticketLine.aggregate({where:{ticketId},_sum:{totalCents:true}}))._sum.totalCents||0;
-  const tax=settings.posLayout.automaticNewTicketTax?Math.round(subtotal*settings.posLayout.taxRatePct/100):ticket.salesTaxCents;
+  const lines=await tx.ticketLine.findMany({where:{ticketId},select:{
+   description:true,sourceKey:true,totalCents:true,service:{select:{taxConfiguration:true}}
+  }});
+  const subtotal=lines.reduce((sum,line)=>sum+line.totalCents,0);
+  const tax=settings.posLayout.automaticNewTicketTax?defaultTicketTax(lines,settings.posLayout.taxRatePct):ticket.salesTaxCents;
   await tx.ticket.update({where:{id:ticketId},data:{salesTaxCents:tax,totalCents:subtotal+tax+ticket.tipCents}});
 }
 

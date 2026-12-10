@@ -9,6 +9,7 @@ import {joinShop} from '../lib/shop-link';
 
 type CloudStatus='Checking'|'Reachable'|'Unreachable'|'Sign-in required';
 export function OfflineIndicator({ scope, employeeId }: { scope: string; employeeId?: string }) {
+  const refreshReadiness=useRef<()=>void>(()=>{});
   const [online, setOnline] = useState(true);
   const [state, setState] = useState({ ready: false, pending: [] as OfflineCommand[], archived: [] as OfflineCommand[], lastSaved: 0, signInRequired: false,reportSavedAt:0 });
   const [shellReady, setShellReady] = useState(false);
@@ -49,13 +50,18 @@ export function OfflineIndicator({ scope, employeeId }: { scope: string; employe
     if (!employeeId || !scope) return;
     const [tenantId, locationId] = scope.split(':');
     if (!tenantId || !locationId) return;
+    let current=true,read=0;
     const update = () => {
+      if(!current)return;
+      const generation=++read;
       setOnline(navigator.onLine);
-      void offlineStatus().then(setState).catch(() => {});
+      void offlineStatus({tenantId,locationId,employeeId}).then(next=>{
+        if(current&&generation===read)setState(next);
+      }).catch(() => {});
     };
     const connect = () => {
       update();
-      void prepareOffline({ tenantId, locationId, employeeId });
+      void prepareOffline({ tenantId, locationId, employeeId }).then(update);
     };
     connect();
     const openReview = () => {update(); setReview(true);};
@@ -67,6 +73,7 @@ export function OfflineIndicator({ scope, employeeId }: { scope: string; employe
       if (navigator.onLine) {setSyncing(true);void syncOffline().finally(()=>setSyncing(false));}
     }, 20000);
     const resume = () => { if (navigator.onLine && document.visibilityState === 'visible') void syncOffline(); };
+    refreshReadiness.current=update;
     document.addEventListener('visibilitychange', resume);
     const refresh = window.setInterval(connect, 10 * 60 * 1000);
     const shellPrepared = (event: MessageEvent) => { if (event.data?.type === 'shell-ready') setShellReady(true); };
@@ -80,8 +87,10 @@ export function OfflineIndicator({ scope, employeeId }: { scope: string; employe
       }).catch(() => {});
     }
     return () => {
+      current=false;
       clearInterval(retry);
       clearInterval(refresh);
+      refreshReadiness.current=()=>{};
       document.removeEventListener('visibilitychange', resume);
       navigator.serviceWorker?.removeEventListener('message', shellPrepared);
       window.removeEventListener('groompro:review-offline', openReview);
@@ -102,6 +111,8 @@ export function OfflineIndicator({ scope, employeeId }: { scope: string; employe
     try{
       const ready=await preparedView(scope+':'+employeeId,s=>Array.isArray(s.tickets)&&Array.isArray(s.customers)&&!!s.lookups['/api/catalog']&&!!s.lookups['/api/calendar']);
       const shell=typeof caches!=='undefined' && !!await caches.match('/__groompro_offline_shell');
+      setShellReady(shell);
+      refreshReadiness.current();
       setTestResult(ready&&shell?'Passed: saved appointments, customers, catalog and app can be read locally.':'Incomplete: sign in online and wait for Ready offline.');
       const estimate=await navigator.storage?.estimate?.();
       setStorage(estimate?.quota!==undefined&&estimate.usage!==undefined?Math.round((estimate.quota-estimate.usage)/1048576):null);
@@ -114,7 +125,7 @@ export function OfflineIndicator({ scope, employeeId }: { scope: string; employe
     const a=document.createElement('a');a.href=url;a.download='poodlemein-network-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <div className="gp-offline-indicator">
-    <button type="button" className="gp-btn" onClick={() => setReview(value => !value)} aria-expanded={review} aria-label={status} title={mode+' · '+status}>
+    <button type="button" className="gp-btn" onClick={() => {if(!review)refreshReadiness.current();setReview(value => !value)}} aria-expanded={review} aria-label={status} title={mode+' · '+status}>
       <span className="gp-offline-status-text">{status}</span>
       <span className="gp-offline-status-icon" aria-hidden="true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11.5 1A3.5 3.5 0 0 1 18 18Z"/><path d="m9 14 2 2 4-4"/></svg>

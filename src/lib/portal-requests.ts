@@ -16,7 +16,9 @@ export async function requestCancellation(tenantId:string,customerId:string,tick
   const previous=existing?.value as unknown as CancellationRequest|undefined;
   if(previous&&(!previous.keptAppointment||previousCancellationId!==previous.id))return previous;
   if(!['OPEN','CONFIRMED'].includes(ticket.status)||ticket.checkedInAt||!ticket.scheduledStart)throw requestError('Ask the shop to review this appointment before cancelling.');
-  const policy=await readPortalPolicy(tenantId,tx),timing=cancellationTiming(ticket.scheduledStart,new Date(),policy.notice);
+  const now=new Date();
+  if(ticket.scheduledStart.getTime()<=now.getTime())throw requestError('This appointment has already started. Please contact the shop for help.');
+  const policy=await readPortalPolicy(tenantId,tx),timing=cancellationTiming(ticket.scheduledStart,now,policy.notice);
   const feeRow=await tx.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:'NO_SHOW_FEE_CENTS'}}});
   const feeCents=feeRow?Number(feeRow.value):4500;
   if(!Number.isSafeInteger(feeCents)||feeCents<0)throw requestError('Ask the shop to review its cancellation fee.');

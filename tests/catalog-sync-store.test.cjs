@@ -90,7 +90,7 @@ test('today and future includes undated drafts but never dated past open appoint
  for(const scope of ['ALL','FUTURE'])for(const [scheduledStart,expected] of [[new Date('2026-11-25T16:00:00Z'),false],[new Date('2026-11-26T16:00:00Z'),scope==='ALL'],[new Date('2026-11-27T16:00:00Z'),true],[null,scope==='ALL']]){
   const f=fixture({tickets:[ticket({scheduledStart})]}),original=clone(f.records.get('ticket')),result=await f.run(scope);
   assert.equal(result.updated,Number(expected),`${scope}: ${scheduledStart}`);
-  if(!expected){assert.equal(f.writes.length,0);assert.deepEqual(f.records.get('ticket'),original)}
+  if(!expected){assert.ok(f.writes.every(w=>w.type==="setting.upsert"&&w.value.create.settingKey==="CATALOG_EXCLUDED_DAY:service"));assert.deepEqual(f.records.get('ticket'),original)}
  }
 });
 
@@ -235,4 +235,21 @@ test('legacy package identification happens before changed eligibility checks',a
  const {before,saved}=packageTicket();for(const line of saved.lines)Object.assign(line,{packageId:null,packageName:null,packageGroupKey:null});
  const f=fixture({tickets:[saved],eligibility:'ineligible',change:{kind:'packages',before,after:{...before,minimumWeightLbs:20,basePriceCents:1900}}}),original=clone(f.records.get('ticket')),result=await f.run();
  assert.equal(result.updated,0);assert.match(result.review[0].reason,/eligibility/);assert.equal(f.writes.length,0);assert.deepEqual(f.records.get('ticket'),original);
+});
+
+test('Future Only then inclusive service pricing respects excluded today, staff edits and payment',async()=>{
+ for(const mode of ['unchanged','edited','paid','custom']){
+  const change={kind:'services',before:service(),after:service({priceCents:1800})};
+  const saved=ticket({scheduledStart:new Date('2026-11-26T16:00:00Z'),checkedInAt:new Date('2026-11-26T16:00:00Z')});
+  if(mode==='custom')Object.assign(saved.lines[0],{unitPriceCents:1300,totalCents:1300});
+  const f=fixture({tickets:[saved],change});
+  assert.equal((await f.run('FUTURE')).updated,0);
+  const row=f.records.get('ticket');
+  if(mode==='edited')row.updatedAt=new Date('2026-11-26T16:10:00Z');
+  if(mode==='paid')row.payments=[{amountCents:100}];
+  change.before=change.after;change.after=service({priceCents:2000});
+  const result=await f.run('ALL');
+  assert.equal(result.updated,Number(mode==='unchanged'),mode);
+  assert.equal(row.lines[0].unitPriceCents,mode==='unchanged'?2000:mode==='custom'?1300:1500);
+ }
 });

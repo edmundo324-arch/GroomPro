@@ -576,10 +576,7 @@
 
 .pmi-dog-actions{display:flex;align-items:center;gap:8px;padding:2px 6px;flex-wrap:wrap}
 .gp-pos-phone .gp-pos-pet-instructions{order:-1}
-@media(max-width:1024px),(pointer:coarse) and (max-width:1400px){
- .gp-appointment-view .pmi-mobile-card+.gp-appointment-summary{display:block}
- .gp-appointment-view .pmi-mobile-card+.gp-appointment-summary :is([data-appointment-field="pet.name"],[data-appointment-field="customer"]){display:none}
-}
+
 
 .gp-pos-phone>.gp-ticket-titlebar{padding:0 3.5px;gap:1.5px}
 .gp-pos-phone>.gp-ticket-titlebar .gp-btn,

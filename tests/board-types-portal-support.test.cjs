@@ -8,7 +8,7 @@ function route(file,deps){
  new Function('exports','require',code)(exported,name=>deps[name]||{});
  return exported;
 }
-const common={'@/src/lib/calendar-presentation':presentation,'@/src/lib/arrival-order':require('../src/lib/arrival-order.ts'),'@/src/lib/whiteboard-roles':require('../src/lib/whiteboard-roles.ts'),'next/server':{NextResponse:Response},'@/src/lib/request-policy':{withRequestPolicy:fn=>fn,hidePlatformOwners:async()=>false}};
+const common={'@/src/lib/calendar-presentation':presentation,'@/src/lib/arrival-order':require('../src/lib/arrival-order.ts'),'@/src/lib/recover-package-roles':require('../src/lib/recover-package-roles.ts'),'@/src/lib/whiteboard-roles':require('../src/lib/whiteboard-roles.ts'),'next/server':{NextResponse:Response},'@/src/lib/request-policy':{withRequestPolicy:fn=>fn,hidePlatformOwners:async()=>false}};
 test('all six types survive notes validation and resolve separately for booked dogs, including old tickets',async()=>{
  const types=['GR','FW','FFT','VIP GR','VIP FW','VIP FFT'];
  const stored=['GR','FW','FFT','GR/FFT VIP','FW VIP','FFT VIP'];

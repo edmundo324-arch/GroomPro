@@ -35,3 +35,12 @@ export function dragWindow(g:WindowGeometry,width:number,height:number){
  const visibleW=Math.min(g.width*.2,width),visibleH=Math.min(g.height*.2,height);
  return {...g,left:Math.max(-g.width*.8,Math.min(width-visibleW,g.left)),top:Math.max(-g.height*.8,Math.min(height-visibleH,g.top))};
 }
+
+export function clearLauncher(g:WindowGeometry,button:Pick<DOMRect,'left'|'right'|'top'|'bottom'>,width:number,height:number){
+ g=fitWindow(g,width,height);
+ if(g.left>=button.right||g.left+g.width<=button.left||g.top>=button.bottom||g.top+g.height<=button.top)return g;
+ const left=button.right+8,top=button.bottom+8;
+ if(width-left-8>=Math.min(440,g.width))return {...g,left,width:Math.min(g.width,width-left-8)};
+ if(height-top-8>=280)return {...g,top,height:Math.min(g.height,height-top-8)};
+ return g;
+}

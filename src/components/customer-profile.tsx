@@ -16,7 +16,7 @@ import {DismissButton} from './dismiss-button';
 import {usePetVisibility} from './use-pet-visibility';
 import {FloatingEditorWindow,EditorWindowControls} from './floating-editor-window';
 import {employeeName} from "../lib/employee-name";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import {PetCare} from "./pet-care";
 import {PetEditor,PetRecord} from "./pet-editor";
 import {PetPhotoEditor} from './pet-photo-editor';
@@ -105,7 +105,7 @@ export function CustomerProfile({familyOrder,customerId:requestedCustomerId,onCl
   const first=c.pets.find(p=>showInactive||p.active!==false);
   if(first)setPetEditing(current=>current&&current!=='new'?current:first);
  },[ready,destination,customerId]);
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const header=profileHead.current;if(!header)return;
   const find=(event:Event)=>{const entry=(event as CustomEvent).detail;setTab(entry.tab||'Details');setDestination({...entry});
   };

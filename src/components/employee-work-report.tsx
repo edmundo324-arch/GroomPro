@@ -12,6 +12,7 @@ export function EmployeeWorkReport({current,previous,compare,loaded,timezone}:{c
  {loaded&&!current&&<p>This saved report predates employee time and earnings. Open these dates online to include them.</p>}
  {current&&!ids.length&&<p>No recorded time or assigned earnings were found for these dates.</p>}
  {current&&current.unallocatedTipCents!==0&&<p role="status">{current.unallocatedTipCents>0?`${money(current.unallocatedTipCents)} in tips on these closed tickets still needs an employee assignment.`:`Tip assignments exceed the ticket tips by ${money(-current.unallocatedTipCents)}. Review the saved tip assignments.`}</p>}
+  {current?.rows.filter(r=>r.pendingShifts).map(r=><p key={r.id} role="alert" style={{color:'#b00020'}}><strong>! {r.name} · {(Number(r.pendingMinutes)/60).toFixed(2)} hr awaiting review.</strong> These hours are separate from the totals. Review in Schedule → Time clock before using this report for payroll.</p>)}
  {!!current?.invalidRecords&&<p role="status">Some time or tip entries could not be read and were left out. Review the saved records before using this report.</p>}
  </section>;
 }

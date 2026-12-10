@@ -55,7 +55,9 @@ export function SettingsSections({id,label,sections,initial}:{id:string;label:st
     if(revealed)return;
     const anchor=destination.entry.anchor;
     const field=destination.entry.field;
-    const target=field?Array.from(panel.querySelectorAll<HTMLElement>('label,legend,h3,h4,input[aria-label],select[aria-label],textarea[aria-label]')).find(el=>fieldLabel(el).toLowerCase()===field.toLowerCase()):anchor?panel.querySelector<HTMLElement>('[data-settings-target="'+anchor+'"]'):panel;
+    const match=field?Array.from(panel.querySelectorAll<HTMLElement>('label,legend,h3,h4,input[aria-label],select[aria-label],textarea[aria-label]')).find(el=>fieldLabel(el).toLowerCase()===field.toLowerCase()):anchor?panel.querySelector<HTMLElement>('[data-settings-target="'+anchor+'"]'):panel;
+    // Draft-only controls appear after a campaign or template is chosen.
+    const target=match||(requested==='campaign-builder'?panel.querySelector<HTMLElement>('[data-campaign-start]'):null);
     if(!target)return;
     revealed=true;
     observer?.disconnect();

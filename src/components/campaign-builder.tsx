@@ -24,8 +24,15 @@ export function CampaignBuilder({multiLocation}:{multiLocation:boolean}){
   return ()=>controller.abort();
  },[]);
  useEffect(()=>{if(showLimit)limitDialog.current?.showModal()},[showLimit]);
- const leave=()=>!dirty||window.confirm('Leave without saving this campaign?');
- function open(c:Campaign,changed=false){if(!leave())return;select(structuredClone(c));setDirty(changed);activate(false);message('');}
+ const [pendingCampaign,setPendingCampaign]=useState<{campaign:Campaign;changed:boolean}|null>(null);
+ const switchDialog=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{if(pendingCampaign)switchDialog.current?.showModal()},[pendingCampaign]);
+ function open(c:Campaign,changed=false){
+  if(busy)return;
+  if(dirty){setPendingCampaign({campaign:c,changed});return}
+  switchTo(c,changed);
+ }
+ function switchTo(c:Campaign,changed:boolean){select(structuredClone(c));setDirty(changed);activate(false);message('');}
  function update(p:Partial<Campaign>){if(draft){select({...draft,...p});setDirty(true);}}
  function changeEvent(trigger:Trigger){
   if(!draft||!templates)return;
@@ -44,8 +51,15 @@ export function CampaignBuilder({multiLocation}:{multiLocation:boolean}){
  const marketing=Boolean(draft?.marketing||draft?.trigger==='REBOOKING');
  function setSchedule(p:Partial<MarketingSchedule>){update({schedule:{...schedule,...p}});}
  const saved=library.campaigns.some(c=>c.id===draft?.id);
- return <section className="gp-campaign-builder"><h2>Campaign Builder</h2><p role="status">{notice||(!templates?'Loading campaigns…':'')}</p>
- <fieldset disabled={busy}><legend>Start with</legend><div className="gp-campaign-choices">
+ return <section className="gp-campaign-builder"><h2>Campaign Builder</h2>
+ {pendingCampaign&&<dialog ref={switchDialog} aria-labelledby="campaign-switch-title" onClose={()=>setPendingCampaign(null)}>
+  <strong id="campaign-switch-title">Keep your changes?</strong>
+  <p>You have unsaved changes to {draft?.name||'this campaign'}. Opening {pendingCampaign.campaign.name} will discard them.</p>
+  <button type="button" autoFocus onClick={()=>switchDialog.current?.close()}>Keep editing</button>
+  <button type="button" onClick={()=>{switchTo(pendingCampaign.campaign,pendingCampaign.changed);switchDialog.current?.close()}}>Discard changes and open</button>
+ </dialog>}<p role="status">{notice||(!templates?'Loading campaigns…':'')}</p>
+ <fieldset data-campaign-start="" tabIndex={-1} disabled={busy}><legend>Start with</legend>
+ {!draft&&<p>Choose a saved campaign or a message template to see campaign details, timing and actions.</p>}<div className="gp-campaign-choices">
  <label><strong>Your Campaigns</strong><select aria-label="Open campaign" value={saved?draft?.id:''} onChange={e=>{const c=library.campaigns.find(x=>x.id===e.target.value);if(c)open(c)}}><option value="">Choose a campaign</option>{library.campaigns.map(c=><option key={c.id} value={c.id}>{c.name} · {c.activated?'Active':'Draft'}</option>)}</select></label>
  <span className="gp-campaign-or">OR</span>
  <label><strong>Templates</strong><select aria-label="Start from a message" value="" disabled={!templates} onChange={e=>{const w=wording.find(x=>x.id===e.target.value);if(w)open({id:crypto.randomUUID(),name:w.name,trigger:"REMINDER",body:w.text,channels:[w.channel],activated:null,checks:[],mode:"replace"},true);else start(e.target.value as Trigger)}}><option value="">Start from an existing message…</option>{Object.entries(triggers).map(([k,v])=><option value={k} key={k}>{v}</option>)}{wording.map(w=><option value={w.id} key={w.id}>{w.name}</option>)}</select></label></div></fieldset>
@@ -76,7 +90,7 @@ export function CampaignBuilder({multiLocation}:{multiLocation:boolean}){
  <label><input type="checkbox" checked={draft.trigger==='REBOOKING'||!!draft.marketing} disabled={busy||!!draft.activated||draft.trigger==='REBOOKING'} onChange={e=>update({marketing:e.target.checked})}/>Marketing message</label>
  <div>This shop’s setting is <b>{limit
   ? `${limit.maximum===1?'one marketing message':limit.maximum+' marketing messages'} per customer in any ${limit.period==='WEEK'?'seven-day':'24-hour'} period.`
-  :limitError?'unavailable.':'loading…'}</b> Only a shop admin can change it.
+  :limitError?'unavailable.':'loading…'}</b> Only an employee with the ADMIN access role can change it.
  <button type="button" onClick={()=>setShowLimit(true)} aria-haspopup="dialog" aria-label="Find the shop’s marketing limit">Find</button></div>
  {showLimit&&<dialog ref={limitDialog} aria-label="Shop marketing limit" onClose={()=>setShowLimit(false)}>
  <button type="button" autoFocus aria-label="Close marketing limit" style={{float:'right'}} onClick={()=>limitDialog.current?.close()}>×</button>

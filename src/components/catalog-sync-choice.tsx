@@ -51,7 +51,7 @@ export function CatalogSyncSummary({result}:{result:CatalogSyncResult}){
    {result.vipScheduledChargesUpdated!==undefined&&<p>{result.vipScheduledChargesUpdated} upcoming {result.vipScheduledChargesUpdated===1?'charge':'charges'} updated.</p>}
    {(result.vipChargesForReview||0)>0&&<p>{result.vipChargesForReview} scheduled {result.vipChargesForReview===1?'charge kept':'charges kept'} for individual review.</p>}
   </div>}
-  {review.length>0&&<details>
+  {review.length>0&&<details open>
    <summary>Review {review.length} {review.length===1?'Appointment':'Appointments'}</summary>
    <p>Review the saved choices below. Some details were kept to preserve staff adjustments or scheduling decisions.</p>
    <ul style={{paddingLeft:20}}>{review.map((entry,index)=><li key={entry.ticketId+':'+index} style={{marginBottom:10}}>

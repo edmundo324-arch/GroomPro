@@ -52,3 +52,70 @@ test('reports flag simulated attendance and count a single lunch',()=>{
  assert.equal(p.name,r.name);
  assert.equal(p.availableMinutes,480);
 });
+
+test('a ticket needing review cannot prevent scheduled hours or hide either failure',async()=>{
+ const {runReportUpdates}=require('../scripts/report-sample-updates.ts');
+ const calls=[];
+ const assignments=async()=>{calls.push('tickets');throw Error('review');};
+ await assert.rejects(runReportUpdates(assignments,async()=>{calls.push('clock');return {shifts:1}}),/report sample assignments: review/);
+ assert.deepEqual(calls,['tickets','clock']);
+ await assert.rejects(runReportUpdates(assignments,async()=>{throw Error('unavailable')}),/assignments: review .*scheduled test timecards: unavailable/);
+});
+
+const {lateCoverage}=require('../scripts/report-sample-timecards.ts');
+test('late report work extends a single test shift once, including across UTC midnight',()=>{
+ const start=new Date('2026-11-21T22:30:00Z');
+ const clock={revision:3,shifts:run().added};
+ const result=lateCoverage(clock,'a',shop,start,160);
+ assert.equal(result.extraMinutes,130);
+ assert.equal(result.until,'2026-11-22T01:10:00.000Z');
+ const extended=result.value.shifts.find(s=>s.testScheduledEnd);
+ assert.equal(clockTotals(extended).breakMinutes,30);
+ assert.equal(clockTotals(extended).minutesExcludingBreaks,610);
+ assert.equal(result.value.revision,4);
+ assert.equal(lateCoverage(result.value,'a',shop,start,160).value,result.value);
+ assert.equal(lateCoverage(result.value,'a',shop,start,100).extraMinutes,0);
+ assert.equal(lateCoverage(result.value,'a',shop,start,180).extraMinutes,20);
+ const {employeeReport}=require('../src/lib/employee-report.ts');
+ const report=(from,to)=>employeeReport([{id:'a',firstName:'Test',lastName:'Worker'}],[],new Map([['a',result.value]]),'shop',new Date(from),new Date(to),new Date(to),new Map(),[],shop.timezone).rows[0];
+ const day=report('2026-11-21T06:00Z','2026-11-22T06:00Z');
+ assert.equal(day.testOvertimeMinutes,130);
+ assert.equal(day.minutesExcludingBreaks,610);
+ assert.match(day.name,/2.17 hr test overtime included/);
+ assert.equal(report('2026-11-22T00:00Z','2026-11-22T06:00Z').testOvertimeMinutes,70);
+});
+test('late report coverage never extends a real, corrected, conflicting or off-duty shift',()=>{
+ const start=new Date('2026-11-21T22:30Z');
+ const s=run().added.find(x=>x.id.includes('2026-11-21'));
+ const extend=(shifts,date=start)=>lateCoverage({revision:1,shifts},'a',shop,date,160);
+ for(const patch of [{reportTest:false},{testCorrected:true},{locationId:'other'},{end:undefined},{id:'real'}])assert.equal(extend([{...s,...patch}]),undefined);
+ assert.equal(extend([]),undefined);
+ assert.equal(extend([s,{...s,id:'other',start:'2026-11-22T00:00Z',end:undefined}]),undefined);
+ assert.equal(extend([s],new Date('2026-11-21T23:30Z')),undefined);
+ assert.equal(extend([s],new Date('2026-12-09T22:30Z')),undefined);
+});
+
+test('an occupied schedule with zero generated shifts stays retryable, including old zero-result markers',async()=>{
+ const marker='REPORT_SAMPLE_CLOCK_20261209_V1';
+ const punch={id:'real',start:'2026-09-15T14:00Z',breaks:[],locationId:'shop'};
+ const records=new Map([['TIME_CLOCK:a',{revision:5,shifts:[punch]}]]);
+ const team=[{id:'a'}];
+ const tx={$queryRaw:async()=>[...weekly,...weekly.map(w=>({...w,userId:'b'}))],
+  location:{findMany:async()=>[shop]},user:{findMany:async()=>team},scheduleOverride:{findMany:async()=>[]},
+  tenantSetting:{findMany:async()=>[],findUnique:async({where})=>{
+   const value=records.get(where.tenantId_settingKey.settingKey);return value?{value}:null;
+  },upsert:async({create})=>records.set(create.settingKey,create.value),
+  update:async({where,data})=>records.set(where.tenantId_settingKey.settingKey,data.value),
+  create:async()=>assert.fail('should not mark zero generated shifts complete')}};
+ const runSeed=()=>seedScheduledTimecards({$transaction:fn=>fn(tx)},'fixture');
+ const zero=await runSeed();
+ assert.equal(zero.occupied,84);
+ assert.equal(records.has(marker),false);
+ records.set(marker,zero);
+ team.push({id:'b'});
+ assert.equal((await runSeed()).shifts,84);
+ assert.equal(records.get(marker).shifts,84);
+ assert.equal(await runSeed(),undefined);
+ assert.deepEqual(records.get('TIME_CLOCK:a'),{revision:5,shifts:[punch]});
+ assert.equal(records.get('TIME_CLOCK:b').shifts.length,84);
+});

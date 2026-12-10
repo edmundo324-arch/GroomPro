@@ -27,3 +27,9 @@ test('factory reminder templates preserve tenant wording and stay removed after 
  assert.equal(libraryWithReminderTemplates({...initial,rows:[mine]}).rows.length,1);
  for(const t of reminderTemplates){helpers.validateMessageTemplate(t.text,t.channel);const rendered=helpers.renderMessageTemplate(t.text,{business:'Rubber Doggies',customer:'Maria Smith',firstName:'Maria',pets:'Gizmo and Coco',appointmentDate:'Tuesday, November 24',appointmentTime:'10:00 AM',location:'North Shop'},t.channel);assert.match(rendered,/Gizmo and Coco/);assert.match(rendered,/10:00 AM/);assert.doesNotMatch(rendered,/\{[a-z]+\}/i);}
 });
+
+test('missing visit fields point staff to the appointment picker without exposing token names',()=>{
+ for(const key of ['appointmentDate','appointmentTime','location']){
+  assert.throws(()=>helpers.renderMessageTemplate('{'+key+'}',{},'EMAIL'),err=>err.message.includes('Appointment for Message')&&!err.message.includes(key));
+ }
+});

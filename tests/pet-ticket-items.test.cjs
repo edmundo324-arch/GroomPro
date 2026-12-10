@@ -11,3 +11,14 @@ test('pet grouping preserves original edit indexes and excludes pets with no boo
 test('standalone services get pet totals, aligned planning cells and a pet-specific Remove',()=>{const html=renderToStaticMarkup(React.createElement(PosItems,{lines:[line('n','coco','Nail grinding')],pets:[{id:'coco',name:'Coco'}],catalog:{services:[]},employees:[],disabled:false,selectedPet:'coco',salesTaxCents:83,onPlan:()=>{},onRemovePet:()=>{},onAdd:()=>{},onEdit:()=>{},onRemove:()=>{},onPet:()=>{}}));assert.match(html,/Coco — Nail grinding/);assert.match(html,/\$10\.00 \/ \$10\.83/);assert.match(html,/<td class="gp-planned-role"><\/td><td class="gp-planned-employee">/);assert.match(html,/aria-label="Remove all items for Coco"/);assert.equal((html.match(/gp-pos-pet-heading/g)||[]).length,1);assert.match(html,/Employee for Nail grinding/);assert.match(html,/Minutes for Nail grinding/)});
 
 test('removing all service lines does not make the appointment disappear from Calendar',()=>{const {plannedCalendarCard}=require('../src/lib/planned-package-rules.ts');const ticket={pets:[{pet:{id:'coco'}}],lines:[],assignments:[],plannedAssignments:[{petId:'coco',userId:null}]};const {attendingPets}=require('../src/lib/appointment-pets.ts');const card=plannedCalendarCard(attendingPets(ticket),'unassigned',new Set());assert.equal(card.pets.length,0);assert.equal(card.lines.length,0);});
+
+test('Find Items keeps standalone service minutes without overriding package or product details',()=>{
+ const {catalogTicketItem}=require('../src/components/pos-items.tsx');
+ const item={_kind:'services',id:'nail',name:'Nail grinding',priceCents:2200,durationMin:30};
+ const line=catalogTicketItem(item,'dante');
+ assert.equal(line.durationMin,30);
+ assert.equal(line.petId,'dante');
+ assert.equal(line.totalCents,2200);
+ assert.equal(catalogTicketItem({...item,durationMin:0}).durationMin,0);
+ for(const _kind of ['products','packages'])assert.equal('durationMin' in catalogTicketItem({...item,_kind}),false);
+});

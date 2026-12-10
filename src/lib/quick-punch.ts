@@ -19,10 +19,11 @@ export async function recordQuickPunch(request:NextRequest,tenantId:string,user:
  }
  const at=new Date().toISOString();
  try{
-  await saveTimeClock(tenantId,user.id,user.id,locationId,{action},at,false,true);
+  const result=await saveTimeClock(tenantId,user.id,user.id,locationId,{action},at,false,true);
+  return NextResponse.json({name:user.displayName||user.firstName,action,at,warning:result.warning,needsReview:result.needsReview});
  }catch(error){
-  if(error instanceof Error && /^(You are already clocked in|Clock in before|Clock-in must be after|This time is before|Your break is already started|There is no open break)/.test(error.message))return NextResponse.json({error:error.message},{status:409});
+  if(error instanceof Error && /^(You are not scheduled|You are already clocked in|Clock in before|Clock-in must be after|This time is before|Your break is already started|There is no open break)/.test(error.message))return NextResponse.json({error:error.message},{status:409});
   throw error;
  }
- return NextResponse.json({name:user.displayName||user.firstName,action,at});
+
 }

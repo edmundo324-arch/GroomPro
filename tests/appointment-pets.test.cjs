@@ -10,3 +10,15 @@ test('the customer pet list remains complete while appointment attendance includ
 test('sync changes only current appointment links and preserves Ruby when Self Service remains',async()=>{const calls=[],tx={pet:{findMany:async q=>q.where.id.in.map(id=>({id}))},ticketPet:{deleteMany:async q=>calls.push(['unlink',q]),upsert:async q=>calls.push(['link',q])}};const remaining=lines.filter(l=>l.id!=='ruby-groom');await syncAppointmentPets(tx,{id:'today',tenantId:'tenant',customerId:'owner'},remaining);assert.deepEqual(calls[0][1].where,{ticketId:'today',petId:{notIn:['ruby','guillermo']}});assert.deepEqual(calls.filter(c=>c[0]==='link').map(c=>c[1].create.petId),['ruby','guillermo']);assert.equal(Object.keys(tx).join(','),'pet,ticketPet');});
 test('a foreign customer pet cannot become an attendee',async()=>{let writes=0;const tx={pet:{findMany:async()=>[]},ticketPet:{deleteMany:async()=>writes++}};await assert.rejects(syncAppointmentPets(tx,{id:'today',tenantId:'tenant',customerId:'owner'},[{petId:'foreign'}]),/customer/);assert.equal(writes,0);});
 test('all four pets render in the strip even when only one grooming package is booked',()=>{const pets=[{id:'guillermo',name:'Guillermo24'},{id:'blueford',name:'Blueford24'},ruby,{id:'juliete',name:'Juliete24'}];const html=renderToStaticMarkup(React.createElement(PosPetStrip,{pets,includedIds:['guillermo'],packageIds:['guillermo'],disabled:false,warnVet:false,summaries:{},onInclude:()=>{},onPackage:()=>{},onNotes:()=>{}}));for(const p of pets)assert.ok(html.includes(p.name),p.name);assert.equal((html.match(/class="gp-pos-pet-chip"/g)||[]).length,4);assert.match(html,/aria-label="Customer pets"/);assert.equal((html.match(/aria-pressed="true"/g)||[]).length,1);});
+
+test('a full wash without a preferred package targets the assigned work, never an unrelated extra',()=>{
+ const pet={id:'bella'},prep={petId:pet.id,packageId:'wash',role:'PREP',assignedUserId:'hailey'},bath={...prep,role:'BATH',assignedUserId:'kandance'};
+ const extra={petId:pet.id,role:'ADD_ON'};
+ const choice=petPackageToggle(pet,[extra,prep,bath],[]);
+ assert.equal(choice.pkg.id,'wash');
+ assert.equal(choice.present,false);
+ assert.equal(petPackageToggle(pet,[extra,bath],[]),null);
+ assert.equal(petPackageToggle(pet,[{...prep,petId:'other'},bath],[]),null);
+ assert.equal(petPackageToggle(pet,[{...prep,packageId:'other'},bath],[]),null);
+ assert.equal(petPackageToggle(pet,[prep,bath,...[prep,bath].map(l=>({...l,packageId:'other'}))],[]),null);
+});

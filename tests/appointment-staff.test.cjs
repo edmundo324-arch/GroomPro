@@ -23,3 +23,14 @@ test('saved planned staff are retained even when off or inactive; no new off-day
  assert.deepEqual(plannedEmployeeChoices(employees,[],'off').map(e=>e.id),['off']);
  assert.deepEqual(plannedEmployeeChoices(employees,['working'],'').map(e=>e.id),['working']);
 });
+
+test('Rebook follows the proposed day and qualifications for every dog, including FFT',()=>{
+ const {rebookChoices}=require('../src/lib/calendar-coverage.ts');
+ const staff=['Bath, FFT','Bath, Groom','Bath','Bath, Groom'].map((jobTitle,i)=>({id:String(i),role:i===1?'MANAGER':'BACK',jobTitle,active:i!==3}));
+ const pick=(types,ids=['0','1','2','3'])=>rebookChoices(staff,ids,types).map(e=>e.id);
+ assert.deepEqual(pick(['FW','GR']),['1']);
+ assert.deepEqual(pick(['FW','GR'],['0','2','3']),[]);
+ assert.deepEqual(pick(['FFT','FW']),['0','1']);
+ assert.deepEqual(pick(['FW']),['0','1','2']);
+ assert.deepEqual(pick(['GR'],[]),[]);
+});

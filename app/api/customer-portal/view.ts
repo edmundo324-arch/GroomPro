@@ -14,7 +14,7 @@ import type {AgreementAccess,agreementProfile} from '@/src/lib/customer-agreemen
 export async function portalView(tenantId:string,locationId:string,state:AgreementAccess,profile:Awaited<ReturnType<typeof agreementProfile>>,preview=false){
     const [policy,business,feeCents,appointments,documents,agreementConfig]=await Promise.all([
      readPortalPolicy(tenantId),db.tenant.findUniqueOrThrow({where:{id:tenantId},select:{name:true}}),getTenantNumberSetting(tenantId,'NO_SHOW_FEE_CENTS',4500),
-     profile.id?db.ticket.findMany({where:{tenantId,customerId:profile.id},orderBy:{scheduledStart:'desc'},take:100,select:{id:true,orderNumber:true,scheduledStart:true,status:true,bookingDecision:true,location:{select:{name:true,timezone:true}},pets:{select:{pet:{select:{name:true}}}}}}):[],
+     profile.id?db.ticket.findMany({where:{tenantId,customerId:profile.id},orderBy:{scheduledStart:'desc'},take:100,select:{id:true,orderNumber:true,scheduledStart:true,checkedInAt:true,status:true,bookingDecision:true,location:{select:{name:true,timezone:true}},pets:{select:{pet:{select:{name:true}}}}}}):[],
      profile.id?db.$queryRaw<any[]>`SELECT id,title,signedAt FROM SignedDocument WHERE tenantId=${tenantId} AND customerId=${profile.id} AND documentContent LIKE 'GROOMPRO_PDF_V1:%' ORDER BY signedAt DESC`:[],readAgreementConfig(tenantId)
     ]);
     const [services,packages]=await Promise.all([db.service.findMany({where:{tenantId,active:true,id:{in:policy.bookableItems.filter(k=>k.startsWith('SERVICE:')).map(k=>k.slice(8))}},select:{id:true,name:true,description:true}}),db.package.findMany({where:{tenantId,active:true,id:{in:policy.bookableItems.filter(k=>k.startsWith('PACKAGE:')).map(k=>k.slice(8))}},select:{id:true,name:true,description:true}})]);

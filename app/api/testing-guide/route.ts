@@ -2,7 +2,6 @@ import {NextRequest,NextResponse} from 'next/server';
 import {db} from '@/src/lib/db';
 import {withRequestPolicy} from '@/src/lib/request-policy';
 import {platformSession,isPlatformAdmin} from '@/src/lib/platform-access';
-import {businessId} from '@/src/lib/business-context';
 import {guideItems,guideStatuses} from '@/src/lib/testing-guide';
 const prefix='TEST_GUIDE_RESULT:';
 const reply=(body:object,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}});
@@ -12,7 +11,7 @@ export const GET=withRequestPolicy(async(r:NextRequest)=>{
  const all=r.nextUrl.searchParams.get('all')==='true';if(all&&!platform)return reply({error:'Only PoodleMeIn owner/developer access can review feedback across businesses.'},403);
  const rows=await db.tenantSetting.findMany({where:{...(all?{}:{tenantId:actor.tenantId}),settingKey:{startsWith:prefix}}});
  const companies=await db.tenant.findMany({where:{id:{in:[...new Set([actor.tenantId,...rows.map(v=>v.tenantId)])]}},select:{id:true,name:true}});
- return reply({businessId:actor.tenantId,businessName:platform&&!businessId(actor.tenantId)?'PoodleMeIn':business?.name||'PoodleMeIn',platform,results:rows.map(row=>({businessId:row.tenantId,businessName:companies.find(c=>c.id===row.tenantId)?.name||'',testId:row.settingKey.slice(prefix.length),...(row.value as object)}))});
+ return reply({businessId:actor.tenantId,businessName:business?.name||'PoodleMeIn',platform,results:rows.map(row=>({businessId:row.tenantId,businessName:companies.find(c=>c.id===row.tenantId)?.name||'',testId:row.settingKey.slice(prefix.length),...(row.value as object)}))});
 });
 export const PUT=withRequestPolicy(async(r:NextRequest)=>{
  const actor=await platformSession(r);if(!actor)return reply({error:'Employee PIN is required.'},401);

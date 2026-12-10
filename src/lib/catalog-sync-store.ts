@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {catalogSyncTicketAllowed,changedCatalogLine,emptyCatalogSync,normalizeCatalogTicketPackages,planCatalogTicketUpdate,type CatalogChange,type CatalogSyncScope} from './catalog-sync';
+import {catalogDay,locationPrice,catalogSyncTicketAllowed,changedCatalogLine,emptyCatalogSync,normalizeCatalogTicketPackages,planCatalogTicketUpdate,type CatalogChange,type CatalogSyncScope} from './catalog-sync';
 import {groomingEligibility} from './breed-classification';
 import {loadBreeds} from './breed-store';
 import {approvalMatches} from './calendar-assignment-approval';
@@ -42,15 +42,38 @@ export async function syncCatalogAppointments(tx:any,tenantId:string,actorId:str
  change.locationPricing??=await tx[change.kind==='services'?'locationServicePricing':'locationPackagePricing'].findMany({where:{tenantId,[change.kind==='services'?'serviceId':'packageId']:before.id,active:true}});
  const breeds=change.kind==='packages'?await loadBreeds(tx,tenantId):[];
  const available=deps.available||((...args:Parameters<NonNullable<SyncDependencies['available']>>)=>import('./groomer-assignment').then(m=>m.employeeAvailable(...args)));
+ // Remember only proven catalog prices excluded today. A later inclusive
+ // change must never infer that an arbitrary individual price is safe to replace.
+ const key='CATALOG_EXCLUDED_DAY:'+before.id;
+ const whereKey={tenantId_settingKey:{tenantId,settingKey:key}};
+ const savedDay=change.kind==='services'?(await tx.tenantSetting.findUnique({where:whereKey}))?.value:null;
+ const skipped:Record<string,any>={};
  for(const candidate of candidates){
   await tx.$queryRaw`SELECT id FROM Ticket WHERE id=${candidate.id} AND tenantId=${tenantId} FOR UPDATE`;
   const ticket=await tx.ticket.findFirst({where:{id:candidate.id,tenantId},include:{payments:true,location:true,pets:{include:{pet:true}},lines:{include:{service:true,product:true},orderBy:{sortOrder:'asc'}},assignments:true}});
+  const excludedCatalogPrices=new Map<string,number>();
+  if(ticket&&change.kind==='services'&&ticket.scheduledStart&&ticket.updatedAt&&catalogSyncTicketAllowed(ticket,'ALL',now)){
+   const day=catalogDay(ticket,now);
+   const oldPrice=locationPrice(before.priceCents,ticket.locationId,change.beforeLocationPricing??change.locationPricing);
+   const newPrice=locationPrice(after.priceCents,ticket.locationId,change.locationPricing);
+   const prev=savedDay?.[ticket.id];
+   const version=new Date(ticket.updatedAt).toISOString();
+   if(prev?.day===day&&prev.version===version&&prev.locationId===ticket.locationId&&prev.next===oldPrice){
+    for(const [id,price] of Object.entries(prev.lines||{}))if(typeof price==='number')excludedCatalogPrices.set(id,price);
+   }
+   if(scope==='FUTURE'&&!catalogSyncTicketAllowed({...ticket,checkedInAt:null},'FUTURE',now)&&oldPrice!==newPrice){
+    const lines:Record<string,number>={};
+    for(const line of ticket.lines)if(line.serviceId===before.id&&!line.packageId&&!line.packageName&&!line.sourceKey&&
+      (line.unitPriceCents===oldPrice||excludedCatalogPrices.get(line.id)===line.unitPriceCents))lines[line.id]=line.unitPriceCents;
+    if(Object.keys(lines).length)skipped[ticket.id]={day,version,locationId:ticket.locationId,next:newPrice,lines};
+   }
+  }
   if(!ticket||!catalogSyncTicketAllowed(ticket,scope,now)){summary.unchanged++;continue;}
   const rebooking=(await tx.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey:'REBOOKING_DISCOUNT:'+ticket.id}}}))?.value;
   const starts=await readLineStarts(tx,tenantId,ticket.id);
   // Use recorded base discounts for recalculation, never treat an automatic
   // return-visit discount as an additional staff discount on top of itself.
-  const baseline={...ticket,lineStarts:starts,lines:ticket.lines.map((line:any)=>{
+  const baseline={...ticket,excludedCatalogPrices,lineStarts:starts,lines:ticket.lines.map((line:any)=>{
    const saved=rebooking?.managerOverride!==true&&rebooking?.lines?.find((v:any)=>v.lineId===line.id&&v.appliedDiscountCents===line.discountCents);
    return saved?{...line,discountCents:saved.baseDiscountCents,totalCents:line.unitPriceCents*line.quantity-saved.baseDiscountCents}:line;
   })};
@@ -123,5 +146,7 @@ export async function syncCatalogAppointments(tx:any,tenantId:string,actorId:str
   summary.updated++;summary.ticketIds.push(ticket.id);
   if(plan.notes.length)summary.review.push({ticketId:ticket.id,orderNumber:ticket.orderNumber,reason:plan.notes.join(' ')});
  }
+ if(Object.keys(skipped).length)await tx.tenantSetting.upsert({where:whereKey,create:{tenantId,settingKey:key,value:skipped},update:{value:skipped}});
+ else if(savedDay)await tx.tenantSetting.deleteMany({where:{tenantId,settingKey:key}});
  return summary;
 }

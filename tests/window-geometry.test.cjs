@@ -21,3 +21,25 @@ test('POS window preferences have independent portrait and landscape keys per us
  assert.notEqual(posWindowPreferenceKey(scope,'portrait'),posWindowPreferenceKey('tenant:location:other','portrait'));
  assert.equal(posWindowPreferenceKey('','portrait'),'');
 });
+
+test('first opening avoids the Task launcher on desktop and phone',()=>{
+ const {clearLauncher}=loaded.exports;
+ const button={left:20,right:92,top:170,bottom:212};
+ for(const [w,h] of [[390,844],[760,740],[1024,768],[1600,950]]){
+  const width=Math.min(900,w-32),height=Math.min(780,h-32);
+  const g=clearLauncher({left:(w-width)/2,top:(h-height)/2,width,height},button,w,h);
+  assert.ok(g.left>=button.right||g.top>=button.bottom);
+  assert.ok(g.left+g.width<=w&&g.top+g.height<=h);
+ }
+});
+
+test('saved task window clears the launcher after shrinking the viewport without changing preferences',()=>{
+ const {clearLauncher}=loaded.exports;
+ const saved={left:440,top:38,width:850,height:680};
+ const button={left:20,right:92,top:170,bottom:212};
+ const phone=clearLauncher(saved,button,390,800);
+ assert.ok(phone.top>=button.bottom);
+ assert.ok(phone.top+phone.height<=792);
+ assert.deepEqual({...clearLauncher(saved,button,1600,900)},saved);
+ assert.equal(saved.width,850);
+});

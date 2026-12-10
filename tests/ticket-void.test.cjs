@@ -5,3 +5,13 @@ test('any payment, applied credit, closed state or processed fee blocks void wit
 test('tenant roles and a nonempty reason are required; platform powers are retained',async()=>{const f=fixture();await assert.rejects(f.run('SALES'),/not permitted/);await assert.rejects(f.run('MANAGER',' '),/Explain why/);f.values.set('TICKET_VOID_POLICY',{roles:[]});await assert.rejects(f.run('MANAGER'),/not permitted/);await f.run('PLATFORM_OWNER');assert.equal(f.writes.length,1);assert.throws(()=>f.api.voidRoles(['INVENTED']));});
 
 test('a no-show operation in progress blocks void before any mutation',async()=>{const f=fixture();f.values.set('NO_SHOW_OPERATION:ticket',{state:'RUNNING'});await assert.rejects(f.run(),/processing or needs verification/);assert.equal(f.writes.length,0)});
+
+test('closed payments point to refunds while unpaid closures and cancellations stay distinct',()=>{
+ const {api}=fixture();
+ for(const patch of [{payments:[{amount:'10.00'}]},{accountCreditCents:100}]){
+  assert.match(api.voidEligibility({status:'CLOSED',...patch}),/refund options/);
+ }
+ assert.match(api.voidEligibility({status:'CLOSED',payments:[]}),/closed and cannot be voided/);
+ assert.match(api.voidEligibility({status:'CANCELLED'}),/cancelled/);
+ assert.equal(api.voidEligibility({status:'OPEN',payments:[]}),null);
+});

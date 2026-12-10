@@ -67,6 +67,7 @@ export function SettingsSearch({role,children,featureCatalog,campaignAccess=true
     setOpen(false);
     if(entry.showAccessHint && role && !['PLATFORM_OWNER','DEVELOPER','ADMIN'].includes(role)){
       setMessage('An administrator can change the PIN timeout in Settings → Calendar & workflow → PIN & approvals → Inactivity minutes.');
+      setDestination({...entry});
       return;
     }
     setMessage("");setDestination({...entry});

@@ -7,8 +7,9 @@ export function productivityPeriods(start:Date,end:Date,asOf:Date,timezone:strin
 }
 type Shift={userId:string;locationId:string|null;dayOfWeek:number;startTime:string;endTime:string;active?:boolean|number};
 type Override={resourceId:string;resourceKind:string;locationId:string|null;date:string;dayOff:boolean;startTime:string|null;endTime:string|null};
-export function productivityScheduledMinutes(employees:{id:string}[],shifts:Shift[],overrides:Override[],locationId:string,start:Date,end:Date,timezone:string){
- const rows=new Map(employees.map(e=>[e.id,{userId:e.id,minutes:0,invalidShifts:0,unassignedShopShifts:0}]));
+export function productivityScheduledMinutes(employees:{id:string;active?:boolean}[],shifts:Shift[],overrides:Override[],locationId:string,start:Date,end:Date,timezone:string){
+ // Inactive employees retain historical punches and service credit, but their recurring shifts no longer provide capacity.
+ const rows=new Map(employees.filter(e=>e.active!==false).map(e=>[e.id,{userId:e.id,minutes:0,invalidShifts:0,unassignedShopShifts:0}]));
  if(end<=start)return [...rows.values()];
  let date=zonedParts(start,timezone).date;const last=zonedParts(new Date(+end-1),timezone).date;
  while(date<=last){const weekday=new Date(date+'T12:00:00Z').getUTCDay();

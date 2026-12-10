@@ -106,7 +106,7 @@ async function updateStatus(request: NextRequest) {
       customerId: ticket.customerId,
       action: "STATUS_CHANGE",
       summary: `Changed ticket #${ticket.orderNumber} from ${ticket.status} to ${status}.`,
-      details: { previousStatus: ticket.status, previousDisplayStatus:ticket.displayStatus, newStatus: status, arrivalPriority: assignedArrivalPriority, autoAssignedArrivalPriority: status === "CHECKED_IN" && !ticket.checkedInAt }
+      details: { previousStatus: ticket.status, previousDisplayStatus:ticket.displayStatus, newStatus: status, ...(status==="READY"&&ticket.status!=="READY"?{readyAt:now.toISOString()}:{}), arrivalPriority: assignedArrivalPriority, autoAssignedArrivalPriority: status === "CHECKED_IN" && !ticket.checkedInAt }
     });
     return NextResponse.json({ ticket: updated, arrivalPriority: assignedArrivalPriority });
   } catch (error) {

@@ -21,3 +21,31 @@ test('tip allocation follows original closed-ticket selection, including later t
 test('refund deductions follow the original ticket period while tip allocations use their remaining shares',()=>{const ticket={id:'ticket',tipCents:3000,lines:[{assignedUserId:'a',commissionCents:2000}]},refund={ticketId:'ticket',tipCents:1500,items:[{assignedUserId:'a',commissionReversalCents:1000}]};const r=employeeReport(employees,[ticket],new Map(),'shop',d('09:00'),d('17:00'),d('12:00'),new Map([['ticket',{shares:[{userId:'a',amountCents:1500}]}]]),[refund,{ticketId:'other',tipCents:999,items:[]}]);assert.equal(r.rows[0].commissionCents,1000);assert.equal(r.rows[0].tipCents,1500);assert.equal(r.unallocatedTipCents,0);});
 
 test('employee time report includes assigned closed sales even without a commission or clock entry',()=>{const r=employeeReport(employees,[{id:'t',lines:[{assignedUserId:'a',totalCents:8000,quantity:1,lineType:'SERVICE',description:'Groom'},{assignedUserId:'a',totalCents:5000,lineType:'PRODUCT',sourceKey:'GIFT_CARD_ISSUE:x'},{assignedUserId:'a',totalCents:2000,description:'Customer Account Balance'},{assignedUserId:'hidden',totalCents:9000}]}],new Map(),'shop',d('09:00'),d('17:00'),d('12:00'));assert.equal(r.rows.length,1);assert.equal(r.rows[0].salesCents,8000);assert.equal(r.rows[0].elapsedMinutes,0);assert.equal(r.rows[0].commissionCents,0)});
+
+test('a missed clock-out stays visible but separate until an explicit manager correction',()=>{
+ const {applyClock,shiftNeedsReview}=require('../src/lib/time-clock.ts');
+ const start='2026-12-09T05:55:00Z',end='2026-12-09T06:15:00Z';
+ const shift={start,end,autoClosedAt:'2026-12-09T16:00:00Z',id:'s',locationId:'shop',breaks:[]},clock={shifts:[shift],revision:3};
+ const report=c=>employeeReport(employees,[],new Map([['a',c]]),'shop',new Date(start),new Date(end),new Date(end),new Map(),[],'America/Chicago').rows[0];
+ assert.equal(shiftNeedsReview({...shift,autoClosedAt:undefined},'UTC'),false);
+ assert.equal(shiftNeedsReview({...shift,autoClosedAt:undefined},'America/Chicago'),false);
+ assert.equal(shiftNeedsReview(shift,'America/Chicago'),true);
+ assert.equal(report(clock).pendingMinutes,20);
+ assert.equal(report(clock).elapsedMinutes,0);
+ const action={action:'CORRECT',start,end,shiftId:'s',revision:3,approveExtended:true};
+ assert.throws(()=>applyClock(clock,action,end,'x','shop'),/reason/);
+ const fixed=applyClock(clock,{...action,reason:'Verified overnight work'},end,'x','shop');
+ assert.equal(report(fixed).elapsedMinutes,20);
+ assert.equal(report(fixed).pendingMinutes,undefined);
+ assert.equal(report(clock).pendingMinutes,20);
+ const again=applyClock(fixed,{...action,revision:4,approveExtended:false,reason:'Needs review'},end,'x','shop');
+ assert.equal(report(again).pendingMinutes,20);
+});
+test('long same-day or forgotten shifts require review without changing original punches',()=>{
+ const {shiftNeedsReview}=require('../src/lib/time-clock.ts');
+ const shift={start:'2026-12-09T06:00:00Z',breaks:[]};
+ assert.equal(shiftNeedsReview(shift,'UTC','2026-12-09T16:00:00Z'),false);
+ assert.equal(shiftNeedsReview(shift,'UTC','2026-12-09T16:00:01Z'),true);
+ assert.equal(shiftNeedsReview({...shift,extendedShiftApproved:true},'UTC','2026-12-12T18:00:00Z'),true);
+ assert.equal(shift.end,undefined);
+});

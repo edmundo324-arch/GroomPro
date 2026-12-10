@@ -27,6 +27,10 @@ function fixture() {
 }
 test('optional care workflow follows each tenant plan without leaking access between businesses',async()=>{
  const f=fixture();
+ assert.equal(await f.access.isFeatureEnabled('unassigned','SEVEN_STAGE_GROOMING'),false);
+ f.subscriptions.empty={plan:'EMPTY',status:'active'};
+ assert.equal(await f.access.isFeatureEnabled('empty','SEVEN_STAGE_GROOMING'),false);
+ assert.equal(await f.access.isFeatureEnabled('empty','REPORTS'),true);
  assert.equal(await f.access.isFeatureEnabled('a','SEVEN_STAGE_GROOMING'),true);
  assert.equal(await f.access.isFeatureEnabled('b','SEVEN_STAGE_GROOMING'),false);
  assert.equal(await f.access.isFeatureEnabled('b','REPORTS'),true);

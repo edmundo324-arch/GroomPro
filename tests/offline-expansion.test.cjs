@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');require('./load-ts.cjs');
 const {projectOffline,offlineReadRecords}=require('../src/lib/offline-records.ts');const {offlineAction,offlineRecordVersion}=require('../src/lib/offline-actions.ts');const {emptyClock}=require('../src/lib/time-clock.ts');
 const scope={tenantId:'tenant',locationId:'shop',employeeId:'employee'};
-function state(){return {scope,location:{id:'shop',timezone:'America/Chicago'},employee:{id:'employee',role:'ADMIN'},customers:[],tickets:[],notes:[],drafts:[],lookups:{'/api/catalog':{services:[],packages:[],products:[]},'/api/time-clock':{employeeId:'employee',canManage:true,clocks:{employee:emptyClock()}}}};}
+function state(){return {scope,location:{id:'shop',timezone:'America/Chicago'},employee:{id:'employee',role:'ADMIN'},customers:[],tickets:[],notes:[],drafts:[],lookups:{'/api/catalog':{services:[],packages:[],products:[]},'/api/time-clock':{employeeId:'employee',schedule:[{locationId:'shop',dayOfWeek:3,startTime:'02:00',endTime:'12:00'}],canManage:true,clocks:{employee:emptyClock()}}}};}
 function command(id,url,method,body){return {...scope,id,url,method,body:JSON.stringify(body),createdAt:Date.parse('2026-11-18T08:00:00Z')}}
 test('offline services and packages use the same catalog validation and preserve their link',()=>{
  const s=state();const service=projectOffline(s,command('s','/api/catalog','POST',{kind:'services',name:'Groom',priceCents:5000,durationMin:60,active:true,workflowRole:'GROOM'})).item;
@@ -16,6 +16,8 @@ test('offline catalog edits preserve the cloud revision until sync and reject un
  assert.throws(()=>projectOffline(s,command('edit','/api/catalog','PATCH',{id:'missing',kind:'services',name:'Name',priceCents:500,durationMin:30,active:true})),/not available/);
 });
 test('offline time entries advance the saved revision and keep corrections permission checked',()=>{
+ const off=state();off.lookups['/api/time-clock'].schedule.push({date:'2026-11-18',dayOff:true,locationId:'shop'});
+ assert.throws(()=>projectOffline(off,command('in','/api/time-clock?locationId=shop','POST',{action:'IN',revision:0,at:'2026-11-18T08:00:00Z'})),/not scheduled/);
  const s=state(),r=projectOffline(s,command('in','/api/time-clock?locationId=shop','POST',{action:'IN',revision:0,at:'2026-11-18T08:00:00Z'}));assert.equal(r.clock.shifts.length,1);assert.equal(r.clock.revision,1);
  const out=projectOffline(s,command('out','/api/time-clock?locationId=shop','POST',{action:'OUT',revision:1,at:'2026-11-18T12:00:00Z'}));assert.equal(out.clock.shifts[0].end,'2026-11-18T12:00:00Z');
  s.lookups['/api/time-clock'].canManage=false;assert.throws(()=>projectOffline(s,command('fix','/api/time-clock?locationId=shop','POST',{action:'CORRECT',revision:2,userId:'employee'})),/manager/);
@@ -97,4 +99,25 @@ test('saving Daisy’s VIP assessment updates the device profile and preserves h
  assert.deepEqual(pet.careFlags,{gentle:true,vipDoNotOffer:false});
  assert.throws(()=>edit('DO_NOT_OFFER'),/reason/);
  assert.equal(s.customers[0].pets[0].vipEligible,true);
+});
+
+test('Tickets keeps new server visits and drafts while a different visit awaits sync',()=>{
+ const {mergeTicketRows}=require('../src/lib/live-ticket-rows.ts');
+ const live=[{id:'1096'},{id:'1097'},{id:'draft',status:'DRAFT'},{id:'edited',order:9},{id:'moved'}];
+ const pending=[{id:'edited',notes:'local'},{id:'moved',scheduledStart:'tomorrow'},{id:'new'}];
+ const bases=new Map([['edited',{id:'edited'}],['moved',{scheduledStart:'today'}]]);
+ const rows=mergeTicketRows(live,[pending[0],pending[2],{id:'stale'}],pending,bases,row=>row.id==='edited'?{...row,notes:'local'}:row);
+ assert.deepEqual(rows,[...live.slice(0,3),{id:'edited',order:9,notes:'local'},{id:'new'}]);
+});
+
+test('legacy saved report restricts both comparison periods after staff login',()=>{
+ const s=state(),url=new URL('https://example.test/api/reports?compare=true');
+ const commissions=[{id:'employee',amountCents:100},{id:'other',amountCents:200}];
+ s.lookups[url.pathname+url.search]={commissions,previous:{commissions}};
+ s.employee.role='BACK';
+ const result=offlineReadRecords(s,url);
+ assert.deepEqual(result.commissions,[commissions[0]]);
+ assert.deepEqual(result.previous.commissions,[commissions[0]]);
+ s.employee.role='MANAGER';
+ assert.equal(offlineReadRecords(s,url).commissions.length,2);
 });

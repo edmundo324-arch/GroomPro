@@ -8,6 +8,8 @@ import {runWaitlistMatches} from '@/src/lib/waitlist-runner';
 import {timingSafeEqual} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
 import {runAppointmentMessages} from '@/src/lib/appointment-message-runner';
+import {sweepClocks} from '@/src/lib/save-time-clock';
+let nextClockScan=0;
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export async function POST(request:NextRequest){
@@ -21,7 +23,30 @@ export async function POST(request:NextRequest){
   const birthdayCursor=body.birthdayCursor;if(birthdayCursor!=null&&(typeof birthdayCursor.tenantId!=='string'||typeof birthdayCursor.customerId!=='string'||birthdayCursor.tenantId.length>191||birthdayCursor.customerId.length>191))return NextResponse.json({error:'Invalid birthday cursor.'},{status:400});
   const customRuleCursor=body.customRuleCursor;if(customRuleCursor!=null&&(typeof customRuleCursor.tenantId!=='string'||typeof customRuleCursor.auditId!=='string'||customRuleCursor.tenantId.length>191||customRuleCursor.auditId.length>191||(customRuleCursor.retentionTicketId!==undefined&&(typeof customRuleCursor.retentionTicketId!=='string'||customRuleCursor.retentionTicketId.length>191))||(customRuleCursor.balanceKey!==undefined&&(typeof customRuleCursor.balanceKey!=='string'||customRuleCursor.balanceKey.length>191))||(customRuleCursor.bookingKey!==undefined&&(typeof customRuleCursor.bookingKey!=='string'||customRuleCursor.bookingKey.length>191))||(customRuleCursor.taskKey!==undefined&&(typeof customRuleCursor.taskKey!=='string'||customRuleCursor.taskKey.length>191))))return NextResponse.json({error:'Invalid rule cursor.'},{status:400});
   const conversationCursor=body.conversationCursor;if(conversationCursor!=null&&(typeof conversationCursor!=='string'||conversationCursor.length>191))return NextResponse.json({error:'Invalid conversation cursor.'},{status:400});
-  const [messages,waitlist,vaccinations,prepaid,birthdays,customRules,conversations]=await Promise.all([body.messageDone?Promise.resolve({cursor:null}):runAppointmentMessages(cursor||null),body.waitlistDone?Promise.resolve({cursor:null}):runWaitlistMatches(waitlistCursor||null),body.vaccinationDone?Promise.resolve({cursor:null}):runVaccinationReminders(vaccinationCursor||null),body.prepaidDone?Promise.resolve({cursor:null}):runPrepaidReminders(prepaidCursor||null),body.birthdayDone?Promise.resolve({cursor:null}):runBirthdayMessages(birthdayCursor||null),body.customRuleDone?Promise.resolve({cursor:null}):runCustomStaffRules(customRuleCursor||null),body.conversationDone?Promise.resolve({cursor:null}):runConversationTenant(db,conversationCursor||null)]);
-  return NextResponse.json({cursor:messages.cursor,waitlistCursor:waitlist.cursor,vaccinationCursor:vaccinations.cursor,prepaidCursor:prepaid.cursor,birthdayCursor:birthdays.cursor,customRuleCursor:customRules.cursor,conversationCursor:conversations.cursor},{headers:{'Cache-Control':'no-store'}});
+  if(Date.now()>=nextClockScan){
+   nextClockScan=Date.now()+60000;
+   try{await sweepClocks()}catch{console.warn('Automatic clock-out check deferred until next minute.')}
+  }
+  // Keep one failed scan from discarding six successful page cursors.
+  const failures:Record<string,string>={};
+  async function page(key:string,done:boolean,run:()=>Promise<{cursor:unknown}>){
+   if(done)return null;
+   try{return (await run()).cursor}
+   catch(error){
+    const code=(error as {code?:unknown}|null)?.code;
+    failures[key]=typeof code==='string'&&/^P[0-9]{4}$/.test(code)?code:'failed';
+    return null;
+   }
+  }
+  const [message,waitlist,vaccination,prepaid,birthday,customRule,conversation]=await Promise.all([
+   page('cursor',body.messageDone,()=>runAppointmentMessages(cursor||null)),
+   page('waitlistCursor',body.waitlistDone,()=>runWaitlistMatches(waitlistCursor||null)),
+   page('vaccinationCursor',body.vaccinationDone,()=>runVaccinationReminders(vaccinationCursor||null)),
+   page('prepaidCursor',body.prepaidDone,()=>runPrepaidReminders(prepaidCursor||null)),
+   page('birthdayCursor',body.birthdayDone,()=>runBirthdayMessages(birthdayCursor||null)),
+   page('customRuleCursor',body.customRuleDone,()=>runCustomStaffRules(customRuleCursor||null)),
+   page('conversationCursor',body.conversationDone,()=>runConversationTenant(db,conversationCursor||null))
+  ]);
+  return NextResponse.json({cursor:message,waitlistCursor:waitlist,vaccinationCursor:vaccination,prepaidCursor:prepaid,birthdayCursor:birthday,customRuleCursor:customRule,conversationCursor:conversation,failures},{headers:{'Cache-Control':'no-store'}});
  }catch{return NextResponse.json({error:'Appointment scheduler check failed.'},{status:503});}
 }

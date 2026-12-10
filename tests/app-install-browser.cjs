@@ -52,6 +52,10 @@ async function main(){
  assert.equal(await evaluate(`(()=>{window.__promptCalls=0;const event=new Event('beforeinstallprompt',{cancelable:true});event.prompt=async()=>{window.__promptCalls++};event.userChoice=Promise.resolve({outcome:'dismissed'});window.dispatchEvent(event);return event.defaultPrevented})()`),true);
  await evaluate('window.__releaseSetup()');await wait(`!!(${installButton})`);
  await clickInstall();await wait('window.__promptCalls===1');
+ await wait(`Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='Install help')`);
+ await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Install help').click()`);
+ await wait('document.querySelector("#gp-install-title").closest("dialog").open');
+ await evaluate(`document.querySelector('[aria-label="Dismiss install instructions"]').click()`);
  // Test an eligible browser that provides a direct install API before a prompt event.
  await evaluate("Object.defineProperty(navigator,'install',{configurable:true,value:async()=>{window.__directCalls=(window.__directCalls||0)+1}})");
  await clickInstall();await wait('window.__directCalls===1');

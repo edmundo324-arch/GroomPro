@@ -1,6 +1,6 @@
 import type {PrismaClient} from '@prisma/client';
 import {employeeLocationContext} from '../src/lib/employee-shift-location';
-import {localToInstant} from '../src/lib/operating-hours';
+import {localToInstant,zonedParts} from '../src/lib/operating-hours';
 import {emptyClock,type ClockShift,type ClockState} from '../src/lib/time-clock';
 
 const first='2026-09-16', last='2026-12-08', marker='REPORT_SAMPLE_CLOCK_20261209_V1';
@@ -51,7 +51,13 @@ export async function seedScheduledTimecards(db:PrismaClient,tenantId:string){
  return db.$transaction(async tx=>{
   await tx.$queryRaw`SELECT id FROM Tenant WHERE id=${tenantId} FOR UPDATE`;
   const setting=(settingKey:string)=>tx.tenantSetting.findUnique({where:{tenantId_settingKey:{tenantId,settingKey}}});
-  if(await setting(marker))return;
+  const previous=await setting(marker);
+  // Older runs marked an occupied day as success even if no test shifts were created.
+  // Retry only explicit zero-result records for this exact date range.
+  if(previous){
+   const summary=previous.value as {first?:string;last?:string;shifts?:number}|null;
+   if(summary?.first!==first||summary.last!==last||summary.shifts!==0)return;
+  }
   const locations=await employeeLocationContext(tx,tenantId);
   const employees=await tx.user.findMany({where:{tenantId,active:true},select:{id:true,locationId:true}});
   const weekly=await tx.$queryRaw<Weekly[]>`SELECT id,userId,dayOfWeek,startTime,endTime FROM EmployeeSchedule WHERE tenantId=${tenantId} AND active=1`;
@@ -74,7 +80,28 @@ export async function seedScheduledTimecards(db:PrismaClient,tenantId:string){
    totals.employees++;
    totals.shifts+=result.added.length;
   }
-  if(totals.shifts||totals.occupied)await tx.tenantSetting.create({data:{tenantId,settingKey:marker,value:totals}});
+  if(totals.shifts){
+   if(previous)await tx.tenantSetting.update({where:{tenantId_settingKey:{tenantId,settingKey:marker}},data:{value:totals}});
+   else await tx.tenantSetting.create({data:{tenantId,settingKey:marker,value:totals}});
+  }
   return totals;
  },{timeout:60000});
+}
+
+// Only the original closed sample batch may request coverage. Never change
+// recurring hours, real punches, manager corrections, days off or other shops.
+export function lateCoverage(clock:ClockState,userId:string,shop:Store,start:Date,minutes:number){
+ if(!Number.isSafeInteger(minutes)||minutes<=0||!Array.isArray(clock?.shifts)||!Number.isInteger(clock.revision))return;
+ const end=new Date(+start+minutes*60000);
+ const date=zonedParts(start,shop.timezone).date;
+ if(date<first||date>last||zonedParts(end,shop.timezone).date!==date)return;
+ const shift=clock.shifts.find(s=>s.reportTest&&!s.testCorrected&&s.locationId===shop.id&&
+  s.id.startsWith('report-'+userId+'-'+date+'-')&&s.end&&Date.parse(s.start)<=+start&&Date.parse(s.testScheduledEnd||s.end)>+start);
+ if(!shift?.end)return;
+ const scheduledEnd=shift.testScheduledEnd||shift.end;
+ if(Date.parse(scheduledEnd)>=+end||clock.shifts.some(s=>s!==shift&&Date.parse(s.start)<+end&&(!s.end||Date.parse(s.end)>+start)))return;
+ const until=new Date(Math.max(Date.parse(shift.end),+end)).toISOString();
+ const extraMinutes=(Date.parse(until)-Date.parse(shift.end))/60000;
+ const value=extraMinutes?{...clock,revision:clock.revision+1,shifts:clock.shifts.map(s=>s===shift?{...s,testScheduledEnd:scheduledEnd,end:until}:s)}:clock;
+ return {value,extraMinutes,scheduledEnd,until};
 }

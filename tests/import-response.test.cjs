@@ -10,3 +10,8 @@ test('import response retains application errors and staged datasets',async()=>{
  await assert.rejects(readImportResponse(Response.json({error:'Configure the import encryption key.'},{status:400})),/encryption key/);
  assert.deepEqual(await readImportResponse(Response.json({id:'staged',datasets:[]})),{id:'staged',datasets:[]});
 });
+
+require('node:test')('import progress, record counts and mapping arrows display readable punctuation',()=>{
+ const source=require('node:fs').readFileSync('src/components/customer-import.tsx','utf8');
+ require('node:assert/strict').doesNotMatch(source,/\u00e2[\u20ac\u2020]|\u00c2\u00b7/);
+});

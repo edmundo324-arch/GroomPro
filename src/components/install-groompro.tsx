@@ -5,6 +5,7 @@ import {createPortal} from 'react-dom';
 import {installChanged,takeInstallPrompt} from '../lib/app-install';
 export function InstallGroomPro(){
  const [promptReady,setPromptReady]=useState(false);
+ const [attempted,setAttempted]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null);
  const[installed,setInstalled]=useState(false),[help,setHelp]=useState(false),[busy,setBusy]=useState(false),[directLink,setDirectLink]=useState('');
  useEffect(()=>{if(help)dialog.current?.showModal();else dialog.current?.close()},[help]);
@@ -21,6 +22,7 @@ export function InstallGroomPro(){
  },[]);
  async function install(){
   if(busy)return;
+  setAttempted(true);
   const browser=navigator as Navigator & {install?:()=>Promise<unknown>};
   const prompt=takeInstallPrompt();
   if(!prompt && directLink){window.open(directLink,'_blank','noopener');return}
@@ -34,7 +36,7 @@ export function InstallGroomPro(){
   }finally{setBusy(false)}
  }
  if(installed)return <span className="gp-installed-label">App installed</span>;
- return <><button type="button" className="gp-btn" disabled={busy} onClick={install}>Install Poodle Me In</button>{help&&createPortal(<dialog ref={dialog} aria-labelledby="gp-install-title" className="gp-install-dialog gp-package-removal-dialog" onCancel={()=>setHelp(false)}>
+ return <><button type="button" className="gp-btn" disabled={busy} onClick={install}>Install Poodle Me In</button>{attempted&&!busy&&!help&&<button type="button" className="gp-btn" onClick={()=>setHelp(true)}>Install help</button>}{help&&createPortal(<dialog ref={dialog} aria-labelledby="gp-install-title" className="gp-install-dialog gp-package-removal-dialog" onCancel={()=>setHelp(false)}>
   <h2 id="gp-install-title">Install Poodle Me In</h2>
   {promptReady&&<button type="button" className="gp-btn" onClick={install}>Install now</button>}
   {directLink&&<p>Open Poodle Me In in its own browser tab first. <a className="gp-btn" href={directLink} target="_blank" rel="noopener">Open Poodle Me In Directly</a></p>}

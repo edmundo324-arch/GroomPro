@@ -108,6 +108,7 @@ export async function POST(r:NextRequest){
      await tx.$queryRaw`SELECT id FROM Ticket WHERE id=${String(b.ticketId||'')} AND tenantId=${tenantId} AND customerId=${profile.id} FOR UPDATE`;
      const ticket=await tx.ticket.findFirst({where:{tenantId,id:String(b.ticketId||''),customerId:profile.id,status:{in:['OPEN','CONFIRMED']},checkedInAt:null}});
      if(!ticket)throw Error('Appointment unavailable.');
+     if(ticket.scheduledStart&&ticket.scheduledStart.getTime()<=Date.now())throw Object.assign(new Error('This appointment has already started. Please contact the shop for help.'),{name:'PortalError'});
      const settingKey='PORTAL_CHANGE:'+ticket.id,where={tenantId_settingKey:{tenantId,settingKey}};
      const old=await tx.tenantSetting.findUnique({where});
      if((old?.value as any)?.state==='PENDING')return;

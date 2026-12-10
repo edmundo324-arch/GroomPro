@@ -1,5 +1,6 @@
 "use client";
 // DEVICE SYNCHRONIZATION STARTS HERE
+import {mergeTicketRows} from './live-ticket-rows';
 import {downloadReportHistory,type ReportHistory} from './offline-report-history';
 import {offlineReport,offlineShopComparison} from './offline-report';
 import { tipTeam,dogTipTeams } from './ticket-tips';
@@ -13,6 +14,7 @@ export async function activateLocalEmployee(grant:ShiftGrant){
   const scope={tenantId:grant.tenantId,locationId:grant.locationId,employeeId:grant.employeeId};
   if(!await deviceSnapshotTime(scope))throw Error('Prepare this employee on this device online first.');
   identityRevision++;
+  preparingScope = '';
   await deviceUpdate<ActiveDevice>(activeKey,()=>({scope,validUntil:Date.now()+grant.idleMinutes*60000}));
   localAccessBlocked=false;
 }
@@ -55,9 +57,9 @@ async function activeDevice(): Promise<ActiveDevice | undefined> {
   } catch { /* Storage may be unavailable in a private window. */ }
 }
 
-export async function offlineStatus() {
+export async function offlineStatus(expected?: OfflineScope) {
   const active = await activeDevice();
-  if (!active) return { ready: false, pending: [], archived: [], lastSaved: 0, signInRequired: false,reportSavedAt:0 };
+  if (!active || (expected && !same(expected,active.scope))) return { ready: false, pending: [], archived: [], lastSaved: 0, signInRequired: false,reportSavedAt:0 };
   const [savedAt, queue, history] = await Promise.all([
     deviceSnapshotTime(active.scope),
     deviceRead<OfflineOutbox>(outboxKey(active.scope)),
@@ -69,6 +71,7 @@ export async function offlineStatus() {
 export async function stopOfflineAccess() {
   localAccessBlocked = true;
   identityRevision++;
+  preparingScope = '';
   await deviceUpdate<ActiveDevice>(activeKey, () => undefined).catch(() => {});
   change();
 }
@@ -160,7 +163,10 @@ export function prepareOffline(scope: OfflineScope) {
     if (savedAt !== undefined) {
       const revision = identityRevision;
       await deviceUpdate<ActiveDevice>(activeKey, current => revision === identityRevision ? ({ scope, validUntil: Date.now() + 12 * 60 * 60 * 1000 }) : current);
-      if (revision === identityRevision) localAccessBlocked = false;
+      if (revision !== identityRevision || pinLocked()) return;
+      localAccessBlocked = false;
+      // A saved copy and its pending changes are usable before report downloads finish.
+      change();
     }
     await refreshDevice(scope);
     void syncOffline();
@@ -269,10 +275,29 @@ async function saveOnDevice(active: ActiveDevice, url: URL, method: string, raw:
       if (target.entity === 'ticket' && (priorBody.draft?.draftId === target.id || route.pathname === '/api/tickets' && prior.method === 'POST' && priorBody.draftId === target.id)) return true;
       return target.id === 'offline-' + prior.id;
     });
-  if(target?.entity==='ticket'&&!record){
+  // A stale copy can predate the pet or customer opened from a live ticket.
+  // Preserve same-record ordering and let the server check the previous note.
+  if(target && !record && url.pathname==='/api/grooming-notes' && body.permanent){
     if(predecessor(data.queue)||target.id.startsWith('offline-'))
-      return json({error:'This ticket has device changes waiting to sync. Open sync status and resolve them before continuing.'},409);
+      return json({error:'This profile has changes waiting to sync. Review Offline Changes before saving these notes.'},409);
     const onlineRequest=live??missingTicketRequest;
+    if(onlineRequest)return fetch(url,onlineRequest);
+    return json({error:'These notes are unavailable offline. Reconnect and reopen the profile to save your changes.'},409);
+  }
+  if(target?.entity==='ticket'&&!record){
+    const waiting=()=>json({error:'This ticket has device changes waiting to sync. Open sync status and resolve them before continuing.'},409);
+    if(predecessor(data.queue))return waiting();
+    const onlineRequest=live??missingTicketRequest;
+    // Synced rebookings retain their device-generated ID beyond the snapshot window.
+    if(onlineRequest&&target.id.startsWith('offline-')){
+      const check=await fetch('/api/tickets/'+encodeURIComponent(target.id),{cache:'no-store'});
+      if(!check.ok|| (await check.json()).ticket?.id!==target.id)
+        return json({error:'The shop could not verify this ticket. Reopen it online before making changes.'},409);
+      const current=await deviceRead<ActiveDevice>(activeKey);
+      if(!current||!same(current.scope,active.scope))return json({error:'Reopen this ticket under the original shop and employee.'},409);
+      const latest=await deviceRead<OfflineOutbox>(outboxKey(active.scope));
+      if(latest&&predecessor(latest))return waiting();
+    }
     if(onlineRequest)return fetch(url,onlineRequest);
     return json({error:'This ticket is not saved on this device. Reconnect and reopen it to continue.'},409);
   }
@@ -469,6 +494,7 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
     const appearance = url.pathname === '/api/workflow-settings' || url.pathname === '/api/appearance';
     const board=url.pathname==='/api/whiteboard';
     const calendar=url.pathname==='/api/calendar';
+    const ticketList=url.pathname==='/api/tickets/list';
     const appointmentHistory=url.pathname==='/api/tickets/upcoming';
     const device=appearance ? undefined : await activeDevice();
     const queue=device && await deviceRead<OfflineOutbox>(outboxKey(device.scope));
@@ -482,15 +508,30 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
     const detailId=/^\/api\/tickets\/([^/]+)$/.exec(url.pathname)?.[1];
     const ticketDetail=detailId && queue?.pending.length && device &&
       (await deviceRead<OfflineRecords>(snapshotKey(device.scope)))?.tickets.some(ticket=>ticket.id===detailId);
-    const liveTickets=board||calendar||appointmentHistory||ticketDetail;
+    const liveTickets=board||calendar||ticketList||appointmentHistory||ticketDetail;
     // Unrelated pending tickets must not hide current team-review permissions.
     // Preserve local punches until their own queue has synced.
     const liveClock=url.pathname==='/api/time-clock'&&!queue?.pending.some(c=>new URL(c.url,location.origin).pathname==='/api/time-clock');
-    if (!liveClock && !liveTickets && !onlineHistory && url.pathname!=='/api/reports' && url.pathname!=='/api/communications' && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
+    // A pending ticket does not own the customer or pet directory. Keep the
+    // projected copy for unsynced profile edits, and on connection failure.
+    const directory=['/api/customers/search','/api/customers/list','/api/pets'].includes(url.pathname);
+    const liveDirectory=directory&&!queue?.pending.some(command=>{
+      const path=new URL(command.url,location.origin).pathname;
+      return path==='/api/customers'||path.startsWith('/api/customers/')||
+        path==='/api/pets'||path==='/api/grooming-notes';
+    });
+    // Account entries are posted online. A queued profile or ticket edit cannot
+    // represent credit already spent elsewhere. Keep localRead for outages only.
+    const liveAccount=url.pathname==='/api/customers/account';
+    // A blocked appointment must not hide newly stocked products from POS.
+    // Preserve projected services/packages while a catalog edit is pending.
+    const liveCatalog=url.pathname==='/api/catalog'&&!queue?.pending.some(command=>
+      new URL(command.url,location.origin).pathname==='/api/catalog');
+    if (!liveCatalog && !liveAccount && !liveDirectory && !liveClock && !liveTickets && !onlineHistory && url.pathname!=='/api/reports' && url.pathname!=='/api/communications' && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
       const result=await localRead();
       if(result.ok)return result;
     }
-    const response=await fetch(input,liveTickets||appearance?{...init,cache:'no-store'}:init);
+    const response=await fetch(input,liveCatalog||liveAccount||liveDirectory||liveTickets||appearance?{...init,cache:'no-store'}:init);
     if(response.status===404 && detailId && queue?.pending.some(command=>offlineRecordId(command.id)===detailId)){
       const local=await localRead();
       if(local.ok)return local;
@@ -544,14 +585,9 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
             const ids=new Set(rows.map((ticket:any)=>ticket.id));
             return json({...result,tickets:[...rows,...pending.filter(ticket=>inScope(ticket)&&!ids.has(ticket.id))]});
           }
-          if(calendar){
+          if(calendar||ticketList){
             const localRows=offlineReadRecords(state.snapshot,url).tickets as any[];
-            const inRange=new Set(localRows.map(t=>t.id));
-            const existing=new Set(result.tickets.map((t:any)=>t.id));
-            const moved=(t:any)=>{const base=bases.get(t.id);return !base || base.scheduledStart!==t.scheduledStart || JSON.stringify(base.lineStarts)!==JSON.stringify(t.lineStarts)};
-            const movedIds=new Set(pending.filter(moved).map(t=>t.id));
-            result.tickets=result.tickets.filter((t:any)=>!movedIds.has(t.id)||inRange.has(t.id)).map(merge)
-              .concat(localRows.filter(t=>movedIds.has(t.id)&&!existing.has(t.id)));
+            result.tickets=mergeTicketRows(result.tickets,localRows,pending,bases,merge);
             return json(result);
           }
           if(board)return json({...result,tickets:result.tickets.map(merge)});

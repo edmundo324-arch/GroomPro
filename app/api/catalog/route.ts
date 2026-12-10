@@ -11,7 +11,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {randomUUID} from "node:crypto";
 import {db} from "@/src/lib/db";
 import {getActiveEmployeeSession} from "@/src/lib/employee-session";
-import {catalogInput} from "@/src/lib/catalog-input";
+import {catalogInput,serviceTaxChange} from "@/src/lib/catalog-input";
 const tenant=(r:NextRequest)=>r.headers.get("x-tenant-id")||r.cookies.get("groompro_tenant")?.value||process.env.GROOMPRO_DEV_TENANT_ID||"";
 import {membershipGroup} from '@/src/lib/vip-activation-payout';
 const prefix="VIP_PLAN:";
@@ -34,6 +34,7 @@ async function save(r:NextRequest){
  if(!['PLATFORM_OWNER','DEVELOPER','ADMIN','MANAGER'].includes(session.user.role))return NextResponse.json({error:"An administrator or manager must sign in to edit the catalog."},{status:403});
  try{
  const body=await r.json(),data=catalogInput(body),id=r.method==="PATCH"?String(body.id||""):(offlineCreateId()||randomUUID());
+ if(data.serviceTaxable!==undefined&&!['PLATFORM_OWNER','DEVELOPER','ADMIN'].includes(session.user.role))return NextResponse.json({error:"Ask a shop administrator to change service tax settings."},{status:403});
  const applyTo=catalogSyncScope(body.applyTo);
  const vip=vipSyncChoices(body),updateMembers=vip.updateVipBenefits||vip.updateVipPrice;
  if(updateMembers&&(r.method!=='PATCH'||data.kind!=='plans'))throw Error('Choose an existing VIP plan before updating current members.');
@@ -54,7 +55,7 @@ async function save(r:NextRequest){
  if(r.method==="PATCH"&&!await tx.service.findFirst({where:{id,tenantId}}))throw new Error("Item not found.");
  if(data.code&&await tx.service.findFirst({where:{tenantId,code:data.code,id:{not:id}}}))throw Error("Service ID is already used.");
  const recordOffer=serviceIsCurrentOffer(previous)||data.active&&(data.promotingServices??serviceIsPromoting(previous));
- const values={...common,...(recordOffer||data.promotingServices!==undefined||data.offerTodayLabel!==undefined?{customFields:servicePromotionFields(previous?.customFields,data.promotingServices,data.offerTodayLabel,recordOffer)}:{}),...(data.workflowRole!==undefined?{workflowRole:data.workflowRole as any}:{}),...(data.favorite!==undefined?{favorite:data.favorite}:{}),priceCents:data.priceCents,category:data.category,durationMin:data.durationMin,...(data.code!==undefined?{code:data.code}:{}),...(data.commissionExemptRoles!==undefined?{commissionExemptRoles:data.commissionExemptRoles}:{})};
+ const values={...common,...serviceTaxChange(previous?.taxConfiguration,data.serviceTaxable),...(recordOffer||data.promotingServices!==undefined||data.offerTodayLabel!==undefined?{customFields:servicePromotionFields(previous?.customFields,data.promotingServices,data.offerTodayLabel,recordOffer)}:{}),...(data.workflowRole!==undefined?{workflowRole:data.workflowRole as any}:{}),...(data.favorite!==undefined?{favorite:data.favorite}:{}),priceCents:data.priceCents,category:data.category,durationMin:data.durationMin,...(data.code!==undefined?{code:data.code}:{}),...(data.commissionExemptRoles!==undefined?{commissionExemptRoles:data.commissionExemptRoles}:{})};
  return r.method==="PATCH"?tx.service.update({where:{id},data:values}):tx.service.create({data:{id,tenantId,...values}});
  }
  if(data.kind==="packages"||data.kind==="plans"){
@@ -64,7 +65,9 @@ async function save(r:NextRequest){
  if(data.kind==="products"){
  await tx.$queryRaw`SELECT id FROM Product WHERE id=${id} AND tenantId=${tenantId} FOR UPDATE`;
  const previous=await tx.product.findFirst({where:{id,tenantId}});
- if(r.method==="PATCH"&&!await tx.product.findFirst({where:{id,tenantId}}))throw new Error("Item not found.");
+ if(r.method==="PATCH"&&!previous)throw new Error("Item not found.");
+ if(r.method==="PATCH"&&body.expectedQuantity!==undefined&&previous&&body.expectedQuantity!==previous.quantity)
+   throw new Error("Stock changed while this product was open. There are now "+previous.quantity+" in stock. Refresh Products and reopen this item before saving.");
  if(data.sku&&await tx.product.findFirst({where:{tenantId,sku:data.sku,id:{not:id}}}))throw new Error("That SKU is already in use.");
  const values={...common,priceCents:data.priceCents,sku:data.sku,quantity:data.quantity,costCents:data.costCents};
  const saved=r.method==="PATCH"?await tx.product.update({where:{id},data:values}):await tx.product.create({data:{id,tenantId,...values}});
