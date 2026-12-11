@@ -17,7 +17,7 @@ test('staff can type directly and copy all six fields from a past groom in one c
  const employeeFetch=async(url,options)=>{
   if(url==='/api/workflow-settings')return Response.json({businessSettings});
   if(url.includes('kind=grooming-picks'))return Response.json({rows:require('../src/lib/grooming-picks.ts').factoryGroomingPicks});
-  if(!options)return Response.json({pets:[pet],records,customer:{},defaults:{}});
+  if(!options)return Response.json({pets:[pet],records,customer:{},defaults:{fluffy:previous}});
   writes.push(JSON.parse(options.body));return Response.json({record:{revision:writes.length}});
  };
  const deps={'../lib/grooming-visit-label':require('../src/lib/grooming-visit-label.ts'),'../lib/family-pet-order':require('../src/lib/family-pet-order.ts'),'../lib/grooming-note-defaults':require('../src/lib/grooming-note-defaults.ts'),'./family-pet-color':{PetTint:()=>null},'react':react,'react/jsx-runtime':require('react/jsx-runtime'),'./help-popup':{HelpPopup:()=>null},
@@ -27,7 +27,8 @@ test('staff can type directly and copy all six fields from a past groom in one c
   {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  const events=new EventTarget();
  new Function('require','exports','window',code)(key=>deps[key],api,events);
- function render(){cursor=0;const tree=api.GroomingNotes({customerId:'owner',ticketId:'booking'});effects.splice(0).forEach(fn=>fn());return tree}
+ let props={customerId:'owner',ticketId:'booking'};
+ function render(){cursor=0;const tree=api.GroomingNotes(props);effects.splice(0).forEach(fn=>fn());return tree}
  function nodes(tree){if(!tree?.props)return [];return [tree,...[tree.props.children].flat(Infinity).flatMap(nodes)]}
  const settle=()=>new Promise(resolve=>setImmediate(resolve));
  render();await settle();
@@ -56,4 +57,18 @@ test('staff can type directly and copy all six fields from a past groom in one c
  assert.equal(writes.at(-1).instructions.body,'#5 Body\n#1GC Body');
  assert.equal(writes.at(-1).instructions.ears,previous.ears);
  assert.ok(nodes(render()).some(n=>n.type==='textarea'&&n.props.value==='#5 Body\n#1GC Body'));
+ // A new sale starts with no package lines. Notes should already show the dog's booking default.
+ records.push({id:'future',ticketId:'future',appointmentAt:'2099-01-01',petId:'fluffy',instructions:today});
+ const drafts=[];
+ props={customerId:'owner',ticketId:'',petIds:[],onDraftChange:v=>drafts.push(v)};
+ state.length=0;render();await settle();
+ const fresh=nodes(render());
+ const copyButtons=fresh.filter(n=>n.props.title?.includes('current appointment'));
+ assert.ok(copyButtons.length>0);
+ assert.ok(!copyButtons.some(n=>JSON.stringify(n.props.children).includes('2099')));
+ assert.ok(copyButtons.every(n=>!n.props.disabled));
+ fresh.find(n=>n.props.children==='View / Edit').props.onClick();
+ assert.ok(nodes(render()).some(n=>n.type==='textarea'&&n.props.value===previous.body));
+ copyButtons.at(-1).props.onClick();
+ assert.equal(drafts.at(-1).fluffy.sourceId,'past');
 });

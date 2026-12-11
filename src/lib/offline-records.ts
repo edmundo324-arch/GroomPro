@@ -4,7 +4,7 @@ import {expressionLine} from './board-display';
 import {boardHandoffs,boardLinesForDog,waitingLabel,boardAssignmentRoles,employeeCanHandleBoardRoles} from './whiteboard-roles';
 import {startedPackage,rememberWork,restoreWork} from './package-work';
 import {pickupContactMethods} from './pickup-call';
-import {ticketSettledCents} from './ticket-settlement';
+import {ticketSettledCents, checkoutTotals} from './ticket-settlement';
 import {changeTask} from './staff-tasks';
 import {newCustomerPhones} from './new-customer-phones';
 import {normalizePhone} from './phone-normalization';
@@ -247,8 +247,11 @@ export function projectOffline(state: OfflineRecords, command: OfflineCommand) {
     const deadline = record?.appointmentAt && notesDeadline(new Date(record.appointmentAt),
       location?.hours ? parseHours(location.hours) : defaultHours(), state.location.timezone, location?.specialHours || []);
     if (!record || record.lockedAt || deadline && +deadline <= Date.now()) throw Error('These grooming notes are locked or unavailable.');
-    const source = body.sourceId && state.notes.find(note => note.id === body.sourceId);
-    Object.assign(record, { instructions: source?.instructions || body.instructions, usual: body.usual ?? record.usual, revision: record.revision + 1 });
+    const source = body.sourceId && state.notes.find(note => note.id === body.sourceId && note.petId === record.petId);
+    if (body.sourceId && !source) throw Error('Choose a grooming record for this dog that is available on this device.');
+    const usual = body.usual ?? record.usual;
+    Object.assign(record, { instructions: source?.instructions || body.instructions, usual,
+      usualAt: usual ? (record.usualAt || now) : null, revision: record.revision + 1 });
     return { record };
   }
   const draft = path === '/api/pos-operation' ? body.draft : path === '/api/tickets' && command.method === 'POST' ? body : null;
@@ -593,9 +596,16 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
     const ticket = findRecord(state, 'ticket', ticketId || '');
     if (ticket) {
       const paidCents = ticketSettledCents(ticket);
-      const subtotalCents = ticket.lines.reduce((total: number, line: any) => total + Number(line.totalCents || 0), 0);
-      const tipCents = Number(ticket.tipCents || 0), salesTaxCents = Number(ticket.salesTaxCents || 0);
-      return { ticket, paidCents, subtotalCents, tipCents, salesTaxCents, totalCents: ticket.totalCents, dueCents: Math.max(0, ticket.totalCents - paidCents), account: customerRecord(state, ticket.customerId) };
+      const account=customerRecord(state,ticket.customerId);
+      const lines=ticket.lines.map((line:any)=>line.quantity!=null&&line.unitPriceCents!=null
+        ? {...line,discountCents:line.discountCents??0}
+        : {...line,quantity:1,unitPriceCents:line.totalCents??0,discountCents:0});
+      const balance=Math.max(0,Number(account.balanceCents||0));
+      if(balance&&!['CLOSED','CANCELLED','NO_SHOW'].includes(ticket.status)&&!lines.some((l:any)=>l.description==='Customer Account Balance')){
+        lines.push({description:'Customer Account Balance',unitPriceCents:balance,quantity:1,discountCents:0});
+      }
+      const totals=checkoutTotals(lines,Number(ticket.tipCents||0),Number(ticket.salesTaxCents||0));
+      return {ticket,...totals,paidCents,dueCents:Math.max(0,totals.totalCents-paidCents),account};
     }
   }
   if (path === '/api/customers/account') {

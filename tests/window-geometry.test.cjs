@@ -43,3 +43,12 @@ test('saved task window clears the launcher after shrinking the viewport without
  assert.deepEqual({...clearLauncher(saved,button,1600,900)},saved);
  assert.equal(saved.width,850);
 });
+
+test('tablet Notes restores inside the screen while deliberate dragging remains possible',()=>{
+ const pos={left:16,top:101,width:566,height:680};
+ assert.deepEqual(fitWindow(pos,1024,768),{...pos,top:80});
+ assert.deepEqual(loaded.exports.dragWindow(pos,1024,768),pos);
+ const editor=fs.readFileSync('src/components/floating-editor-window.tsx','utf8');
+ assert.match(editor,/dragging\?dragWindow.*:fitWindow/);
+ assert.match(editor,/fitWindow\(preferred.current\?\.restore/);
+});

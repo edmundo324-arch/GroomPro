@@ -1,5 +1,5 @@
 // TICKET CHECKOUT STARTS HERE
-import {ticketSettledCents} from '@/src/lib/ticket-settlement';
+import {ticketSettledCents, checkoutTotals as totals} from '@/src/lib/ticket-settlement';
 import {consumeReferralRewards} from '@/src/lib/referral-rewards';
 import {updateRebookingDiscounts,refreshRebookingDiscounts} from '@/src/lib/rebooking-discount-store';
 import {activatePrepaidPurchases,consumeTicketPrepaid} from '@/src/lib/prepaid-balances';
@@ -18,10 +18,6 @@ import { awardRewards, getTenantNumberSetting, settleOwedBalance } from "@/src/l
 const COOKIE = "groompro_session";
 const PAYMENT_TYPES = ["CASH", "VISA", "MASTERCARD", "AMEX", "DISCOVER", "DEBIT", "GIFT_CARD", "OTHER", "CHECK"] as const;
 function tenantFrom(r: NextRequest) { return r.headers.get("x-tenant-id") || process.env.GROOMPRO_DEV_TENANT_ID || ""; }
-function totals(lines: { quantity: number; unitPriceCents: number; discountCents: number }[], tipCents: number, salesTaxCents: number) {
-  const subtotalCents = lines.reduce((sum, l) => sum + Math.max(0, l.unitPriceCents * l.quantity - l.discountCents), 0);
-  return { subtotalCents, tipCents, salesTaxCents, totalCents: subtotalCents + tipCents + salesTaxCents };
-}
 async function ensureAccountBalanceLine(tenantId:string,ticketId:string,customerId:string){
  const rows=await db.$queryRaw<any[]>`SELECT balanceCents FROM Customer WHERE id=${customerId} AND tenantId=${tenantId} LIMIT 1`;
  const balance=Math.max(0,Number(rows[0]?.balanceCents||0));

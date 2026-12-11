@@ -1,4 +1,5 @@
 'use client';
+import {ColorSwatch} from './floating-color-picker';
 import {employeeFetch} from '../lib/employee-fetch';
 import {useEffect,useState} from 'react';
 import {boardDefaults,outcomes,outcomeLabels,quoteForDate} from '../lib/board-display';
@@ -15,12 +16,12 @@ export function BoardDisplaySettings({value=boardDefaults,onChange}:{value?:type
  const sharedColor=mixed?'#000000':value.typeColors[types[0]];
  const applyColor=(color:string)=>set({typeColors:Object.fromEntries(types.map(k=>[k,color]))});
  return <><fieldset><legend>Whiteboard rows</legend><label>Pattern <select value={value.mode} onChange={e=>set({mode:e.target.value})}><option value="alternating">Alternating colors</option><option value="solid">Single color</option></select></label>
- <label>Row color <input type="color" value={value.first} onChange={e=>set({first:e.target.value})}/></label>
- <label>Alternate color <input type="color" disabled={value.mode==='solid'} value={value.second} onChange={e=>set({second:e.target.value})}/></label>
+ <span>Row color <ColorSwatch label="Row Color" value={value.first} onChange={color=>set({first:color})}/></span>
+ <span>Alternate color <ColorSwatch label="Alternate Color" disabled={value.mode==='solid'} value={value.second} onChange={color=>set({second:color})}/></span>
  <div aria-label="Row preview">{[0,1,2].map(i=><div key={i} style={{height:16,border:'1px solid #85869b',background:i===1&&value.mode==='alternating'?value.second:value.first}}/>)}</div></fieldset>
- <fieldset><legend>Whiteboard text colors</legend><label>Scheduled time <input type="color" value={value.timeColor} onChange={e=>set({timeColor:e.target.value})}/></label>
- {Object.keys(boardDefaults.typeColors).map(k=><div key={k}><strong>{{'GR/FFT VIP':'VIP GR','FW VIP':'VIP FW','FFT VIP':'VIP FFT'}[k]||k}</strong> <label>Name, breed and grooming type <input type="color" aria-label={k+" name, breed and grooming type"} value={value.typeColors[k]} onChange={e=>set({typeColors:{...value.typeColors,[k]:e.target.value}})}/></label></div>)}
- <label>Use one color for all grooming types <input type="color" value={sharedColor} onChange={e=>applyColor(e.target.value)}/></label>
+ <fieldset><legend>Whiteboard text colors</legend><span>Scheduled time <ColorSwatch label="Scheduled Time Color" value={value.timeColor} onChange={color=>set({timeColor:color})}/></span>
+ {Object.keys(boardDefaults.typeColors).map(k=><div key={k}><strong>{{'GR/FFT VIP':'VIP GR','FW VIP':'VIP FW','FFT VIP':'VIP FFT'}[k]||k}</strong> <span>Name, breed and grooming type <ColorSwatch label={k+" name, breed and grooming type"} value={value.typeColors[k]} onChange={color=>set({typeColors:{...value.typeColors,[k]:color}})}/></span></div>)}
+ <span>Use one color for all grooming types <ColorSwatch label="Use One Color for All Grooming Types" value={sharedColor} onChange={color=>applyColor(color)}/></span>
  {mixed&&<div>Grooming types currently use different colors. <button type="button" onClick={()=>applyColor(sharedColor)}>Use black for all grooming types</button></div>}</fieldset>
  <fieldset><legend>Quote of the day</legend><label>Quote bank <select value={index} onChange={e=>setIndex(Number(e.target.value))}>{value.quotes.map((group,i)=><option key={i} value={i}>{group.category}</option>)}</select></label>
  {g&&<label>Edit or add quotes, one per line<textarea rows={7} style={{width:'100%'}} value={g.quotes.join('\n')} onChange={e=>{const lines=e.target.value.split('\n');const quotes=value.quotes.map((group,i)=>i===index?{...group,quotes:lines}:group);const bank=new Set(quotes.flatMap(group=>group.quotes));const sequence=value.sequence.map(q=>bank.has(q)?q:lines[g.quotes.indexOf(q)]||'');set({quotes,sequence})}}/></label>}

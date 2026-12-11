@@ -6,6 +6,7 @@ import {readLineStarts} from '@/src/lib/line-time-store';
 import {attendingPets} from '@/src/lib/appointment-pets';
 import {readPlannedPackages} from '@/src/lib/planned-package-store';
 import {withRequestPolicy} from '@/src/lib/request-policy';
+import {recoverPackageRoles} from '@/src/lib/recover-package-roles';
 import {identifyPackageLines} from '@/src/lib/package-identification';
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/src/lib/db";
@@ -23,6 +24,10 @@ async function handlePolicyGET(request:NextRequest,{params}:{params:Promise<{id:
   readLineStarts(db,tenantId,id),readPlannedPackages(tenantId,id)
  ]);
  ticket.lines=identifyPackageLines(ticket.lines,packages);
+ // Match Whiteboard's read-only role recovery, using the already loaded shop catalog.
+ if(!['CLOSED','CANCELLED','NO_SHOW','VOIDED'].includes(ticket.status)){
+  ticket.lines=recoverPackageRoles(ticket.lines,packages.flatMap(pkg=>pkg.items));
+ }
  const noShow=marker[0]?.noShowFeeProcessedAt!=null;
  const [[presentation],pickupCall]=await Promise.all([customerStates(tenantId,[attendingPets(ticket)]),ticket.pickupAt?db.auditEntry.findFirst({where:{tenantId,entityType:"TICKET",entityId:id,action:pickupCallAction,occurredAt:{gte:ticket.pickupAt}},orderBy:{occurredAt:"desc"},select:{occurredAt:true,details:true}}):null]);return NextResponse.json({ticket:{...presentation,promotionDisplay:promotion?.value||[],pickupCalledAt:pickupCallTime(pickupCall),customer:{...ticket.customer,pets:pets.pets.map((entry:any)=>entry.pet)},lineStarts,plannedAssignments,bookingAssetName:bookingAssets[0]?.name||null,status:noShow?"NO_SHOW":ticket.status},noShow:{isNoShow:noShow,feeCents:Number(marker[0]?.noShowFeeCents||0),processedAt:marker[0]?.noShowFeeProcessedAt||null,paymentId:marker[0]?.noShowFeePaymentId||null},account:accountRows[0]||{balanceCents:0,creditCents:0,loyaltyPoints:0},paymentMethods:methods,rewards});}
 

@@ -22,7 +22,7 @@ export async function recordAnalResult(tenantId:string,locationId:string,ticketI
   const previous=(await tx.tenantSetting.findUnique({where:{tenantId_settingKey:key}}))?.value as {result?:string,prices?:Record<string,Price>}|null;
   if(previous?.result===result&&pet.analSituation===result)return;
   const prices:Record<string,Price>={...previous?.prices};
-  if(result==='DONE_NOT_REQUESTED'&&!lines.length)await tx.ticketLine.create({data:{ticketId,petId,lineType:'SERVICE',role:'ADD_ON',sourceKey:'WHITEBOARD_ANAL_FREE',assignedUserId:userId,description:'Anal Expression',sortOrder:ticket.lines.length}});
+  if(result==='DONE_NOT_REQUESTED'&&!lines.length)await tx.ticketLine.create({data:{ticketId,petId,lineType:'SERVICE',role:'ADD_ON',sourceKey:'WHITEBOARD_ANAL_FREE',assignedUserId:null,description:'Anal Expression',sortOrder:ticket.lines.length}});
   if(result==='NOT_NEEDED')for(const line of requested){
    const {unitPriceCents,discountCents,totalCents,commissionCents}=line;
    prices[line.id]={description:line.description,unitPriceCents,discountCents,totalCents,commissionCents};

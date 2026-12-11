@@ -23,3 +23,13 @@ test('recover an all-add-on grooming package by service identity only',()=>{
  assert.deepEqual(recover(lines,catalog.slice(0,3)),lines.map(l=>l.role));
  assert.ok(lines.every(l=>l.role==='ADD_ON'));
 });
+test('legacy POS identification followed by Whiteboard recovery preserves cash amounts and original rows',()=>{
+ const {identifyPackageLines}=require('../src/lib/package-identification.ts');
+ const {recoverPackageRoles}=require('../src/lib/recover-package-roles.ts');
+ const items=['PREP','BATH','GROOM'].map((role,i)=>({role,packageId:'y',quantity:1,serviceId:'s'+i,service:{name:'service'+i}}));
+ const rows=items.map((it,i)=>({id:String(i),description:'Yorkie · '+it.service.name,serviceId:it.serviceId,role:'ADD_ON',lineType:'SERVICE',quantity:1,petId:'elvis',priceCents:3066+i}));
+ const result=recoverPackageRoles(identifyPackageLines(rows,[{id:'y',name:'Yorkie',items}]),items);
+ assert.deepEqual(result.map(l=>l.role),['PREP','BATH','GROOM']);
+ assert.deepEqual(result.map(l=>l.priceCents),rows.map(l=>l.priceCents));
+ assert.ok(rows.every(l=>l.role==='ADD_ON'&&!l.packageId));
+});

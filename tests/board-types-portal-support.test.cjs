@@ -16,7 +16,7 @@ test('all six types survive notes validation and resolve separately for booked d
  types.forEach(classification=>assert.equal(validInstructions({classification,body:'',tbf:'',ears:'',tail:'',specialNotes:''}).classification,classification));
  const ticket={id:'ticket',pets:lines.map(({petId})=>({petId})),lines};
  const db={ticket:{findMany:async()=>[ticket]},location:{findFirst:async()=>({timezone:'UTC'})},whiteboardSnapshot:{findUnique:async()=>null},tenantSetting:{findMany:async()=>[],findUnique:async()=>null},user:{findMany:async()=>[]}};
- const api=route('app/api/whiteboard/route.ts',{...common,'@/src/lib/db':{db},'@/src/lib/calendar-presentation':presentation,'@/src/lib/operating-hours':require('../src/lib/operating-hours.ts'),'@/src/lib/workflow-settings':{workflowSettings:async()=>({})},'@/src/lib/request-location':{requestLocation:async()=>'here'},'@/src/lib/groomer-assignment':{reconcileEmployeeAssignments:async()=>{}}});
+ const api=route('app/api/whiteboard/route.ts',{...common,'@/src/lib/db':{db},'@/src/lib/calendar-presentation':presentation,'@/src/lib/operating-hours':require('../src/lib/operating-hours.ts'),'@/src/lib/workflow-settings':{workflowSettings:async()=>({})},'@/src/lib/request-location':{requestLocation:async()=>'here'},'@/src/lib/groomer-assignment':{boardAvailability:async()=>new Map(),reconcileEmployeeAssignments:async()=>{}}});
  const get=async()=>(await (await api.GET({headers:{get:()=>'shop'},nextUrl:new URL('https://test/?date=2026-12-02')})).json()).tickets[0].pets.map(p=>p.serviceType);
  assert.deepEqual(await get(),stored);
  db.tenantSetting.findMany=async()=>[{settingKey:presentation.petServiceTypesKey('ticket'),value:{dog0:'FW VIP'}}];

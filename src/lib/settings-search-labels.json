@@ -399,8 +399,9 @@
       "Show helpful hints"
     ],
     "workflow/pet-colors": [
+      "Color code",
       "Family pet colors",
-      "Pet",
+      "Pet Color",
       "Preview"
     ],
     "workflow/popup": [
@@ -468,31 +469,32 @@
       "When removing one service from a package"
     ],
     "workflow/whiteboard": [
-      "Alternate color",
+      "Alternate Color",
       "Anal Gland",
       "Bather also dries the dog",
       "Bather also prepares the dog",
       "Change quote",
+      "Color code",
       "Edit or add quotes, one per line",
       "Enable Whiteboard Anal Gland workflow",
       "Front desk message",
       "Meaning",
-      "Name, breed and grooming type",
       "Pattern",
       "Quote",
       "Quote bank",
       "Quote of the day",
-      "Row color",
-      "Scheduled time",
+      "Row Color",
+      "Scheduled Time Color",
       "Short label",
       "Show in Ready for Pick-Up",
       "Show waiting status",
       "Start rotation on",
-      "Use one color for all grooming types",
+      "Use One Color for All Grooming Types",
       "Whiteboard handoffs",
       "Whiteboard rows",
       "Whiteboard text colors",
-      "Whiteboard · Bath team"
+      "Whiteboard · Bath team",
+      "name, breed and grooming type"
     ]
   },
   "sections": {

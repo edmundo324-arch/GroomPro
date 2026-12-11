@@ -444,7 +444,10 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
   }
   if (!read) return fetch(input, init);
   const onlineHistory=url.pathname==='/api/tickets/confirmation-request';
+  // A transfer must refer to a saved recipient, even with unposted profile edits.
+  const giftRecipient=url.pathname==='/api/customers/search' && url.searchParams.get('purpose')==='prepaid-gift';
   async function localRead() {
+    if(giftRecipient)return json({error:'Reconnect to find the family before transferring prepaid visits.'},503);
     if(url.pathname==='/api/workflow-settings'&&url.searchParams.has('verifySave'))return json({error:'Reconnect to verify your saved settings.'},503);
     if(onlineHistory)return json({error:'Reconnect to check this appointment’s confirmation history.'},503);
     const device = active || await activeDevice();
@@ -511,27 +514,85 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
     const liveTickets=board||calendar||ticketList||appointmentHistory||ticketDetail;
     // Unrelated pending tickets must not hide current team-review permissions.
     // Preserve local punches until their own queue has synced.
+    // The task panel and overdue badge share this read. A queue entry for
+    // another module cannot override current assignments or team permissions.
+    const liveTasks=url.pathname==='/api/staff-tasks'&&!queue?.pending.some(command=>
+      new URL(command.url,location.origin).pathname==='/api/staff-tasks');
     const liveClock=url.pathname==='/api/time-clock'&&!queue?.pending.some(c=>new URL(c.url,location.origin).pathname==='/api/time-clock');
     // A pending ticket does not own the customer or pet directory. Keep the
     // projected copy for unsynced profile edits, and on connection failure.
     const directory=['/api/customers/search','/api/customers/list','/api/pets'].includes(url.pathname);
-    const liveDirectory=directory&&!queue?.pending.some(command=>{
+    const messageRecipients=url.pathname==='/api/customers/list' && url.searchParams.get('purpose')==='messaging';
+
+    const overlayDirectory=directory&&!giftRecipient&&!messageRecipients&&queue?.pending.some(command=>{
       const path=new URL(command.url,location.origin).pathname;
-      return path==='/api/customers'||path.startsWith('/api/customers/')||
-        path==='/api/pets'||path==='/api/grooming-notes';
+      return path==='/api/customers'||path.startsWith('/api/customers/')||path==='/api/pets';
     });
     // Account entries are posted online. A queued profile or ticket edit cannot
     // represent credit already spent elsewhere. Keep localRead for outages only.
+    const liveCheckout=url.pathname==='/api/tickets/checkout'&&!queue?.pending.some(command=>{
+      const id=url.searchParams.get('ticketId');
+      try{return !id||offlineRecordId(command.id)===id||JSON.parse(command.body).ticketId===id||new URL(command.url,location.origin).pathname==='/api/tickets/'+id}catch{return true}
+    });
     const liveAccount=url.pathname==='/api/customers/account';
+    // A saved copy can predate the booked pets. Keep the projection when
+    // note, family or current visit edits still need to be posted.
+    const liveNotes=url.pathname==='/api/grooming-notes'&&!queue?.pending.some(command=>{
+      const path=new URL(command.url,location.origin).pathname;
+      if(path==='/api/grooming-notes'||path==='/api/pets'||path==='/api/customers'||path==='/api/customers/'+url.searchParams.get('customerId'))return true;
+      const visit=url.searchParams.get('ticketId');
+      if(!visit)return false;
+      try{return offlineRecordId(command.id)===visit||JSON.parse(command.body).ticketId===visit}catch{return true}
+    });
     // A blocked appointment must not hide newly stocked products from POS.
     // Preserve projected services/packages while a catalog edit is pending.
     const liveCatalog=url.pathname==='/api/catalog'&&!queue?.pending.some(command=>
       new URL(command.url,location.origin).pathname==='/api/catalog');
-    if (!liveCatalog && !liveAccount && !liveDirectory && !liveClock && !liveTickets && !onlineHistory && url.pathname!=='/api/reports' && url.pathname!=='/api/communications' && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
+    const scheduleSources = ['/api/employee-schedules', '/api/schedule-overrides', '/api/booking-assets/schedules', '/api/employees'];
+    const liveSchedule = (url.pathname === '/api/employee-schedules' || url.pathname === '/api/schedule-overrides') &&
+      !queue?.pending.some(command => scheduleSources.includes(new URL(command.url, location.origin).pathname));
+    if (!liveSchedule && !liveTasks && !liveCheckout && !liveNotes && !liveCatalog && !liveAccount && !directory && !liveClock && !liveTickets && !onlineHistory && url.pathname!=='/api/reports' && url.pathname!=='/api/communications' && url.pathname!=='/api/tickets/tips' && !url.pathname.startsWith('/api/employee/') && queue?.pending.length) {
       const result=await localRead();
       if(result.ok)return result;
     }
-    const response=await fetch(input,liveCatalog||liveAccount||liveDirectory||liveTickets||appearance?{...init,cache:'no-store'}:init);
+    const response=await fetch(input,liveSchedule||liveTasks||liveCheckout||liveNotes||liveCatalog||liveAccount||directory||liveTickets||appearance?{...init,cache:'no-store'}:init);
+    // Only replace matches belonging to pending profiles. A device snapshot
+    // can predate every other family that currently matches this search.
+    if(response.ok && overlayDirectory && device && queue){
+      const result=await response.clone().json();
+      const key=url.pathname==='/api/pets'?'pets':'customers';
+      if(!Array.isArray(result[key]))return response;
+      const state=await projected(device,true);
+      if(!state||revision!==identityRevision||!same(state.snapshot.scope,device.scope))return response;
+      const customers=new Set<string>(),pets=new Set<string>();
+      for(const command of [...queue.pending,...peerEdits(device.scope)]){
+        const path=new URL(command.url,location.origin);
+        if(path.pathname==='/api/grooming-notes')continue;
+        try{
+          const body=JSON.parse(command.body);
+          const action=offlineAction(path,command.method,body);
+          if(action?.create==='customer')customers.add(offlineRecordId(command.id));
+          if(action?.target?.entity==='customer')customers.add(action.target.id);
+          if(action?.create==='pet')pets.add(offlineRecordId(command.id));
+          if(action?.target?.entity==='pet')pets.add(action.target.id);
+        }catch{/* Malformed edits stay in review. */}
+      }
+      const editedOwners=new Set(customers);
+      for(const family of state.snapshot.customers){
+        if(family.pets.some((pet:any)=>pets.has(pet.id)))customers.add(family.id);
+      }
+      const query=new URL(url.href);
+      query.searchParams.set('limit','all');
+      let local;
+      try{local=offlineReadRecords(state.snapshot,query)?.[key]}catch{return response}
+      if(!Array.isArray(local))return response;
+      const edited=(row:any)=>key==='pets'?pets.has(row.id)||editedOwners.has(row.customerId||row.customer?.id):customers.has(row.id);
+      const matches=[...local.filter(edited),...result[key].filter((row:any)=>!edited(row))];
+      if(key==='pets')matches.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+      else matches.sort((a,b)=>a.lastName.localeCompare(b.lastName)||a.firstName.localeCompare(b.firstName));
+      const limit=url.searchParams.get('limit');
+      return json({...result,[key]:limit==='all'?matches:matches.slice(0,Number(limit)||(key==='pets'?100:25))});
+    }
     if(response.status===404 && detailId && queue?.pending.some(command=>offlineRecordId(command.id)===detailId)){
       const local=await localRead();
       if(local.ok)return local;
@@ -617,7 +678,24 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
 }
 
 // A saved edit on another appointment can need staff review for hours.
-// Only new families can pass an unrelated blocked ticket. Never reorder a
+// Staff tasks have their own IDs and revisions. Only pass blocked ticket
+// edits, keeping all tasks in order and under the original signed-in employee.
+function independentTask(pending: OfflineCommand[], scope: OfflineScope) {
+  if(!pending[0]?.issue)return;
+  for(const command of pending){
+    if(!same(scope,command))return;
+    const url=new URL(command.url,location.origin);
+    const body=JSON.parse(command.body||'{}');
+    if(url.pathname==='/api/staff-tasks'){
+      if(command.issue||command.follows&&pending.some(c=>c.id===command.follows))return;
+      if(command.method==='POST'&&['SAVE','COMPLETE','REOPEN'].includes(body.action)&&body.id)return command;
+      return;
+    }
+    if(!command.issue||offlineAction(url,command.method,body)?.target?.entity!=='ticket')return;
+  }
+}
+
+// Only new families can pass an unrelated blocked ticket in this path. Never reorder a
 // transfer, a payment, a message, or a change to an existing family.
 function independentFamilyChange(pending: OfflineCommand[], confirmed: OfflineOutbox['confirmed']) {
   const first = pending[0];
@@ -687,7 +765,7 @@ export function syncOffline() {
         const queue = await deviceRead<OfflineOutbox>(key);
         const command = nextSyncCommand(queue?.pending || []) ||
           (queue && current && same(current.scope,scope) && !pinLocked()
-            ? independentFamilyChange(queue.pending, queue.confirmed) : undefined);
+            ? independentTask(queue.pending,scope) || independentFamilyChange(queue.pending, queue.confirmed) : undefined);
         if (!command) break;
         if (command.issue || (command.directUntil || 0) > Date.now()) return;
         const session = await activeDevice();

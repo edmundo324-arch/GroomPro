@@ -14,3 +14,11 @@ test('customer hints have useful guidance without staff search destinations',()=
  assert.equal(describeCustomerField(field('Staff discount percent')),null);
  assert.equal(describeCustomerField(field('Reminder 2','Choose when this reminder should arrive.')).help,'Choose when this reminder should arrive.');
 });
+
+test('customer historical notes reuse the field guide explanation for unmatched imports',()=>{
+ const {fieldHint}=require('../src/lib/field-guide.ts');
+ const {customerDetailFields}=require('../src/lib/customer-details.ts');
+ const hint=fieldHint(customerDetailFields.historyNotes,{pet:false});
+ assert.match(hint.path,/Additional notes/);
+ assert.match(hint.help,/imported.*could not match/i);
+});

@@ -1,7 +1,8 @@
+import {intervalsOverlap} from './calendar-interaction';
 import {enforceTicketArrivalLimit,readTicketArrivalReservations} from './employee-arrival-validation';
 import {employeeLocationContext} from './employee-shift-location';
 import {schedulingException} from './scheduling-warning';
-import {resourceBlocked} from './calendar-blocks';
+import {calendarBlocks,resourceBlocked} from './calendar-blocks';
 import {db} from './db';
 import {zonedParts} from './operating-hours';
 
@@ -52,6 +53,24 @@ export async function reconcileEmployeeAssignments(tenantId:string,scope:{locati
  ]);
  const ids=[...new Set(tickets.flatMap(ticket=>[...candidatesFor(ticket)]))];
  if(!ids.length)return;
+ const conflicts=await unavailableByShift(tenantId,tickets,ids,ticket=>[...candidatesFor(ticket)]);
+ for(const ticket of tickets){
+  const unavailable=conflicts.get(ticket.id)??[];
+  if(!unavailable.length)continue;
+  await db.$transaction(async tx=>{
+   const legacy=ticket.assignments.find(a=>a.role==='GROOMER');
+   if(legacy&&unavailable.includes(legacy.userId)&&!ticket.assignments.some(a=>a.role==='PLANNED_GROOMER')&&!ticket.lines.some(line=>line.assignedUserId===legacy.userId)){
+    await tx.ticketAssignment.createMany({data:[{ticketId:ticket.id,userId:legacy.userId,role:'PLANNED_GROOMER'}],skipDuplicates:true});
+   }
+   const removed=await tx.ticketAssignment.deleteMany({where:{ticketId:ticket.id,role:'GROOMER',userId:{in:unavailable}}});
+   const flagged=await tx.ticketLine.updateMany({where:{ticketId:ticket.id,assignedUserId:{in:unavailable},assignmentUnavailable:false},data:{assignmentUnavailable:true}});
+   if(removed.count||flagged.count)await tx.auditEntry.create({data:{tenantId,actorType:'SYSTEM',entityType:'TICKET',entityId:ticket.id,customerId:ticket.customerId,action:'EMPLOYEE_UNAVAILABLE',summary:'Moved unavailable employee assignments to Unassigned / Other Appointments.',details:{employeeIds:unavailable,removedCalendarAssignments:removed.count,flaggedLines:flagged.count}}});
+  });
+ }
+}
+
+type ScheduledVisit={id:string;locationId:string;scheduledStart:Date|null;durationMin:number};
+async function unavailableByShift<T extends ScheduledVisit>(tenantId:string,tickets:T[],ids:string[],choices:(ticket:T)=>string[]){
  const [shiftLocations,users,shifts]=await Promise.all([
   employeeLocationContext(db,tenantId),
   db.user.findMany({where:{tenantId,active:true,id:{in:ids}},select:{id:true,locationId:true}}),
@@ -66,9 +85,10 @@ export async function reconcileEmployeeAssignments(tenantId:string,scope:{locati
  const overrides=await db.scheduleOverride.findMany({where:{tenantId,resourceKind:'employee',resourceId:{in:ids},date:{in:dates}}});
  const byDate=new Map(overrides.map(row=>[row.resourceId+':'+row.date,row]));
  const staff=new Map(users.map(user=>[user.id,user]));
+ const result=new Map<string,string[]>();
  for(const {ticket,from,to} of intervals){
   const day=new Date(from.date+'T12:00:00Z').getUTCDay();
-  const unavailable=[...candidatesFor(ticket)].filter(id=>{
+  const unavailable=choices(ticket).filter(id=>{
    const user=staff.get(id);
    if(!user||from.date!==to.date)return true;
    const override=byDate.get(id+':'+from.date);
@@ -82,15 +102,23 @@ export async function reconcileEmployeeAssignments(tenantId:string,scope:{locati
     return !shop||shop===ticket.locationId;
    });
   });
-  if(!unavailable.length)continue;
-  await db.$transaction(async tx=>{
-   const legacy=ticket.assignments.find(a=>a.role==='GROOMER');
-   if(legacy&&unavailable.includes(legacy.userId)&&!ticket.assignments.some(a=>a.role==='PLANNED_GROOMER')&&!ticket.lines.some(line=>line.assignedUserId===legacy.userId)){
-    await tx.ticketAssignment.createMany({data:[{ticketId:ticket.id,userId:legacy.userId,role:'PLANNED_GROOMER'}],skipDuplicates:true});
-   }
-   const removed=await tx.ticketAssignment.deleteMany({where:{ticketId:ticket.id,role:'GROOMER',userId:{in:unavailable}}});
-   const flagged=await tx.ticketLine.updateMany({where:{ticketId:ticket.id,assignedUserId:{in:unavailable},assignmentUnavailable:false},data:{assignmentUnavailable:true}});
-   if(removed.count||flagged.count)await tx.auditEntry.create({data:{tenantId,actorType:'SYSTEM',entityType:'TICKET',entityId:ticket.id,customerId:ticket.customerId,action:'EMPLOYEE_UNAVAILABLE',summary:'Moved unavailable employee assignments to Unassigned / Other Appointments.',details:{employeeIds:unavailable,removedCalendarAssignments:removed.count,flaggedLines:flagged.count}}});
-  });
+  result.set(ticket.id,unavailable);
  }
+ return result;
+}
+
+export async function boardAvailability(tenantId:string,locationId:string,tickets:ScheduledVisit[],ids:string[]){
+ const scheduled=tickets.filter(t=>t.scheduledStart&&t.locationId===locationId);
+ if(!scheduled.length||!ids.length)return new Map<string,string[]>();
+ const [result,blocks]=await Promise.all([
+  unavailableByShift(tenantId,scheduled,ids,()=>ids),
+  calendarBlocks(tenantId,locationId)
+ ]);
+ for(const ticket of scheduled){
+  const start=ticket.scheduledStart!,end=new Date(+start+Math.max(1,ticket.durationMin)*60000);
+  const unavailable=new Set(result.get(ticket.id));
+  for(const block of blocks)if(block.resourceKind==='employee'&&ids.includes(block.resourceId)&&intervalsOverlap(block.start,block.end,start.toISOString(),end.toISOString()))unavailable.add(block.resourceId);
+  result.set(ticket.id,[...unavailable]);
+ }
+ return result;
 }

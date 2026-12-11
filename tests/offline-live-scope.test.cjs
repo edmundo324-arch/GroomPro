@@ -37,7 +37,7 @@ for(const subject of ['ticket','PET','CUSTOMER'])for(const scenario of ['online'
  assert.deepEqual(queue.pending,[prior]);
 });
 
-for(const endpoint of ['/api/catalog','/api/catalog?offerHistory=1','/api/customers/search?q=BellaQA','/api/customers/list','/api/pets?q=BellaQA','/api/customers/account?customerId=owner'])
+for(const endpoint of ['/api/employee-schedules','/api/schedule-overrides?start=2026-12-10&end=2026-12-10','/api/staff-tasks','/api/tickets/checkout?ticketId=visit','/api/grooming-notes?customerId=family&ticketId=visit','/api/catalog','/api/catalog?offerHistory=1','/api/customers/search?q=BellaQA','/api/customers/search?q=John&purpose=prepaid-gift','/api/customers/list','/api/customers/list?purpose=messaging','/api/pets?q=BellaQA','/api/customers/account?customerId=owner'])
 test('an unrelated pending ticket does not hide current directory matches or access denial '+endpoint,async()=>{
  const scope={tenantId:'tenant',locationId:'shop',employeeId:'employee'};
  const prior={...scope,id:'prior',method:'POST',url:'/api/pos-operation',body:'{}',issue:'Employee review required'};
@@ -59,12 +59,47 @@ test('an unrelated pending ticket does not hide current directory matches or acc
  assert.equal((await (await read()).json()).source,'server');
  status=403;assert.equal((await read()).status,403);
  assert.deepEqual(queue.pending,[prior]);
- const account=endpoint.startsWith('/api/customers/account?');
- queue.pending.push({...prior,id:'related-edit',url:endpoint.startsWith('/api/catalog')?'/api/catalog':'/api/customers/owner',method:'PATCH'});
- assert.equal((await (await read()).json()).source,account?'server':'device');
+ const gift=endpoint.includes('purpose=prepaid-gift');
+ const scheduleRead=endpoint.startsWith('/api/employee-schedules')||endpoint.startsWith('/api/schedule-overrides');
+ const needsLiveRead=!endpoint.startsWith('/api/catalog')&&!scheduleRead;
+ queue.pending.push({...prior,id:'related-edit',url:scheduleRead?'/api/schedule-overrides':endpoint.startsWith('/api/catalog')?'/api/catalog':'/api/customers/owner',method:'PATCH'});
+ assert.equal((await (await read()).json()).source,needsLiveRead?'server':'device');
+ if(endpoint==='/api/pets?q=BellaQA'||endpoint==='/api/customers/search?q=BellaQA'){
+   const pets=endpoint.startsWith('/api/pets'),key=pets?'pets':'customers';
+   const row=(id,label)=>({id,firstName:label,lastName:label,name:label,customerId:id==='local'?'owner':id,pets:[],active:true});
+   Object.assign(snapshot,{scope,customers:[row('owner','BellaQA edited'),row('stale','BellaQA stale')]});
+   snapshot.customers[0].pets=[row('local','BellaQA pet')];
+   deps['./offline-records'].offlineReadRecords=()=>({[key]:pets?snapshot.customers[0].pets:snapshot.customers});
+   context.fetch=async()=>Response.json({[key]:[row('new','BellaQA online'),row(pets?'local':'owner','BellaQA old')]});
+   const merged=await (await read()).json();
+   assert.deepEqual(merged[key].map(r=>r.name).sort(),[pets?'BellaQA pet':'BellaQA edited','BellaQA online'].sort());
+   deps['./offline-records'].offlineReadRecords=()=>({source:'device'});
+ }
  queue.pending.pop();
  context.navigator.onLine=false;
- assert.equal((await (await read()).json()).source,'device');
- assert.equal(calls,account?3:2);
+ if(gift)assert.equal((await read()).status,503);
+ else assert.equal((await (await read()).json()).source,'device');
+ if(endpoint==='/api/staff-tasks'||endpoint.startsWith('/api/tickets/checkout')){
+   context.navigator.onLine=true;
+   queue.pending.push({...prior,id:'pending-local',url:endpoint==='/api/staff-tasks'?endpoint:'/api/pos-operation',body:JSON.stringify({ticketId:'visit'})});
+   assert.equal((await (await read()).json()).source,'device');
+   queue.pending.pop();
+ }
+ assert.equal(calls,needsLiveRead?3:2);
  assert.deepEqual(queue.pending,[prior]);
+});
+
+test('a blocked check-in permits independent staff tasks in order only for the same signed-in scope',()=>{
+ const scope={tenantId:'tenant',employeeId:'owner',locationId:'shop'};
+ const ctx={exports:{},require:k=>k==='./offline-actions'?require('../src/lib/offline-actions.ts'):{},window:new EventTarget(),location:{origin:'https://test.invalid'},URL,Date,Event,CustomEvent};
+ const source=fs.readFileSync('src/lib/offline-device.ts','utf8')+'\nexports.nextTask=independentTask;';
+ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,ctx);
+ const blocked={...scope,id:'conflict',issue:'review',url:'/api/pos-operation',method:'POST',body:JSON.stringify({kind:'STATUS',ticketId:'ticket',details:{status:'CHECKED_IN'}})};
+ const task={...scope,id:'task',url:'/api/staff-tasks',method:'POST',body:JSON.stringify({action:'SAVE',id:'qa'})};
+ const next=(...pending)=>ctx.exports.nextTask(pending,scope);
+ assert.equal(next(blocked,task),task);
+ for(const patch of [{issue:'review'},{employeeId:'other'},{locationId:'other'},{tenantId:'other'},{follows:'conflict'},{url:'/api/communications'},{method:'DELETE'}]){
+  assert.equal(next(blocked,{...task,...patch},{...task,id:'later'}),undefined);
+ }
+ assert.equal(next({...blocked,issue:undefined},task),undefined);
 });

@@ -45,9 +45,15 @@ function walk(node,file,route) {
     const attr = name => opening.attributes.properties.find(p => p.name?.getText() === name)?.initializer;
     let label = attr('aria-label');
     let text = ['input','select','textarea'].includes(tag) && label && ts.isStringLiteral(label) ? label.text : '';
-    if (tag === 'CampaignWording') {
+    if (tag === 'CampaignWording' || tag === 'ColorSwatch') {
       label = attr('label');
       if (label && ts.isStringLiteral(label)) text = label.text;
+      else if (tag === 'ColorSwatch' && label && ts.isJsxExpression(label)) {
+        const words=[];
+        function collect(n){if(ts.isStringLiteral(n))words.push(n.text.trim());else ts.forEachChild(n,collect)}
+        if(label.expression)collect(label.expression);
+        text=words.filter(Boolean).join(' ');
+      }
     }
     if (['label','h3','h4','legend'].includes(tag) && node.children) text = node.children.filter(ts.isJsxText).map(n=>n.text.trim()).filter(Boolean).join(' ');
     if (text.length >= 2 && text.length <= 100 && route.length) (fields[route.join('/')] ||= new Set()).add(text);

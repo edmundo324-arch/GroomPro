@@ -121,3 +121,79 @@ test('legacy saved report restricts both comparison periods after staff login',(
  s.employee.role='MANAGER';
  assert.equal(offlineReadRecords(s,url).commissions.length,2);
 });
+
+test('offline checkout recomputes stale ticket totals and respects discounts, credit and prior balance once',()=>{
+ const s=state();
+ s.customers=[{id:'family',balanceCents:0,pets:[]}];
+ const ticket={id:'visit',customerId:'family',totalCents:1809,salesTaxCents:809,lines:[{quantity:2,unitPriceCents:4900,discountCents:0,totalCents:9800}]};
+ s.tickets=[ticket];
+ const read=()=>offlineReadRecords(s,new URL('https://test/api/tickets/checkout?ticketId=visit'));
+ assert.equal(read().dueCents,10609);
+ ticket.lines[0].discountCents=500;
+ ticket.tipCents=300;ticket.accountCreditCents=400;ticket.payments=[{amount:10}];
+ s.customers[0].balanceCents=600;
+ assert.equal(read().dueCents,9609);
+ ticket.lines.push({description:'Customer Account Balance',totalCents:600});
+ assert.equal(read().dueCents,9609);
+ assert.equal(ticket.totalCents,1809);
+});
+
+test('two-dog checkout ignores stale header before and after a repeat-visit discount and package restoration',()=>{
+ const s=state();
+ s.customers=[{id:'family',balanceCents:0,pets:[]}];
+ const lines=[3066,3066,3068,0,2666,2666,2668].map((unitPriceCents,i)=>({
+   petId:i<4?'first':'second',quantity:1,unitPriceCents,discountCents:0,totalCents:unitPriceCents
+ }));
+ const ticket={id:'multi',customerId:'family',status:'CHECKED_IN',totalCents:3419,salesTaxCents:1419,lines};
+ s.tickets=[ticket];
+ const read=()=>offlineReadRecords(s,new URL('https://test/api/tickets/checkout?ticketId=multi'));
+ assert.equal(read().dueCents,18619);
+ [533,533,534].forEach((discountCents,i)=>{
+   lines[i+4].discountCents=discountCents;
+   lines[i+4].totalCents-=discountCents;
+ });
+ ticket.totalCents=3287;
+ ticket.salesTaxCents=1287;
+ assert.equal(read().subtotalCents,15600);
+ assert.equal(read().dueCents,16887);
+ ticket.lines=lines.slice(0,4);
+ ticket.salesTaxCents=759;
+ assert.equal(read().dueCents,9959);
+ ticket.lines=lines;
+ ticket.salesTaxCents=1287;
+ assert.equal(read().dueCents,16887);
+});
+
+test('offline usual haircut records the first selection time and only copies this dog’s history',()=>{
+ const s=state(),note={id:'current',petId:'a',revision:1,usual:false,usualAt:null,instructions:{body:'Short'}};
+ s.notes.push(note,{id:'other',petId:'b',instructions:{body:'Other'}},{id:'past',petId:'a',instructions:{body:'Long'}});
+ const edit=(data,offset=0)=>{const c=command('edit','/api/grooming-notes','PATCH',{id:note.id,instructions:note.instructions,...data});c.createdAt+=offset;return projectOffline(s,c)};
+ assert.throws(()=>edit({sourceId:'other'}),/this dog/);
+ assert.throws(()=>edit({sourceId:'missing'}),/this dog/);
+ assert.equal(note.revision,1);
+ edit({usual:true,sourceId:'past'});
+ assert.equal(note.instructions.body,'Long');
+ assert.equal(note.usualAt,'2026-11-18T08:00:00.000Z');
+ edit({usual:true},1000);
+ assert.equal(note.usualAt,'2026-11-18T08:00:00.000Z');
+ edit({usual:false},2000);
+ assert.equal(note.usualAt,null);
+ edit({usual:true},3000);
+ assert.equal(note.usualAt,'2026-11-18T08:00:03.000Z');
+});
+
+test('booking defaults prefer the usual haircut per dog, otherwise the last eligible visit',()=>{
+ const s=state();
+ s.customers.push({id:'owner',pets:[{id:'a'},{id:'b'}]});
+ for(const [i,status] of ['CLOSED','CLOSED','CANCELLED','NO_SHOW','CONFIRMED'].entries()){
+   const ticketId='t'+i,appointmentAt=i===4?'2099-01-01T12:00:00Z':'2020-01-0'+(i+1)+'T12:00:00Z';
+   s.tickets.push({id:ticketId,status,customerId:'owner',scheduledStart:appointmentAt});
+   for(const petId of ['a','b'])s.notes.push({id:petId+i,ticketId,appointmentAt,customerId:'owner',petId,
+     instructions:{body:petId+i},usual:i>=2||(petId==='a'&&i===0),usualAt:appointmentAt});
+ }
+ const defaults=offlineReadRecords(s,new URL('https://test/api/grooming-notes?customerId=owner')).defaults;
+ assert.equal(defaults.a.body,'a0');
+ assert.equal(defaults.b.body,'b1');
+ defaults.b.body='edited';
+ assert.equal(s.notes.find(n=>n.id==='b1').instructions.body,'b1');
+});

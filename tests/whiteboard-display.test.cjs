@@ -22,18 +22,22 @@ test('shop display history counts distinct viewed days across devices and reject
 });
 test('per-dog anal result changes billing once and queues only a staff notice',async()=>{
  const ticket={id:'t',pets:[{id:'p',petId:'b',pet:{name:'Bonita'}},{id:'s',petId:'x',pet:{name:'Buddy'}}],lines:[{id:'l',petId:'b',description:'Anal Expression G',unitPriceCents:2035,totalCents:2035,discountCents:0,commissionCents:0}],status:'OPEN',tipCents:0,salesTaxCents:0};
- const settings=new Map(),tx={$queryRaw:async()=>[],ticket:{findFirst:async()=>ticket,update:async({data})=>Object.assign(ticket,data)},ticketPet:{update:async({where,data})=>Object.assign(ticket.pets.find(v=>v.id===where.id),data)},ticketLine:{findMany:async()=>ticket.lines,create:async({data})=>ticket.lines.push({...data,totalCents:0}),update:async({where,data})=>Object.assign(ticket.lines.find(v=>v.id===where.id),data),aggregate:async()=>({_sum:{totalCents:ticket.lines.reduce((s,l)=>s+l.totalCents,0)}})},auditEntry:{create:async()=>{}},tenantSetting:{findUnique:async({where})=>settings.get(where.tenantId_settingKey.settingKey),upsert:async({create})=>settings.set(create.settingKey,create)}};
+ const audit=[],settings=new Map(),tx={$queryRaw:async()=>[],ticket:{findFirst:async()=>ticket,update:async({data})=>Object.assign(ticket,data)},ticketPet:{update:async({where,data})=>Object.assign(ticket.pets.find(v=>v.id===where.id),data)},ticketLine:{findMany:async()=>ticket.lines,create:async({data})=>ticket.lines.push({...data,totalCents:0}),update:async({where,data})=>Object.assign(ticket.lines.find(v=>v.id===where.id),data),aggregate:async()=>({_sum:{totalCents:ticket.lines.reduce((s,l)=>s+l.totalCents,0)}})},auditEntry:{create:async({data})=>audit.push(data)},tenantSetting:{findUnique:async({where})=>settings.get(where.tenantId_settingKey.settingKey),upsert:async({create})=>settings.set(create.settingKey,create)}};
  const {recordAnalResult}=compile('src/lib/board-anal.ts',{'./dog-ticket-summary':require('../src/lib/dog-ticket-summary.ts'),'./pricing':{},'./db':{db:{$transaction:fn=>fn(tx)}},'./workflow-settings':{workflowSettings:async()=>({boardDisplay:boardDefaults,posLayout:{automaticNewTicketTax:true,taxRatePct:8.25}})},'./board-display':{expressionLine,outcomes:Object.keys(boardDefaults.notices)}});
  const mark=(dog,result)=>recordAnalResult('shop','loc','t',dog,'staff',result);
  ticket.lines.push({id:'exempt',description:'Exempt service',totalCents:10000,service:{taxConfiguration:{taxable:false}}});
  await mark('b','NOT_NEEDED');assert.equal(ticket.totalCents,10000);assert.match(ticket.lines[0].description,/Not needed/);
  await mark('b','DONE_REQUESTED');assert.equal(ticket.totalCents,12203);assert.equal(ticket.salesTaxCents,168);assert.equal(ticket.lines[0].description,'Anal Expression G');
  await mark('x','DONE_NOT_REQUESTED');await mark('x','DONE_NOT_REQUESTED');assert.equal(ticket.lines.length,3);assert.equal(ticket.status,'OPEN');assert.equal(settings.get('PICKUP_ANAL:loc:t:x').value.pets,'Buddy');
+ assert.equal(ticket.lines[2].assignedUserId,null);
+ assert.equal(audit.at(-1).actorUserId,'staff');
+ assert.equal(audit.at(-1).details.petId,'x');
+ assert.equal(audit.length,3);
 });
 
 test('mixed ink can be set to black, customized, and reopened without changing time or rows',()=>{
  const {BoardDisplaySettings}=compile('src/components/board-display-settings.tsx',{
-  '../lib/employee-fetch':{},'../lib/board-display':require('../src/lib/board-display.ts'),
+  './floating-color-picker':{ColorSwatch:'color-swatch'},'../lib/employee-fetch':{},'../lib/board-display':require('../src/lib/board-display.ts'),
   react:{useState:v=>[v,()=>{}],useEffect:()=>{}}
  });
  let value=boardDefaults;
@@ -51,8 +55,8 @@ test('mixed ink can be set to black, customized, and reopened without changing t
  black(controls()).onClick();
  assert.deepEqual(Object.values(value.typeColors),Array(6).fill('#000000'));
  assert.equal(black(controls()),undefined);
- const shared=()=>controls().filter(p=>p.type==='color').at(-1);
- shared().onChange({target:{value:'#135741'}});
+ const shared=()=>controls().find(p=>p.label==='Use One Color for All Grooming Types');
+ shared().onChange('#135741');
  assert.equal(shared().value,'#135741');
  assert.deepEqual(Object.values(value.typeColors),Array(6).fill('#135741'));
  assert.deepEqual({...value,typeColors:boardDefaults.typeColors},boardDefaults);
