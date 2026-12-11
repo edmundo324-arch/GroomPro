@@ -10,7 +10,7 @@ export function usePinSignIn(open:boolean,onSignedIn:(result:any)=>void, options
  useEffect(()=>{if(open){setPin('');setError('');setNotice('');attempted.current=''}},[open]);
  async function submit(automatic=false){
   const value=current.current;if(inFlight.current)return;
-  if(!/^\d{3,10}$/.test(value)){if(!automatic)setError('Enter your 3 to 10 digit PIN.');return}
+  if(!/^[A-Za-z0-9]{3,10}$/.test(value)){if(!automatic)setError('Enter your 3 to 10 character PIN.');return}
   if(automatic&&attempted.current===value)return;attempted.current=value;
   inFlight.current=true;setBusy(true);setNotice('');if(!automatic)setError('');
   try{

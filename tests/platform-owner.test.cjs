@@ -92,7 +92,7 @@ test('opening a pilot requires a current platform session and the linked access 
 test('a business owner needs a name and PIN and is scoped to the business and first location',async()=>{
  const {businessOwnerInput,businessOwnerKey,saveBusinessOwner}=require('../src/lib/platform-business.ts');
  assert.throws(()=>businessOwnerInput({pin:'123456'}),/first and last name/);
- assert.throws(()=>businessOwnerInput({firstName:'Taylor',lastName:'Reed',pin:'123'}),/6–10 digit PIN/);
+ assert.throws(()=>businessOwnerInput({firstName:'Taylor',lastName:'Reed',pin:'123'}),/6–10 character PIN/);
  const owner=businessOwnerInput({firstName:' Taylor ',lastName:' Reed ',pin:'123456',email:' Owner@example.invalid ',role:'PLATFORM_OWNER'});
  let user,setting;
  const tx={$queryRaw:async()=>[],user:{findMany:async()=>[],create:async({data})=>{user=data;return {id:'new-owner'}}},

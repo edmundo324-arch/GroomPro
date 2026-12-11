@@ -14,7 +14,7 @@ export async function hashPin(pin: string): Promise<string> {
 export function hasUsablePinHash(value:unknown):value is string { return typeof value==='string' && /^[a-f0-9]{32}:[a-f0-9]{128}$/i.test(value); }
 
 export async function verifyPin(pin: string, storedHash: string): Promise<boolean> {
-  if (!/^\d{3,10}$/.test(pin)||!hasUsablePinHash(storedHash)) return false;
+  if (!/^[A-Za-z0-9]{3,10}$/.test(pin)||!hasUsablePinHash(storedHash)) return false;
   const [salt, stored] = storedHash.split(":");
   if (!salt || !stored) return false;
   const expected = Buffer.from(stored, "hex");
@@ -23,8 +23,8 @@ export async function verifyPin(pin: string, storedHash: string): Promise<boolea
 }
 
 function validatePin(pin: string) {
-  if (!/^\d{3,10}$/.test(pin)) {
-    throw new Error("Employee PIN must contain 3 to 10 digits.");
+  if (!/^[A-Za-z0-9]{3,10}$/.test(pin)) {
+    throw new Error("Employee PIN must contain 3 to 10 letters or numbers.");
   }
 }
 
@@ -37,15 +37,15 @@ export async function hashPinPrefixes(pin: string): Promise<string[]> {
 }
 
 export async function pinAssignmentError(pin: string, users: {pinHash: string; pinPrefixHashes: unknown}[]): Promise<string | null> {
-  if (!/^\d{6,10}$/.test(pin)) return 'PIN needs attention. Enter 6 to 10 digits.';
+  if (!/^[A-Za-z0-9]{6,10}$/.test(pin)) return 'PIN needs attention. Enter 6 to 10 letters or numbers.';
   const prefix = pin.slice(0, 6);
   for (const user of users) {
     if (!hasUsablePinHash(user.pinHash)) continue;
     const prefixes = Array.isArray(user.pinPrefixHashes) ? user.pinPrefixHashes : [];
     for (const hash of [user.pinHash, ...prefixes]) {
-      if (await verifyPin(prefix, hash)) return 'PIN needs attention. Choose a different first six digits.';
+      if (await verifyPin(prefix, hash)) return 'PIN needs attention. Choose a different first six characters.';
     }
-    if (pin !== prefix && await verifyPin(pin, user.pinHash)) return 'PIN needs attention. Choose a different first six digits.';
+    if (pin !== prefix && await verifyPin(pin, user.pinHash)) return 'PIN needs attention. Choose a different first six characters.';
   }
   return null;
 }

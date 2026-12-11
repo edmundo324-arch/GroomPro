@@ -1,8 +1,9 @@
 "use client";
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState} from 'react';
 import {businessId} from '../lib/business-context';
 import {returnToGroomPro} from '../lib/return-to-groompro';
 import {employeeFetch} from '../lib/employee-fetch';
+import {responseObject} from '../lib/response-object';
 import {GROOMPRO_ROLES} from '../lib/roles';
 
 type OwnerForm={firstName:string;lastName:string;pin:string;email:string};
@@ -12,16 +13,18 @@ type AccessData={tenants:Business[];currentTenantId:string;canReturnHome:boolean
 type Task='create'|'open'|'business'|'employee'|'owner';
 const blankOwner={firstName:'',lastName:'',pin:'',email:''};
 const requestHeaders={'Content-Type':'application/json'};
-const validOwner=(owner:OwnerForm)=>Boolean(owner.firstName.trim()&&owner.lastName.trim()&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner.email)&&/^\d{6,10}$/.test(owner.pin));
+const validOwner=(owner:OwnerForm)=>Boolean(owner.firstName.trim()&&owner.lastName.trim()&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner.email)&&/^[A-Za-z0-9]{6,10}$/.test(owner.pin));
 
 function BusinessOwnerFields({owner,onChange}:{owner:OwnerForm;onChange:(owner:OwnerForm)=>void}){
+ const pinHintId=useId();
+ const invalidPin=owner.pin.length>0&&!/^[A-Za-z0-9]{6,10}$/.test(owner.pin);
  return <fieldset className="gp-platform-form-fields">
   <legend>Business owner</legend>
   <label>First name<input required maxLength={100} value={owner.firstName} onChange={e=>onChange({...owner,firstName:e.target.value})}/></label>
   <label>Last name<input required maxLength={100} value={owner.lastName} onChange={e=>onChange({...owner,lastName:e.target.value})}/></label>
   <label>Owner email<input required type="email" maxLength={191} value={owner.email} onChange={e=>onChange({...owner,email:e.target.value})}/></label>
-  <label>Sign-in PIN<input required type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6,10}" maxLength={10} value={owner.pin} onChange={e=>onChange({...owner,pin:e.target.value})}/></label>
-  <small>Use 6–10 digits. The owner signs in to this business with this PIN.</small>
+  <label>Sign-in PIN<input required type="password" inputMode="text" autoCapitalize="none" spellCheck={false} autoComplete="new-password" pattern="[A-Za-z0-9]{6,10}" maxLength={10} aria-invalid={invalidPin} aria-describedby={pinHintId} value={owner.pin} onChange={e=>onChange({...owner,pin:e.target.value})}/></label>
+  <small id={pinHintId} className={invalidPin?'gp-form-error':undefined}>{invalidPin?'Enter 6–10 letters (A–Z, a–z) or numbers (0–9).':'Use 6–10 letters or numbers. PINs are case-sensitive. The owner signs in to this business with this PIN.'}</small>
  </fieldset>;
 }
 
@@ -42,7 +45,7 @@ export function PlatformAccessSettings({initiallyOpen=false}:{initiallyOpen?:boo
 
  async function read(id:string){
   const response=await employeeFetch('/api/platform-access'+(id?'?tenantId='+encodeURIComponent(id):''));
-  const data=await response.json();
+  const data=await responseObject(response,'The business list could not be loaded. Reopen Master Administration to try again.');
   if(!response.ok)throw Error(data.error);
   return {tenantId:id,data:data as AccessData};
  }
@@ -59,7 +62,7 @@ export function PlatformAccessSettings({initiallyOpen=false}:{initiallyOpen?:boo
   setBusy(true);setNotice(null);
   try{
    const response=await employeeFetch('/api/platform-access',{method:'PATCH',headers:requestHeaders,body:JSON.stringify(body)});
-   const data=await response.json();
+   const data=await responseObject(response,task==='create'?'The host did not confirm creation. Reopen Master Administration and check the business list before trying again.':'The host did not confirm this update. Reopen Master Administration to check the saved values.');
    if(!response.ok)throw Error(data.error||'Business setup could not complete.');
    await done(data);
   }catch(e){setNotice({task,text:(e as Error).message})}finally{setBusy(false)}
@@ -145,7 +148,7 @@ export function PlatformAccessSettings({initiallyOpen=false}:{initiallyOpen?:boo
      <fieldset className="gp-platform-form-fields" disabled={busy||!selected.canManageOwners&&selected.employees?.find(item=>item.id===userId)?.role==='PLATFORM_OWNER'}>
       <label>Access role<select value={role} onChange={e=>setRole(e.target.value)}>{GROOMPRO_ROLES.filter(r=>r!=='PLATFORM_OWNER'||selected.canManageOwners||role==='PLATFORM_OWNER').map(r=><option key={r} value={r}>{r==='PLATFORM_OWNER'?'Platform Owner':r==='ADMIN'?'Administrator':r.replaceAll('_',' ')}</option>)}</select></label>
       <label className="gp-platform-checkbox"><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/>Employee access enabled</label>
-      <label>New PIN (blank keeps the current PIN)<input type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={e=>setPin(e.target.value)}/></label>
+      <label>New PIN (blank keeps the current PIN)<input type="password" inputMode="text" autoCapitalize="none" spellCheck={false} autoComplete="new-password" value={pin} onChange={e=>setPin(e.target.value)}/></label>
       <label>Reason for changing employee access<input required maxLength={1000} value={employeeReason} onChange={e=>setEmployeeReason(e.target.value)}/></label>
       <button className="gp-btn" type="submit" disabled={busy||!employeeReason.trim()}>Save employee access</button>
      </fieldset>

@@ -73,7 +73,7 @@ async function signIn(request: NextRequest) {
     return id ? signedInResponse(tenantId,id,deviceId) : NextResponse.json({error:'Please verify this employee PIN online again.'},{status:403});
   }
   const pin = String(body.pin || "");
-  if (!/^\d{3,10}$/.test(pin)) return NextResponse.json({ error: "PIN must contain 3–10 digits." }, { status: 400 });
+  if (!/^[A-Za-z0-9]{3,10}$/.test(pin)) return NextResponse.json({ error: "PIN must contain 3–10 letters or numbers." }, { status: 400 });
 
   if(!await allowPinAttempt(tenantId))return NextResponse.json({error:"Too many PIN attempts. Wait a minute and try again."},{status:429});
   const users = (await db.user.findMany({ where: { tenantId, active: true }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] })).filter(candidate=>hasUsablePinHash(candidate.pinHash)&&(body.mode==='QUICK_CLOCK'||!body.platformOnly||isPlatformRole(candidate.role)));

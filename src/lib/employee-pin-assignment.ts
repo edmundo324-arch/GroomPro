@@ -2,7 +2,7 @@ import {db} from './db';
 import {hashPin,hashPinPrefixes,pinAssignmentError} from './pin';
 import {pinVaultConfigured,pinVaultKey,sealPin} from './pin-vault';
 export async function saveWithPin(tenantId:string,pin:string,id:string|undefined,data:any,client:any=db){
- if(!/^\d{6,10}$/.test(pin))throw Error("PIN needs attention. Enter 6 to 10 digits.");
+ if(!/^[A-Za-z0-9]{6,10}$/.test(pin))throw Error("PIN needs attention. Enter 6 to 10 letters or numbers.");
  const pinHash=await hashPin(pin),pinPrefixHashes=await hashPinPrefixes(pin);
  const save=async (tx:any)=>{
   await tx.$queryRaw`SELECT id FROM Tenant WHERE id = ${tenantId} FOR UPDATE`;

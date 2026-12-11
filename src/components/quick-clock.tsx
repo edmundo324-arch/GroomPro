@@ -11,7 +11,7 @@ export function QuickClock({locationId,onClose}:{locationId?:string;onClose:()=>
  const pending=useRef(false);const [warning,setWarning]=useState('');const [review,setReview]=useState(false);
  async function punch(action:'IN'|'OUT'|'BREAK_START'|'BREAK_END'){
   if(pending.current)return;
-  if(!/^\d{3,10}$/.test(pin)){setMessage('Enter your 3–10 digit employee PIN.');return;}
+  if(!/^[A-Za-z0-9]{3,10}$/.test(pin)){setMessage('Enter your 3–10 character employee PIN.');return;}
   pending.current=true;setReview(false);setWarning('');setBusy(true);setMessage('');
   try{
    const path='/api/employee/session'+(shop?'?locationId='+encodeURIComponent(shop):'');
@@ -27,7 +27,7 @@ export function QuickClock({locationId,onClose}:{locationId?:string;onClose:()=>
  return createPortal(<FloatingEditorWindow windowKey="quick-clock" title="Clock In/Out" initialSize={{width:450,height:260}} onClose={onClose} closeDisabled={busy}>
   <div style={{padding:16,color:'var(--text, #172d40)'}}>
    {shops.length>0&&<label>Shop Location <select value={shop} onChange={e=>setShop(e.target.value)}><option value="">Choose Location</option>{shops.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></label>}
-   <label>Employee PIN <input autoFocus type="password" inputMode="numeric" autoComplete="off" maxLength={10} value={pin} disabled={busy} onChange={e=>{setPin(e.target.value);setWarning('');setReview(false);setMessage('')}}/></label>
+   <label>Employee PIN <input autoFocus type="password" inputMode="text" autoCapitalize="none" spellCheck={false} autoComplete="off" maxLength={10} value={pin} disabled={busy} onChange={e=>{setPin(e.target.value);setWarning('');setReview(false);setMessage('')}}/></label>
    <div className="gp-actions gp-clock-buttons">{(['IN','BREAK_START','BREAK_END','OUT'] as const).map((action,index)=><button type="button" className="gp-btn" key={action} disabled={busy} onClick={()=>punch(action)}>{['Clock In','Start Break','End Break','Clock Out'][index]}</button>)}</div>
    <div role="status">{helpfulError(message)}</div>{warning&&<p role="alert" style={{fontWeight:700,color:'#bd001e',border:'2px solid #bd001e',padding:8}}>! {warning}</p>}{review&&<p role="alert" style={{color:'#bb001c'}}><strong>! Your punch was recorded.</strong> Please ask a manager to check this long or overnight shift in Schedule → Time clock.</p>}
   </div>

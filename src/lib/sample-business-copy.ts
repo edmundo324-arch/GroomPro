@@ -23,11 +23,12 @@ export function prepareSampleRecords(input:Tables,sourceId:string,targetId:strin
   return value;
  };
  const output:Tables={};
+ const copiedIds=new Set(ids.values());
  for(const [name,rows] of Object.entries(tables))output[name]=rows.filter(row=>!(name==='Location'&&row.id===locations[0].id)&&!(name==='User'&&isPlatformRole(row.role))).map(original=>{
   const row=remap(original);
   if(name==='User'){row.pinHash='IMPORT_DISABLED';row.pinPrefixHashes=[];if(row.email?.toLowerCase()===ownerEmail.toLowerCase())row.email=null;}
   if(['Communication','Payment','Subscription','MembershipPayment'].includes(name))row.externalId=null;
-  if(name==='AuditEntry'&&row.actorUserId&&!Array.from(ids.values()).includes(row.actorUserId))row.actorUserId=ownerId;
+  if(name==='AuditEntry'&&row.actorUserId&&!copiedIds.has(row.actorUserId))row.actorUserId=ownerId;
   return row;
  });
  return {tables:output,ids};
@@ -55,11 +56,22 @@ export async function copySampleBusiness(tx:any,sourceId:string,targetId:string,
   const fields=columns.filter(c=>c.tableName===name);
   if(!fields.length)throw Error('The database is missing '+name+'. Update the database before copying sample records.');
   if(!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)||fields.some(f=>!/^\w+$/.test(f.columnName)))throw Error('Invalid database field.');
+  let insert='',tuple='',params:any[]=[],batchRows=0,batchBytes=0;
+  async function flush(){
+   if(!batchRows)return;
+   await tx.$executeRawUnsafe(insert+Array(batchRows).fill(tuple).join(','),...params);
+   params=[];batchRows=0;batchBytes=0;
+  }
   for(const row of prepared.tables[name]){
    const used=fields.filter(f=>Object.hasOwn(row,f.columnName));
    const values=used.map(f=>{let value=row[f.columnName];if(value===null)return null;if(f.dataType==='json')return JSON.stringify(value);if(['datetime','timestamp'].includes(f.dataType)&&typeof value==='string')return new Date(value);return value;});
-   await tx.$executeRawUnsafe('INSERT INTO `'+name+'` ('+used.map(f=>'`'+f.columnName+'`').join(',')+') VALUES ('+used.map(()=>'?').join(',')+')',...values);
+   const nextInsert='INSERT INTO `'+name+'` ('+used.map(f=>'`'+f.columnName+'`').join(',')+') VALUES ';
+   const rowBytes=values.reduce((size:number,value:any)=>size+(typeof value==='string'?Buffer.byteLength(value):32),0);
+   if(insert!==nextInsert||batchRows>=100||batchBytes+rowBytes>256*1024)await flush();
+   insert=nextInsert;tuple='('+used.map(()=>'?').join(',')+')';
+   params.push(...values);batchRows++;batchBytes+=rowBytes;
   }
+  await flush();
   counts[name]=prepared.tables[name].length;pending.delete(name);
  }
  await tx.tenantSetting.create({data:{tenantId:targetId,settingKey:'SAMPLE_BUSINESS_COPY',value:{sourceId,copiedAt:new Date().toISOString(),counts,freshEmployeePinsRequired:true}}});

@@ -26,7 +26,7 @@ export function businessOwnerInput(input:unknown){
   const lastName=typeof value?.lastName==='string'?value.lastName.trim():'';
   const pin=typeof value?.pin==='string'?value.pin:'';
   if(!firstName||!lastName||firstName.length>100||lastName.length>100)throw Error('Enter the business owner’s first and last name.');
-  if(!/^\d{6,10}$/.test(pin))throw Error('Enter a 6–10 digit PIN for the business owner.');
+  if(!/^[A-Za-z0-9]{6,10}$/.test(pin))throw Error('Enter a 6–10 character PIN for the business owner.');
   const email=typeof value?.email==='string'?value.email.trim().toLowerCase():'';
   if(email.length>191||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Enter the business owner’s email for new-device verification.');
   return {firstName,lastName,pin,email};
