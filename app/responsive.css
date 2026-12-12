@@ -7,7 +7,7 @@
  .gp-employee{margin-left:auto;max-width:100%;flex-wrap:wrap}
  .gp-actions,.gp-calendar-toolbar,.gp-staff-week-toolbar,.gp-profile-footer,.gp-modal-actions{flex-wrap:wrap}
  .gp-calendar-options .gp-search-input{max-width:100%;margin-left:0}
- .gp-calendar-scroll,.gp-staff-week-scroll,.gp-import-table{max-width:100%;overscroll-behavior:contain}
+ .gp-calendar-scroll,.gp-import-table{max-width:100%;overscroll-behavior:contain}
  .gp-floating-window{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overscroll-behavior:contain}
  .gp-floating-head{position:sticky;top:0;z-index:10;background:#e8edf2;gap:8px;flex-wrap:wrap}
  .gp-floating-head>div{min-width:0;overflow-wrap:anywhere}

@@ -18,4 +18,4 @@
 
 .gp-roster-color{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 8px}
 
-.gp-roster-note{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+.gp-roster-note{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

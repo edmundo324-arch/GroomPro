@@ -235,7 +235,7 @@
   .gp-schedule-page .gp-week-range > label { grid-column: span 3; display: grid; gap: 1px; }
   .gp-schedule-page .gp-week-range input { width: 100%; min-width: 0; box-sizing: border-box; }
   .gp-schedule-page .gp-staff-week-toolbar > input { width: 9rem; max-width: 100%; }
-  .gp-schedule-page .gp-staff-week-scroll { margin-top: 4px; max-height: none; }
+  .gp-schedule-page .gp-staff-week-scroll { margin-top: 4px; max-width: 100%; max-height: none; overflow-x: auto; overscroll-behavior-x: contain; }
 }
 
 @media (min-width: 600px) and (max-width: 1366px), (min-width: 600px) and (pointer: coarse) {
