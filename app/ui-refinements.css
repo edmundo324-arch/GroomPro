@@ -201,3 +201,52 @@
  .gp-header-menu .gp-module:not(.gp-header-more){padding-inline:4px}
 }
 .gp-profile-balance-warning{flex:none;margin:0 10px;padding:4px 8px;color:#9e1c2e;font-weight:700}
+
+.gp-schedule-mobile-help, .gp-schedule-add:empty { display: none; }
+
+@media (max-width: 1366px), (pointer: coarse) {
+  .gp-schedule-page .gp-settings-card { padding: 5px; min-width: 0; }
+  .gp-schedule-page .gp-title { margin: 0; font-size: 1rem; }
+  .gp-schedule-page .gp-availability-intro p,
+  .gp-schedule-page .gp-staff-week-toolbar > .gp-shift,
+  .gp-schedule-page .gp-schedule-instructions,
+  .gp-schedule-page .gp-staff-navigation small { display: none; }
+  .gp-schedule-page .gp-schedule-mobile-help { display: inline-flex; }
+  .gp-schedule-page :is(.gp-availability-navigation, .gp-employee-navigation, .gp-staff-navigation) {
+    position: static;
+  }
+  .gp-schedule-page .gp-availability-navigation { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin: 0; }
+  .gp-schedule-page .gp-availability-navigation .gp-bulk-controls {
+    display: flex; flex-direction: row; align-items: center;
+    flex: 1 1 auto; width: auto; gap: 3px; flex-wrap: wrap; margin: 0;
+  }
+  .gp-schedule-page .gp-availability-navigation .gp-btn {
+    flex: 1 0 auto; white-space: nowrap; min-height: 32px; padding: 3px 4px; font-size: .8rem;
+  }
+  .gp-schedule-page .gp-staff-week-toolbar {
+    gap: 3px 5px; margin: 3px 0; font-size: .85rem;
+  }
+  .gp-schedule-page .gp-schedule-add .gp-btn { min-width: 32px; font-size: 1rem; }
+  .gp-schedule-page .gp-staff-week-toolbar .gp-btn {
+    font-size: .85rem; padding: 4px 6px; min-height: 32px;
+  }
+  .gp-schedule-page .gp-week-range { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .gp-schedule-page .gp-week-range > button { grid-column: span 2; }
+  .gp-schedule-page .gp-week-range > label { grid-column: span 3; display: grid; gap: 1px; }
+  .gp-schedule-page .gp-week-range input { width: 100%; min-width: 0; box-sizing: border-box; }
+  .gp-schedule-page .gp-staff-week-toolbar > input { width: 9rem; max-width: 100%; }
+  .gp-schedule-page .gp-staff-week-scroll { margin-top: 4px; max-height: none; }
+}
+
+@media (min-width: 600px) and (max-width: 1366px), (min-width: 600px) and (pointer: coarse) {
+  .gp-schedule-page .gp-week-range {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .gp-schedule-page .gp-week-range > label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .gp-schedule-page .gp-week-range input { width: auto; }
+}
