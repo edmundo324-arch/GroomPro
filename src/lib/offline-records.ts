@@ -473,7 +473,7 @@ export function offlineReadRecords(state: OfflineRecords, url: URL) {
    const data=state.lookups['/api/offline/schedules'];if(!data)throw Error('Schedules have not been prepared on this device.');
    if(path==='/api/employee-schedules')return {schedules:data.schedules,locations:data.locations||[],employeeLocations:data.employeeLocations||{}};
    const start=params.get('start')||'',end=params.get('end')||'';dateRange(start,end);
-   return {overrides:data.overrides.filter((r:any)=>r.date>=start&&r.date<=end),locations:data.locations||[],employeeLocations:data.employeeLocations||{}};
+   return {rosterDetails:data.rosterDetails||{},overrides:data.overrides.filter((r:any)=>r.date>=start&&r.date<=end),locations:data.locations||[],employeeLocations:data.employeeLocations||{}};
   }
   if(path==='/api/reports'){
     const saved=state.lookups[path+url.search];

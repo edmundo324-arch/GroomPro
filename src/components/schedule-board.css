@@ -15,3 +15,7 @@
 .gp-shift-editor>.gp-floating-head>.gp-floating-title{white-space:normal;line-height:1.2;font-size:18px}
 .gp-shift-editor .gp-shift-header-off{display:flex;align-items:center;gap:6px;flex:none;white-space:nowrap;font-size:15px;font-weight:600;margin:0}
 .gp-shift-editor .gp-shift-coverage-action{display:inline-flex;align-items:center;gap:4px}
+
+.gp-roster-color{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 8px}
+
+.gp-roster-note{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
