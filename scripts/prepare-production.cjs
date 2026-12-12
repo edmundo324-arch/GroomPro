@@ -3,10 +3,45 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { ROOT } = require('./database-config.cjs');
 
-function built() {
-  const directory = path.resolve(ROOT, process.env.GROOMPRO_BUILD_DIR || '.next');
-  return ['BUILD_ID', 'routes-manifest.json', 'required-server-files.json', 'server/pages-manifest.json']
-    .every(file => fs.existsSync(path.join(directory, file)));
+const {createHash} = require('node:crypto');
+const inventoryFile = 'groompro-browser-assets.json';
+const outputDirectory = () => path.resolve(ROOT, process.env.GROOMPRO_BUILD_DIR || '.next');
+
+function browserAssets(directory) {
+  const read = file => JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8'));
+  const app = read('app-build-manifest.json');
+  const pages = read('build-manifest.json');
+  if (!app.pages['/page']?.length || !pages.rootMainFiles?.length) throw Error('Missing browser entry points.');
+  const assets = new Set([...Object.values(app.pages).flat(), ...Object.values(pages.pages).flat(),
+    ...pages.rootMainFiles, ...pages.polyfillFiles, ...pages.lowPriorityFiles]);
+  // Include lazy chunks as well as the scripts and styles linked from the document.
+  for (const entry of fs.readdirSync(path.join(directory, 'static'), {recursive:true})) {
+    if (/\.(js|css)$/.test(entry)) assets.add('static/' + entry.split(path.sep).join('/'));
+  }
+  const hashes = {};
+  for (const asset of [...assets].sort()) {
+    if (!asset.startsWith('static/') || asset.split('/').includes('..')) throw Error('Invalid browser asset path.');
+    const bytes = fs.readFileSync(path.join(directory, asset));
+    if (!bytes.length) throw Error('Empty browser asset: ' + asset);
+    hashes[asset] = createHash('sha256').update(bytes).digest('hex');
+  }
+  return {build:fs.readFileSync(path.join(directory, 'BUILD_ID'), 'utf8').trim(), hashes};
+}
+
+function built(directory = outputDirectory()) {
+  try {
+    const manifests = ['routes-manifest.json', 'required-server-files.json', 'server/pages-manifest.json'];
+    for (const file of manifests) JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8'));
+    const expected = JSON.parse(fs.readFileSync(path.join(directory, inventoryFile), 'utf8'));
+    return JSON.stringify(expected) === JSON.stringify(browserAssets(directory));
+  } catch { return false; }
+}
+
+function snapshot(directory, target) {
+  // next build can replace the build folder while an earlier web process is still serving it.
+  fs.cpSync(directory, target, {recursive:true, errorOnExist:true, force:false,
+    filter:source => !['cache','diagnostics','types','trace'].includes(path.relative(directory,source).split(path.sep)[0])});
+  if (!built(target)) throw Error('The web runtime copy failed its browser asset check.');
 }
 
 // GoDaddy may start the app while its separate setup process is still installing.
@@ -61,15 +96,28 @@ async function prepareBuild(force = false) {
     }
   }
   try {
-    if ((!force || waited) && built()) return;
-    console.log('GroomPro: preparing the production site before opening it.');
-    // The host installs the lockfile before build. A second npm ci can remove files used by a running preview.
-    await waitForInstall();
-    run([require.resolve('prisma/build/index.js'), 'generate']);
-    run([require.resolve('./build-godaddy-schema-sql.cjs')]);
-    // Settings indexes ship with the release. Deployment must leave tracked files clean.
-    run([require.resolve('next/dist/bin/next'), 'build']);
-    if (!built()) throw Error('GroomPro could not find the finished production site.');
+    const directory = outputDirectory();
+    if ((force && !waited) || !built(directory)) {
+      console.log('GroomPro: preparing the production site before opening it.');
+      // The host installs the lockfile before build. A second npm ci can remove files used by a running preview.
+      await waitForInstall();
+      run([require.resolve('prisma/build/index.js'), 'generate']);
+      run([require.resolve('./build-godaddy-schema-sql.cjs')]);
+      // Settings indexes ship with the release. Deployment must leave tracked files clean.
+      run([require.resolve('next/dist/bin/next'), 'build']);
+      fs.writeFileSync(path.join(directory, inventoryFile), JSON.stringify(browserAssets(directory)));
+    }
+    if (!built(directory)) throw Error('GroomPro production browser assets are incomplete.');
+    if (process.send) {
+      const target = fs.mkdtempSync(path.join(ROOT, '.next-runtime-'));
+      try {
+        snapshot(directory, target);
+        process.send({runtimeDirectory:path.basename(target)});
+      } catch (error) {
+        fs.rmSync(target,{recursive:true,force:true});
+        throw error;
+      }
+    }
   } finally {
     await new Promise(resolve => lock.close(resolve));
   }
@@ -85,4 +133,4 @@ if (require.main === module) prepareBuild(process.argv.includes('--rebuild')).ca
   console.error(error.message);
   process.exitCode = 1;
 });
-module.exports = { waitForInstall, prepareBuild, built };
+module.exports = { waitForInstall, prepareBuild, built, browserAssets, snapshot };
