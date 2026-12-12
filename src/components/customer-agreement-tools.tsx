@@ -166,7 +166,7 @@ export function CustomerAgreementTools({customerId}:{customerId?:string}){
     {' · '}{doc.sentCopy?'Email accepted':'Email pending or unavailable'}
    </p>)}</section>}
   </div>}
-   {setup&&createPortal(<FloatingEditorWindow windowKey="agreement-settings" title="Agreement Settings" onClose={closeSettings} className="gp-paper-editor" style={{zIndex:80}}>{error&&<p role="alert">{helpfulError(error)}<DismissButton label="Dismiss agreement error" onClick={()=>setError('')}/></p>}<AgreementSettings tenantId={context?.tenantId||''} available={!!context?.config} initial={context?.config||emptyAgreement} onClose={closeSettings} onSaved={config=>setContext(old=>old?{...old,config}:old)}/></FloatingEditorWindow>,document.body)}
+   {setup&&createPortal(<FloatingEditorWindow windowKey="agreement-settings" title="Agreement Settings" onClose={closeSettings} className="gp-paper-editor gp-compact-editor" style={{zIndex:80}}>{error&&<p role="alert">{helpfulError(error)}<DismissButton label="Dismiss agreement error" onClick={()=>setError('')}/></p>}<AgreementSettings tenantId={context?.tenantId||''} available={!!context?.config} initial={context?.config||emptyAgreement} onClose={closeSettings} onSaved={config=>setContext(old=>old?{...old,config}:old)}/></FloatingEditorWindow>,document.body)}
  </div>;
 }
 export function createCustomerAgreement(input:object){

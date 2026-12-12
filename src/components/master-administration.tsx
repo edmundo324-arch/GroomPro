@@ -10,7 +10,7 @@ export function MasterAdministration({employeeRole,onOpenWorkspace}:{employeeRol
  const [tab,setTab]=useState('Businesses & Plans');
  if(!isPlatformRole(employeeRole))return null;
  return <section className="gp-site-admin" aria-label="Master Administration">
-  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:16,flexWrap:'wrap'}}>
+  <div className="gp-admin-heading gp-paper-heading">
    <h1>Master Administration</h1>
    {onOpenWorkspace&&<button type="button" className="gp-btn" onClick={onOpenWorkspace}>Open Business Workspace</button>}
   </div>

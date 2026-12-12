@@ -90,7 +90,8 @@ async function refreshDevice(scope: OfflineScope) {
     '/api/offline/staff?' + new URLSearchParams({ locationId: scope.locationId }),
   ];
   const denied = new Set<string>();
-  const results = await Promise.all(requestLookups.map(async url => {
+  // Leave connections and server capacity for the open screen during preparation.
+  async function lookup(url:string) {
     const key = url.split('?')[0].replace('/offline/staff', '/employees');
     try {
       const res = await fetch(url, { cache: 'no-store' });
@@ -101,7 +102,12 @@ async function refreshDevice(scope: OfflineScope) {
       }
     } catch { /* Keep the last complete copy. */ }
     return null;
-  }));
+  }
+  const results:Awaited<ReturnType<typeof lookup>>[]=[];
+  for(let i=0;i<requestLookups.length;i+=2){
+    if(revision!==identityRevision)return;
+    results.push(...await Promise.all(requestLookups.slice(i,i+2).map(lookup)));
+  }
   // A denied lookup must also be removed from the existing copy, even when
   // the denied resource prevents this refresh from preparing a new snapshot.
   if (denied.size && revision === identityRevision) {
@@ -379,6 +385,12 @@ export async function preparedView(scope: string, select: (snapshot: OfflineReco
   }
 }
 
+export function preparedDirectory(scope:string, path:string) {
+  const url=new URL(path, location.origin);
+  if(!['/api/customers/search','/api/pets'].includes(url.pathname))return Promise.resolve(undefined);
+  return preparedView(scope, snapshot=>offlineReadRecords(snapshot,url));
+}
+
 export function preparedTicket(scope: string, id: string) {
   return preparedView(scope, snapshot => {
     if (!snapshot.tickets.some(t => t.id === id && t.locationId === snapshot.scope.locationId)) return;
@@ -403,6 +415,13 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
   if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/')) return fetch(input, init);
   const method = (init?.method || 'GET').toUpperCase();
   const read = method === 'GET';
+  // A replaced view can cancel in the same turn (including React's dev remount).
+  // Stop before opening device storage, starting a live query or asking for a PIN.
+  const signal=init?.signal;
+  if(read&&signal){
+    await Promise.resolve();
+    signal.throwIfAborted();
+  }
   if(lockedForPin())return json({error:'Sign in with your employee PIN.'},401);
   const offline = localPinSession() || !navigator.onLine || Date.now() < unreachableUntil;
   const active = offline || !read ? await activeDevice() : undefined;
@@ -555,6 +574,7 @@ export async function deviceFetch(input: string, init?: RequestInit): Promise<Re
       const result=await localRead();
       if(result.ok)return result;
     }
+    signal?.throwIfAborted();
     const response=await fetch(input,liveSchedule||liveTasks||liveCheckout||liveNotes||liveCatalog||liveAccount||directory||liveTickets||appearance?{...init,cache:'no-store'}:init);
     // Only replace matches belonging to pending profiles. A device snapshot
     // can predate every other family that currently matches this search.

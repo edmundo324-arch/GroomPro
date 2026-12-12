@@ -1,8 +1,29 @@
 "use client";
 import {helpfulError} from '../lib/human-communication';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { employeeFetch } from '../lib/employee-fetch';
 import type { ProfileColumn } from '../lib/profile-display-fields';
+
+const desktopQuery = '(min-width: 1025px) and (pointer: fine)';
+function subscribeDesktop(change: () => void) {
+  const media = window.matchMedia(desktopQuery);
+  media.addEventListener('change', change);
+  return () => media.removeEventListener('change', change);
+}
+export function RecordOptions({children}: {children: ReactNode}) {
+  const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(desktopQuery).matches, () => false);
+  return desktop ? <div className="gp-record-desktop-controls">{children}</div> :
+    <details className="gp-record-options"><summary>Options</summary><div>{children}</div></details>;
+}
+
+export function CustomerToolbarGroup({label, children}: {label: string; children: ReactNode}) {
+  const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(desktopQuery).matches, () => false);
+  if (!desktop) return <>{children}</>;
+  return <details name="customer-toolbar" className="gp-record-group">
+    <summary>{label}</summary>
+    <div>{children}</div>
+  </details>;
+}
 
 export function ProfileDisplayPreferences({ endpoint, title, fields, options, onChange }: {
   endpoint: string; title: string; fields: string[]; options: ProfileColumn[];
@@ -41,13 +62,13 @@ export function ProfileDisplayPreferences({ endpoint, title, fields, options, on
     } catch (error) { setError((error as Error).message); }
     finally { setBusy(false); }
   }
-  return <details className="gp-profile-display-settings"><summary>{title}</summary>
+  return <details className="gp-profile-display-settings" name={endpoint === "/api/customer-display" ? "customer-toolbar" : undefined}><summary>{title}</summary>
     <fieldset disabled={busy}>
       <legend>Visible fields in display order</legend>
       <ol>{current.map((column, index) => <li key={column.key}>
         <label><input type="checkbox" checked onChange={() => setDraft(selected.filter(key => key !== column.key))}/>{column.label}</label>
-        <button type="button" className="gp-btn" aria-label={'Move ' + column.label + ' earlier'} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
-        <button type="button" className="gp-btn" aria-label={'Move ' + column.label + ' later'} disabled={index === current.length - 1} onClick={() => move(index, 1)}>↓</button>
+        <button type="button" className="gp-btn" aria-label={'Move ' + column.label + ' earlier'} disabled={index === 0} onClick={() => move(index, -1)}>←</button>
+        <button type="button" className="gp-btn" aria-label={'Move ' + column.label + ' later'} disabled={index === current.length - 1} onClick={() => move(index, 1)}>→</button>
       </li>)}</ol>
       <details><summary>Add fields</summary><div className="gp-profile-available-fields">{available.map(column => <label key={column.key}>
         <input type="checkbox" checked={false} onChange={() => setDraft([...selected, column.key])}/>{column.label}

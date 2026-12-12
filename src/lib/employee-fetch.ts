@@ -31,20 +31,44 @@ let signIn:Promise<PinResult>|null=null;
 let authorizationQueue:Promise<unknown>=Promise.resolve();
 function authorize(mode:PinRequest['mode'],hash?:string){if(mode==='SIGN_IN'&&signIn)return signIn;const result=authorizationQueue.then(()=>requestEmployeePin(mode,hash));authorizationQueue=result.catch(()=>false);if(mode==='SIGN_IN'){signIn=result;void result.finally(()=>{if(signIn===result)signIn=null}).catch(()=>{})}return result;}
 let contextEpoch=0;
-export function clearEmployeeReads(){contextEpoch++;reads.clear()}
+// Reuse only ordinary reference data shared by Calendar, POS and the catalog.
+// Never retain an approval, device projection, employee record, balance or checkout.
+const referencePaths=new Set(['/api/operating-hours','/api/catalog','/api/categories','/api/breeds']);
+const references=new Map<string,{response:Response;until:number}>();
+function invalidateReads(){
+ reads.clear();
+ references.clear();
+}
+export function clearEmployeeReads(){contextEpoch++;invalidateReads()}
+if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
+ for(const event of ['focus','online','offline','groompro:integration-changed','groompro:context-changed','groompro:appearance-changed']){
+  window.addEventListener(event,invalidateReads);
+ }
+}
 const reads=new Map<string,Promise<Response>>();
 export function employeeFetch(input:string,init?:RequestInit):Promise<Response>{
  if(['GET','HEAD'].includes((init?.method||'GET').toUpperCase())){
-  // Share only simultaneous identical reads; retain no response cache across sessions.
-  if(init?.signal||init?.headers)return authorizedFetch(input,init);
-  let pending=reads.get(input);if(!pending){pending=authorizedFetch(input,init);reads.set(input,pending);void pending.finally(()=>{if(reads.get(input)===pending)reads.delete(input)}).catch(()=>{})}
+  if(init?.signal||init?.headers||init?.method?.toUpperCase()==='HEAD')return authorizedFetch(input,init);
+  if(init?.cache==='reload'){references.delete(input);reads.delete(input)}
+  const cached=references.get(input);
+  if(cached&&cached.until>Date.now())return Promise.resolve(cached.response.clone());
+  let pending=reads.get(input);
+  if(!pending){
+   pending=authorizedFetch(input,init);
+   reads.set(input,pending);
+   void pending.then(response=>{
+    if(reads.get(input)!==pending||!referencePaths.has(input)||!response.ok||
+       response.headers.has('X-GroomPro-Device')||!response.headers.get('content-type')?.includes('application/json'))return;
+    references.set(input,{response,until:Date.now()+30000});
+   }).finally(()=>{if(reads.get(input)===pending)reads.delete(input)}).catch(()=>{});
+  }
   return pending.then(r=>r.clone());
  }
  const epoch=contextEpoch,keys=mutationKeys(input,init);
  const prior=[...new Set(keys.map(k=>mutations.get(k)).filter(Boolean))];
  const run=()=>{if(epoch!==contextEpoch)throw Error('Business or employee changed. Reopen this record before saving.');return authorizedFetch(input,init)};
  const result=prior.length?Promise.all(prior).then(run):Promise.resolve().then(run);
- const settled=result.then(response=>{if(response.ok&&epoch===contextEpoch)window.dispatchEvent(new CustomEvent('groompro:data-changed',{detail:{url:input}}));},()=>undefined);
+ const settled=result.then(response=>{if(response.ok&&epoch===contextEpoch){invalidateReads();window.dispatchEvent(new CustomEvent('groompro:data-changed',{detail:{url:input}}));}},()=>undefined);
  keys.forEach(k=>mutations.set(k,settled));
  void settled.then(()=>keys.forEach(k=>{if(mutations.get(k)===settled)mutations.delete(k)}));
  return result;
@@ -87,6 +111,8 @@ async function pinAuthorizedFetch(input:string,init?:RequestInit):Promise<Respon
    hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
    init={...init,headers:request.headers,body:['GET','HEAD'].includes(request.method)?undefined:await request.text()};
   }
+  // Do not promote a request retried under a different identity or approval.
+  reads.delete(input);
   const result=await authorize(manager?'APPROVAL':'SIGN_IN',hash);
   if(!result)throw new Error('Action cancelled. Your entered information is preserved.');
   const headers=new Headers(init?.headers);if(result.approval)headers.set('x-groompro-approval',result.approval);

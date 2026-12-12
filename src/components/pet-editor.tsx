@@ -1,5 +1,4 @@
 "use client";
-import {PetTint} from './family-pet-color';
 import {helpfulError} from '../lib/human-communication';
 import {SearchableSelect} from './searchable-select';
 import {PetPhotos} from './pet-photos';
@@ -23,9 +22,9 @@ export function PetEditor({pet,customerId,ownerName,onSaved,onCancel}:{pet?:PetR
  const[breeds,setBreeds]=useState<Breed[]>([]);useEffect(()=>{employeeFetch('/api/breeds').then(r=>r.ok?r.json():Promise.reject()).then(d=>setBreeds(d.breeds||[])).catch(()=>setError('Breed dictionary could not load.'))},[]);
  const[packages,setPackages]=useState<any[]>([]);useEffect(()=>{employeeFetch('/api/catalog').then(r=>r.ok?r.json():Promise.reject()).then(d=>setPackages((d.packages||[]).filter((p:any)=>p.active))).catch(()=>setError('Packages could not load.'))},[]);
  async function save(){setBusy(true);setError('');try{const r=await employeeFetch('/api/pets',{method:pet?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,...(pet?{notes:undefined,groomingNotes:undefined}:{}),id:pet?.id,customerId})});const d=await r.json();if(!r.ok)throw Error(d.error||'Could not save pet.');onSaved(d.pet)}catch(e){setError(e instanceof Error?e.message:'Could not save pet.')}finally{setBusy(false)}}
- return <><FloatingEditorWindow windowKey="pet" title={title} existing className="gp-pet-window gp-paper-editor">
+ return <><FloatingEditorWindow windowKey="pet" title={title} existing className="gp-pet-window gp-paper-editor gp-compact-editor">
  <div data-pet-owner={customerId} data-editing-pet={pet?.id} className="gp-floating-head gp-pet-editor-head">
-  <div><div className="gp-floating-title">{title}{pet&&<> · <PetTint area="profiles" id={pet.id}>{pet.name}</PetTint></>}</div><div className="gp-floating-subtitle">Owner <strong>{ownerName}</strong></div></div>
+  <div><div className="gp-floating-title">{title}{pet&&<> · {pet.name}</>}</div><div className="gp-floating-subtitle">Owner <strong>{ownerName}</strong></div></div>
   <label className="gp-pet-inactive"><input type="checkbox" checked={!form.active} disabled={busy} onChange={e=>setForm({...form,active:!e.target.checked})}/>Inactive</label>
   <HelpPopup label="Inactive">Check the box to make this pet inactive. We’ll keep their history and leave them off the POS pet list for new bookings.</HelpPopup>
   {pet&&<><button type="button" className="gp-btn" disabled={busy||dirty} onClick={()=>setTransferring(true)}>Transfer pet</button><HelpPopup label="Transfer pet">Move this pet to a different family while keeping all grooming history. Save any pet changes first.</HelpPopup></>}<EditorWindowControls icon/><DismissButton label="Dismiss pet editor" onClick={onCancel} disabled={busy}/>

@@ -4,6 +4,7 @@ import {SearchableSelect} from './searchable-select';
 import {useEffect,useRef,useState} from 'react';
 import {BusinessLibrary} from './business-library';
 import {HelpPopup} from './help-popup';
+import {deviceFetch} from '../lib/offline-device';
 import {employeeFetch} from '../lib/employee-fetch';
 export function MessageTemplatePicker({customerId,channel,onInsert}:{customerId:string;channel:string;onInsert:(body:string)=>void}){
  const [templates,setTemplates]=useState<any[]>([]),[appointments,setAppointments]=useState<any[]>([]),[templateId,setTemplate]=useState(''),[ticketId,setTicket]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -13,7 +14,7 @@ export function MessageTemplatePicker({customerId,channel,onInsert}:{customerId:
  useEffect(()=>{setTicket('');setAppointments([])},[customerId]);
  useEffect(()=>{setTemplate('');setTemplates([]);setError('');setBusy(false)},[customerId,channel]);
  useEffect(()=>{let stale=false;setError('');
- employeeFetch('/api/message-templates?'+new URLSearchParams({customerId,channel})).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);if(!stale){setTemplates(d.templates);setTemplate(id=>d.templates.some((t:any)=>t.id===id)?id:'');setAppointments(d.appointments);setTicket(id=>d.appointments.some((a:any)=>a.id===id)?id:'');}}).catch(e=>{if(!stale)setError(e.message)});return()=>{stale=true};},[customerId,channel,revision]);
+ deviceFetch('/api/message-templates?'+new URLSearchParams({customerId,channel})).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);if(!stale){setTemplates(d.templates);setTemplate(id=>d.templates.some((t:any)=>t.id===id)?id:'');setAppointments(d.appointments);setTicket(id=>d.appointments.some((a:any)=>a.id===id)?id:'');}}).catch(e=>{if(!stale)setError(e.message)});return()=>{stale=true};},[customerId,channel,revision]);
  async function insert(){setBusy(true);setError('');try{const r=await employeeFetch('/api/message-templates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customerId,channel,templateId,ticketId})}),d=await r.json();if(latest.current!==context)return;if(!r.ok)throw Error(d.error);onInsert(d.body);}catch(e){if(latest.current===context)setError((e as Error).message)}finally{if(latest.current===context)setBusy(false)}}
  return <fieldset data-module-name="Messaging" style={{minWidth:0}}><legend>Saved Message</legend>
  <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>

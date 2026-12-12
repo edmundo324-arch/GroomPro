@@ -59,7 +59,7 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
  const scope=usePreferenceScope();
  const [savedPresentation,setSavedPresentation]=useState<any>({hoverFields:['time','pet','package','notes','customer'],statusStyles:{}});
  const [previewAppearance,setPreviewAppearance]=useState<any>(null);
- useAppointmentAppearance(setSavedPresentation,visible,scope);
+ useAppointmentAppearance(setSavedPresentation,true,scope);
  useEffect(()=>{
   if(!visible){setPreviewAppearance(null);return}
   function preview(event:Event){
@@ -286,8 +286,9 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
 
  useEffect(()=>{if(!visible)return;const timer=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(timer)},[visible]);
  useEffect(()=>{const changed=(event:Event)=>{if((event as CustomEvent).detail?.ticketIds?.length)setReload(value=>value+1)};window.addEventListener('groompro:catalog-synced',changed);return()=>window.removeEventListener('groompro:catalog-synced',changed)},[]);
+ const calendarSync=useRef<{refresh:()=>Promise<void>;shared:()=>Promise<void>}|null>(null);
+ const dayKey=dateInput(date);
  useEffect(()=>{
-  if(!visible)return;
   const controller=new AbortController(), {signal}=controller;
   const rangeKey=scope+':'+dateInput(date)+':'+view;
   const end=new Date(date);end.setDate(end.getDate()+(view==="Week"?7:1));
@@ -297,7 +298,10 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
    loadedRange.current=rangeKey;setEmployees(d.employees||[]);setBlocks(d.blocks||[]);setTickets(previous=>{const byId=new Map(previous.map(t=>[t.id,t]));const incoming=(d.tickets||[]).filter((t:Ticket)=>(changedTickets.current.get(t.id)||0)<=readRevision);return [...incoming.map((t:Ticket)=>{const next=calendarWall(t,zone);const old=byId.get(t.id);return old&&JSON.stringify(old)===JSON.stringify(next)?old:next}),...previous.filter(t=>(changedTickets.current.get(t.id)||0)>readRevision)]});setAssets(d.assets||[]);setOverrides(d.scheduleOverrides||[]);setEmployeeSchedules(d.employeeSchedules||[]);setAssetSchedules(d.assetSchedules||[])
    setLoading(false);
   }
+  let reading=false,received=false;
   async function refresh(){
+   if(reading||signal.aborted)return;
+   reading=true;
    const readRevision=ticketRevision.current;
    try{
     const config=await readCalendarHours(()=>employeeFetch('/api/operating-hours',{cache:'no-store'}),signal);
@@ -313,10 +317,9 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
      }
      throw Error(data.error||'Calendar could not load.');
     }
-    if(!signal.aborted){setTimezone(zone);display(data,zone,readRevision);setError('');}
-   }catch(e){if(!signal.aborted && loadedRange.current!==rangeKey){setLoading(false);setError((e as Error).message);}}
+    if(!signal.aborted){received=true;setTimezone(zone);display(data,zone,readRevision);setError('');}
+   }catch(e){if(!signal.aborted && loadedRange.current!==rangeKey){setLoading(false);setError((e as Error).message);}}finally{reading=false}
   }
-  let stop:(()=>void)|undefined;
   function usablePrepared(data:any){
    // Online, refresh older device copies that predate the calendar's color facts.
    return data&&(!navigator.onLine||(data.tickets||[]).every((t:any)=>typeof t.isNewCustomer==='boolean'));
@@ -326,21 +329,26 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
     setLoading(true);
     const version=ticketRevision.current;
     const local=await preparedCalendar(scope,range).catch(()=>undefined);
-    if(!signal.aborted&&local&&usablePrepared(local.data)){setTimezone(local.zone);if(Array.isArray(local.hours?.hours))setShopHours(local.hours);display(local.data,local.zone,version);}
+    if(!received&&!signal.aborted&&local&&usablePrepared(local.data)){setTimezone(local.zone);if(Array.isArray(local.hours?.hours))setShopHours(local.hours);display(local.data,local.zone,version);}
    }
-   if(signal.aborted)return;
-   await refresh();
-   if(!signal.aborted)stop=watchVisibleView(refresh,{refreshOnFocus:false});
+
   }
   async function shared(){
    const version=ticketRevision.current;
    const local=await preparedCalendar(scope,range).catch(()=>undefined);
    if(local&&version===ticketRevision.current){if(usablePrepared(local.data))display(local.data,local.zone,version);else if(!signal.aborted)await refresh();}
   }
-  window.addEventListener('groompro:shop-ticket',shared);
+  calendarSync.current={refresh,shared};
   void open();
-  return()=>{controller.abort();stop?.();window.removeEventListener('groompro:shop-ticket',shared);};
- },[date,view,reload,visible,moduleRevision,scope]);
+  void refresh();
+  return()=>{controller.abort();calendarSync.current=null};
+ },[dayKey,view,reload,moduleRevision,scope]);
+ useEffect(()=>{
+  const shared=()=>void calendarSync.current?.shared();
+  const stop=visible?watchVisibleView(async()=>{await calendarSync.current?.refresh()},{refreshOnFocus:false}):undefined;
+  window.addEventListener('groompro:shop-ticket',shared);
+  return()=>{stop?.();window.removeEventListener('groompro:shop-ticket',shared)};
+ },[visible]);
  useEffect(()=>{
   const repaired=(event:Event)=>{
    const {ticketId,arrivalPriority,locationId,tenantId}=(event as CustomEvent).detail;
@@ -351,7 +359,7 @@ export function CalendarWorkspace({activeTicketId,onSlot,onNewTicket,onOpenTicke
   window.addEventListener('groompro:arrival-repaired',repaired);
   return()=>window.removeEventListener('groompro:arrival-repaired',repaired);
  },[setHover]);
- useEffect(()=>{if(!visible)return;const controllers=new Map<string,AbortController>();const changed=(event:Event)=>{const id=(event as CustomEvent).detail?.ticketId;if(!id)return;changedTickets.current.set(id,++ticketRevision.current);controllers.get(id)?.abort();const controller=new AbortController();controllers.set(id,controller);const end=new Date(date);end.setDate(end.getDate()+(view==='Week'?7:1));const params=new URLSearchParams({ticketId:id,start:localToInstant(`${dateInput(date)}T00:00`,timezone).toISOString(),end:localToInstant(`${dateInput(end)}T00:00`,timezone).toISOString()});employeeFetch(`/api/calendar?${params}`,{signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);if(controller.signal.aborted)return;setTickets(previous=>[...previous.filter(t=>t.id!==id),...(d.tickets||[]).map((t:Ticket)=>calendarWall(t,timezone))])}).catch(e=>{if(!controller.signal.aborted)setError(e.message)}).finally(()=>{if(controllers.get(id)===controller)controllers.delete(id)})};window.addEventListener('groompro:ticket-changed',changed);return()=>{window.removeEventListener('groompro:ticket-changed',changed);controllers.forEach(c=>c.abort())}},[visible,date,view,timezone]);
+ useEffect(()=>{const controllers=new Map<string,AbortController>();const changed=(event:Event)=>{const id=(event as CustomEvent).detail?.ticketId;if(!id)return;changedTickets.current.set(id,++ticketRevision.current);controllers.get(id)?.abort();const controller=new AbortController();controllers.set(id,controller);const end=new Date(date);end.setDate(end.getDate()+(view==='Week'?7:1));const params=new URLSearchParams({ticketId:id,start:localToInstant(`${dateInput(date)}T00:00`,timezone).toISOString(),end:localToInstant(`${dateInput(end)}T00:00`,timezone).toISOString()});employeeFetch(`/api/calendar?${params}`,{signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);if(controller.signal.aborted)return;setTickets(previous=>[...previous.filter(t=>t.id!==id),...(d.tickets||[]).map((t:Ticket)=>calendarWall(t,timezone))])}).catch(e=>{if(!controller.signal.aborted)setError(e.message)}).finally(()=>{if(controllers.get(id)===controller)controllers.delete(id)})};window.addEventListener('groompro:ticket-changed',changed);return()=>{window.removeEventListener('groompro:ticket-changed',changed);controllers.forEach(c=>c.abort())}},[dayKey,view,timezone]);
  const filtered=useMemo(()=>{const q=query.trim().toLowerCase();return q?tickets.filter(t=>`${t.customer.firstName} ${t.customer.lastName} ${t.pets.map(p=>p.pet.name).join(" ")} ${t.lines.map(l=>l.description).join(" ")} ${t.orderNumber}`.toLowerCase().includes(q)):tickets},[tickets,query]);
  function schedulesFor(kind:'employee'|'asset',id:string){const rows=(kind==='employee'?employeeSchedules:assetSchedules).filter(s=>kind==='employee'?s.userId===id:s.assetId===id);const match=overrides.find(o=>o.resourceKind===kind&&o.resourceId===id&&o.date===dateInput(date));if(!match)return rows.filter(s=>s.dayOfWeek===date.getDay());const resolved=effectiveShift(rows,overrides,kind,id,dateInput(date));return resolved?[{...resolved,dayOfWeek:date.getDay()}]:[]}
  const visibleEmployees=employees.filter(e=>e.active&&(!workingOnly||schedulesFor('employee',e.id).length>0||tickets.some(t=>t.plannedAssignments?.some(p=>p.userId===e.id&&p.calendarAvailabilityApproved&&dateInput(petSchedule(t,p.petId).start)===dateInput(date)))));

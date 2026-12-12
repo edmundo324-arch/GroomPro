@@ -24,14 +24,47 @@ import {BreedSettings} from './breed-settings';
 import {employeeFetch} from "../lib/employee-fetch";
 import {CategorySettings} from "./category-settings";
 import {WorkflowSettings} from "./workflow-settings";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CustomerImport } from "./customer-import";import { PlatformControls } from "./platform-controls";import { RewardSettings } from "./reward-settings";import { OperatingHoursSettings } from "./operating-hours-settings";import { HeyRosieSettings } from "./heyrosie-settings";
 type Location={id:string;name:string;city?:string|null;state?:string|null};type PriceItem={id:string;name:string;category?:string|null;basePriceCents:number;adjustmentPct:number;priceOverrideCents:number|null;finalPriceCents:number};const money=(c:number)=>`$${(c/100).toFixed(2)}`;
 export function Settings({role,campaignAccess=false,featureCatalog}:{featureCatalog?:{code?:string;name?:string}[];role?:string;campaignAccess?:boolean}){const[locations,setLocations]=useState<Location[]>([]);const[locationId,setLocationId]=useState("");const[mode,setMode]=useState("SHARED");const[services,setServices]=useState<PriceItem[]>([]);const[packages,setPackages]=useState<PriceItem[]>([]);const[type,setType]=useState<"SERVICE"|"PACKAGE">("SERVICE");const[percent,setPercent]=useState("10");const[loading,setLoading]=useState(true);const[message,setMessage]=useState("");const[newLocation,setNewLocation]=useState({name:"",address1:"",city:"",state:"TX",postalCode:""});
 const[pricingScope,setPricingScope]=useState<CatalogSyncScope>('NONE'),[pricingSync,setPricingSync]=useState<CatalogSyncResult|null>(null),[pricingBusy,setPricingBusy]=useState(false);
-async function load(){setLoading(true);const[lr,sr,pr,mr]=await Promise.all([employeeFetch("/api/locations",{cache:"no-store"}),employeeFetch(`/api/pricing?type=SERVICE${locationId?`&locationId=${encodeURIComponent(locationId)}`:""}`,{cache:"no-store"}),employeeFetch(`/api/pricing?type=PACKAGE${locationId?`&locationId=${encodeURIComponent(locationId)}`:""}`,{cache:"no-store"}),employeeFetch("/api/tenant-settings",{cache:"no-store"})]);if(lr.ok){const d=await lr.json();setLocations(d.locations||[]);if(!locationId&&d.locations?.[0])setLocationId(d.locations[0].id)}if(sr.ok)setServices((await sr.json()).services||[]);if(pr.ok)setPackages((await pr.json()).packages||[]);if(mr.ok)setMode((await mr.json()).customerAccessMode||"SHARED");setLoading(false)}useEffect(()=>{load()},[locationId]);
-async function addLocation(){const r=await employeeFetch("/api/locations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(newLocation)}),d=await r.json();if(!r.ok){setMessage(d.error||"Could not add location.");return}setNewLocation({name:"",address1:"",city:"",state:"TX",postalCode:""});setLocationId(d.id);setMessage("Location saved.");await load()}
+const pricingVersion=useRef(0);
+useEffect(()=>{
+ let current=true;
+ void Promise.all([employeeFetch('/api/locations'),employeeFetch('/api/tenant-settings')])
+  .then(async ([lr,mr])=>{
+   const [shops,tenant]=await Promise.all([lr.json(),mr.json()]);
+   if(!current)return;
+   if(mr.ok)setMode(tenant.customerAccessMode||'SHARED');
+   if(!lr.ok)throw Error(shops.error||'Could not load locations.');
+   setLocations(shops.locations||[]);
+   if(shops.locations?.length)setLocationId(shops.locations[0].id);
+   else setLoading(false);
+  }).catch(error=>{if(current){setMessage(error.message);setLoading(false)}});
+ return()=>{current=false};
+},[]);
+async function load(){
+ if(!locationId)return;
+ const version=++pricingVersion.current;
+ setLoading(true);
+ try{
+  const [services,packages]=await Promise.all(['SERVICE','PACKAGE'].map(async type=>{
+   const response=await employeeFetch('/api/pricing?type='+type+'&locationId='+encodeURIComponent(locationId));
+   const data=await response.json();
+   if(!response.ok)throw Error(data.error||'Could not load prices.');
+   return data;
+  }));
+  if(version!==pricingVersion.current)return;
+  setServices(services.services||[]);
+  setPackages(packages.packages||[]);
+ }catch(error){if(version===pricingVersion.current)setMessage((error as Error).message)}
+ finally{if(version===pricingVersion.current)setLoading(false)}
+}
+useEffect(()=>{void load();return()=>{pricingVersion.current++}},[locationId]);
+async function addLocation(){const r=await employeeFetch("/api/locations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(newLocation)}),d=await r.json();if(!r.ok){setMessage(d.error||"Could not add location.");return}setNewLocation({name:"",address1:"",city:"",state:"TX",postalCode:""});setLocationId(d.id);setMessage("Location saved.");
+ const shops=await employeeFetch('/api/locations');if(shops.ok)setLocations((await shops.json()).locations||[])}
 async function saveMode(value:string){setMode(value);const r=await employeeFetch("/api/tenant-settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({customerAccessMode:value})});setMessage(r.ok?"Customer sharing setting saved.":"Could not save setting.")}
 function pricingSaved(data:any,text:string){
  if(data.offlinePending){setMessage(text+' Saved on this device; waiting to sync. Existing appointments have not been updated yet.');setPricingSync(null);return;}

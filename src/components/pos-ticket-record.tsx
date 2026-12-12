@@ -128,7 +128,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  const writes=useRef(0),failedEdits=useRef(new Map<string,any>()),editVersions=useRef(new Map<string,number>());
  async function employeeFetch(url:string,init?:RequestInit){const write=!['GET','HEAD'].includes((init?.method||'GET').toUpperCase());if(write)writes.current++;try{return await authorizedRequest(url,init)}finally{if(write)writes.current--}}
  const [uncertainPayment,setUncertainPayment]=useState('');
- const wasActive=useRef(active);useEffect(()=>{if(active&&!wasActive.current&&savedId.current){void Promise.all([load(savedId.current),loadCheckout(savedId.current)])}wasActive.current=active},[active]);
+
  const moveRequest=useRef<Promise<string>|null>(null);
  const reserving=useRef<Promise<any>|null>(null);
  const persistence=useRef<Promise<unknown>>(Promise.resolve());
@@ -140,8 +140,8 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  const [staffLocationId,setStaffLocationId]=useState('');
  const[catalog,setCatalog]=useState<any>({services:[],products:[],packages:[],plans:[]}),[employees,setEmployees]=useState<any[]>([]),[hoursReady,setHoursReady]=useState(false),[customerQuery,setCustomerQuery]=useState(''),[customerResults,setCustomerResults]=useState<any[]>([]),[choosingCustomer,setChoosingCustomer]=useState(!initialCustomerId&&!initialTicketId),[ownerView,setOwnerView]=useState<{id:string;petId?:string;pets?:boolean}|null>(null),[pendingOwner,setPendingOwner]=useState<any>(null),[replacementPet,setReplacementPet]=useState(''),[customerPets,setCustomerPets]=useState<any[]>([]),[bookingWarning,setBookingWarning]=useState(false);
  const[itemPetId,setItemPetId]=useState('');
- const catalogRequest=useRef(0),catalogActive=useRef(active);
- useEffect(()=>{if(!active){catalogActive.current=false;return}const refresh=()=>{const version=++catalogRequest.current;employeeFetch('/api/catalog').then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Service choices could not refresh.');if(mounted.current&&version===catalogRequest.current)setCatalog(d)}).catch(e=>{if(mounted.current&&version===catalogRequest.current)setError(e.message)})};const changed=(event:Event)=>{const path=(event as CustomEvent).detail?.url?.split('?')[0];if(path==='/api/catalog'||path==='/api/products')refresh()};if(!catalogActive.current)refresh();catalogActive.current=true;window.addEventListener('groompro:data-changed',changed);return()=>window.removeEventListener('groompro:data-changed',changed)},[active]);
+ const catalogRequest=useRef(0);
+ useEffect(()=>{const refresh=()=>{const version=++catalogRequest.current;employeeFetch('/api/catalog').then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Service choices could not refresh.');if(mounted.current&&version===catalogRequest.current)setCatalog(d)}).catch(e=>{if(mounted.current&&version===catalogRequest.current)setError(e.message)})};const changed=(event:Event)=>{const path=(event as CustomEvent).detail?.url?.split('?')[0];if(path==='/api/catalog'||path==='/api/products')refresh()};window.addEventListener('groompro:data-changed',changed);return()=>window.removeEventListener('groompro:data-changed',changed)},[]);
  const[presentationOptions,setPresentationOptions]=useState<any>({customStatuses:[],customServiceTypes:[]});
  const[warnVet,setWarnVet]=useState(false);
  const workspace=ticketWorkspace(presentationOptions.posLayout),layout=phone?workspace.phone:workspace.desktop;
@@ -151,7 +151,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  function packageDeletionChoice(line:any):Promise<PackageRemovalChoice|null>{if(!packageKey(line))return Promise.resolve('KEEP_DISCOUNT');if(workspace.packageRemovalPolicy!=='ASK')return Promise.resolve(workspace.packageRemovalPolicy);if(packagePrompt.current)return Promise.resolve(null);return new Promise(resolve=>setPackageDeletePrompt({description:line.description,resolve}));}
  function displayLineTimes(){try{return Object.fromEntries(Object.entries(lineSchedule({...ticket,scheduledStart:ticket?.scheduledStart||(newStart?localToInstant(newStart,timezone).toISOString():null)})).map(([id,start])=>[id,wallTime(new Date(start),timezone).slice(11,16)]))}catch{return {}}}
  async function setLineStart(line:any,time:string){if(!/^\d{2}:\d{2}$/.test(time))return;const date=(newStart||wallTime(new Date(ticket.scheduledStart),timezone)).slice(0,10),start=localToInstant(date+'T'+time,timezone).toISOString();if(!savedId.current){const times=lineSchedule({...ticket,scheduledStart:ticket.scheduledStart||localToInstant(newStart,timezone).toISOString()});times[lineTimeKey(line)]=start;const bounds=scheduleBounds(ticket,times);setTicket((t:any)=>({...t,lineStarts:times,...bounds}));setNewStart(wallTime(new Date(bounds.scheduledStart),timezone));return;}const id=savedId.current,headerAtRequest=newStart;try{const r=await employeeFetch('/api/tickets/line-times',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticketId:id,lineId:line.id,scheduledStart:start})}),d=await r.json();if(!r.ok)throw Error(d.error);if(savedId.current===id)setTicket((t:any)=>({...t,lineStarts:d.lineStarts,scheduledStart:d.scheduledStart,durationMin:d.durationMin}));setNewStart(current=>current===headerAtRequest?wallTime(new Date(d.scheduledStart),timezone):current);onSaved?.(id)}catch(e){setError((e as Error).message)}}
- const configWasActive=useRef(active);useEffect(()=>{if(!active){configWasActive.current=false;return}const refresh=()=>employeeFetch('/api/workflow-settings').then(r=>r.json()).then(d=>{if(d.settings)setPresentationOptions(d.settings)}).catch(()=>{});if(!configWasActive.current)void refresh();configWasActive.current=true;window.addEventListener('groompro:appearance-changed',refresh);return()=>window.removeEventListener('groompro:appearance-changed',refresh)},[active]);
+ useEffect(()=>{const refresh=()=>employeeFetch('/api/workflow-settings').then(r=>r.json()).then(d=>{if(d.settings)setPresentationOptions(d.settings)}).catch(()=>{});window.addEventListener('groompro:appearance-changed',refresh);return()=>window.removeEventListener('groompro:appearance-changed',refresh)},[]);
 
  const packageQueues=useRef(new Map<string,Promise<void>>()),packageIntents=useRef(new Map<string,boolean>());const[,renderPackageIntent]=useState(0);
  const[packagePet,setPackagePet]=useState<any>(null),[packageQuery,setPackageQuery]=useState('');
@@ -160,7 +160,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  const emptyTicket=()=>({timingMode:defaultTiming.current||'SEQUENTIAL',id:'',status:'OPEN',customer:{id:'',firstName:'',lastName:'',phones:[]},pets:[],lines:[],assignments:[],scheduleHistory:[],notes:'',scheduledStart:null});
  const [reportCardPrompt,setReportCardPrompt]=useState('');
  const[panel,setPanel]=useState(preferredPanel==='Account & Rewards'?'Account':preferredPanel);
- useEffect(()=>{if(active)setPanel(preferredPanel==='Account & Rewards'?'Account':preferredPanel)},[active]);
+
  useEffect(()=>{calendarWorkflow.current=panel},[panel]);
  const[timezone,setTimezone]=useState("America/Chicago");
  const[showFollowUps,setShowFollowUps]=useState(false);
@@ -175,7 +175,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  useEffect(()=>{let stale=false;if(!ticket.customer.id)return;const refresh=()=>employeeFetch('/api/grooming-notes?customerId='+encodeURIComponent(ticket.customer.id)+'&ticketId='+encodeURIComponent(ticketId)).then(r=>r.json()).then(d=>{if(stale||d.error)return;setStandingNotes({customerId:ticket.customer.id,customer:d.customer?.notes||'',pets:Object.fromEntries((d.pets||[]).map((p:any)=>[p.id,p.notes||'']))});setNoteSummaries(ticketId?Object.fromEntries(d.records.filter((n:any)=>n.ticketId===ticketId).map((n:any)=>[n.petId,n.instructions])):d.defaults)}).catch(()=>{});void refresh();window.addEventListener('groompro:grooming-notes-changed',refresh);return()=>{stale=true;window.removeEventListener('groompro:grooming-notes-changed',refresh)}},[ticket.customer.id,ticketId]);
  const [inventoryWarnings,setInventoryWarnings]=useState<string[]>([]);
  function setError(message:string){setErrorState(message);if(message&&message!=='Error'&&!/^(Error: )?Action cancelled\.$/.test(message))window.dispatchEvent(new CustomEvent('groompro:save-error',{detail:{message}}))}
- useEffect(()=>{if(panel!=='Rebook'||!active)return;void loadUpcoming();const changed=()=>void loadUpcoming();window.addEventListener('groompro:ticket-changed',changed);return()=>{upcomingSequence.current++;window.removeEventListener('groompro:ticket-changed',changed)}},[panel,active,historyKey]);
+ useEffect(()=>{if(panel!=='Rebook')return;void loadUpcoming();const changed=()=>void loadUpcoming();window.addEventListener('groompro:ticket-changed',changed);return()=>{upcomingSequence.current++;window.removeEventListener('groompro:ticket-changed',changed)}},[panel,historyKey]);
  useEffect(()=>{if(!active)return;const select=(event:Event)=>{const {date,resource}=(event as CustomEvent).detail;const selection=calendarSelection(calendarWorkflow.current,new Date(date),resource);if(selection.workflow==='rebook'){proposeRebook(selection.value);setRebookGroomerId(selection.employeeId);setRebookAsset(selection.asset)}else{if(['CLOSED','CANCELLED','NO_SHOW'].includes(ticket.status))return;slotVersion.current++;pendingSelection.current=true;setNewStart(selection.value);navigateDate(selection.value);setSlotAsset(selection.asset);if(!ticket.checkedInAt){setGroomerId(selection.employeeId);setPendingSlotEmployee(selection.employeeId)}}};window.addEventListener('groompro:calendar-slot',select);return()=>window.removeEventListener('groompro:calendar-slot',select)},[active,panel,ticket.checkedInAt,ticket.status]);
  async function ensureDraft(){if(draftRef.current)return draftRef.current;if(!reserving.current)reserving.current=(async()=>{const r=await employeeFetch('/api/pos-drafts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey:draftKey.current})});const d=await r.json();if(!r.ok)throw Error(d.error);draftRef.current=d.draft;setDraft(d.draft);draftReady.current=true;setTicket((t:any)=>({...t,createdAt:d.draft.createdAt}));return d.draft;})().finally(()=>{reserving.current=null});return reserving.current;}
  useEffect(()=>{const moved=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.ticketId!==savedId.current||!detail?.calendarMove)return;void load(savedId.current);if(detail.scheduledStart)setNewStart(wallTime(new Date(detail.scheduledStart),timezone))};window.addEventListener('groompro:ticket-changed',moved);return()=>window.removeEventListener('groompro:ticket-changed',moved)},[ticketId,timezone]);
@@ -233,12 +233,13 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  return date+'T'+time;
  });}}
  try{
-  if(localFirst){
-   const local=await preparedTicket(deviceScope,id).catch(()=>undefined);
-   if(local?.ticket)display(local);
-   if(localFirst==='peer')return;
-  }
+  let settled=false;
+  const prepared=localFirst ? preparedTicket(deviceScope,id).then(local=>{
+   if(!settled&&local?.ticket)display(local);
+  }).catch(()=>undefined) : undefined;
+  if(localFirst==='peer'){await prepared;return}
   const r=await employeeFetch(`/api/tickets/${id}`),d=await r.json();
+  settled=true;
   if(!r.ok){
    if([401,403,404].includes(r.status)&&mounted.current&&sequence===loadSequence.current){
     setTicket(emptyTicket());setCustomerPets([]);setCheckout(null);
@@ -250,15 +251,15 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  const catalogReload=useRef<()=>Promise<void>>(async()=>{});
  catalogReload.current=async()=>{await Promise.all([load(savedId.current),loadCheckout(savedId.current,true)])};
  useEffect(()=>{
-  if(!active||!ticketId)return;
+  if(!ticketId)return;
   const busy=()=>Boolean(arrivalEdit.current||writes.current||operationRunning.current||activeActions.current.size||plannedWrites.current.size||failedPlans.current.size||failedEdits.current.size||packageQueues.current.size||packageIntents.current.size);
   const shared=(event:Event)=>{if(!busy()&&(event as CustomEvent).detail?.ticketId===ticketId)void load(ticketId,'peer');};
   window.addEventListener('groompro:shop-ticket',shared);
-  const stop=watchVisibleView(async()=>{
+  const stop=active?watchVisibleView(async()=>{
    if(busy())return;
    await catalogReload.current();
-  });
-  return ()=>{stop();window.removeEventListener('groompro:shop-ticket',shared);};
+  }):undefined;
+  return ()=>{stop?.();window.removeEventListener('groompro:shop-ticket',shared);};
  },[active,ticketId,deviceScope]);
  useEffect(()=>{
   let stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
@@ -313,7 +314,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
   const previous=plannedWrites.current.get(key)||Promise.resolve();const task=previous.catch(()=>{}).then(async()=>{const r=await employeeFetch('/api/tickets/planned-packages',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticketId:id,assignment})}),d=await r.json();if(!r.ok)throw Error(d.error);failedPlans.current.delete(key);onSaved?.(id)});plannedWrites.current.set(key,task);
   try{await task}catch(e){failedPlans.current.set(key,assignment);setError('Planned employee was not saved: '+(e as Error).message)}finally{if(plannedWrites.current.get(key)===task)plannedWrites.current.delete(key)}
  }
- const appointmentStaff=useAppointmentStaff(newStart.slice(0,10),ticket?.locationId||staffLocationId,active&&hoursReady);
+ const appointmentStaff=useAppointmentStaff(newStart.slice(0,10),ticket?.locationId||staffLocationId,hoursReady);
  async function persistDraft(){if(operationRunning.current||!draftReady.current||!draftRef.current||!ticket)return;const body=JSON.stringify({id:draftRef.current.id,payload:{ticket,newStart,groomerId,slotAsset,tip,tax,customerPets}});const pending=persistence.current.catch(()=>{}).then(async()=>{const r=await employeeFetch('/api/pos-drafts',{method:'PUT',headers:{'Content-Type':'application/json'},body});if(!r.ok)throw Error((await r.json()).error||'Draft could not be preserved.');});persistence.current=pending;return pending;}
  useEffect(()=>{const timer=setTimeout(()=>void persistDraft().catch(e=>setError(e.message)),400);return()=>clearTimeout(timer)},[ticket,newStart,groomerId,slotAsset,tip,tax,customerPets,draft]);
  async function closeWindow(){pendingAction.current=null;const save=persistDraft();onClose();try{await save}catch(e){window.dispatchEvent(new CustomEvent('groompro:save-error',{detail:{message:(e as Error).message}}))}}
@@ -543,7 +544,7 @@ export function PosTicketRecord({focusPet,ticketId:initialTicketId,onClose,date,
  const floatingPanel=['Rebook','Notes','VIP Memberships','Account','Rewards','Report Card','History',...(messagingEnabled?['Message']:[])].includes(panel)?panel:null;
  const rebookDay=rebookStart.slice(0,10);
  const sameDay=rebookDay===newStart.slice(0,10);
- const otherStaff=useAppointmentStaff(rebookDay,ticket?.locationId||staffLocationId,active&&hoursReady&&floatingPanel==='Rebook'&&!sameDay);
+ const otherStaff=useAppointmentStaff(rebookDay,ticket?.locationId||staffLocationId,hoursReady&&floatingPanel==='Rebook'&&!sameDay);
  const rebookStaff=sameDay?appointmentStaff:otherStaff;
  const rebookOptions=floatingPanel==='Rebook'?rebookChoices(employees,rebookStaff.ids,(ticket?.pets||[]).map((p:any)=>petServiceType(ticket,p.petId||p.pet?.id))):[];
  const rebookUnavailable=!!rebookGroomerId&&!rebookOptions.some(e=>e.id===rebookGroomerId);

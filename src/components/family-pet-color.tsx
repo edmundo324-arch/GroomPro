@@ -1,5 +1,6 @@
 'use client';
 import {deviceFetch} from '../lib/offline-device';
+import {employeeFetch} from '../lib/employee-fetch';
 import {cloneElement,type ReactElement,type CSSProperties,createContext,useContext,useEffect,useMemo,useState,type ReactNode} from 'react';
 import {factoryPetAppearance,petAppearance,type PetColorArea} from '../lib/family-pet-appearance';
 const Appearance=createContext(factoryPetAppearance);
@@ -35,7 +36,7 @@ export function FamilyPetColors({scope,children}:{scope:string;children:ReactNod
   let sequence=0;
   async function refresh(){
    const version=++sequence;
-   try{const r=await deviceFetch('/api/workflow-settings');if(!r.ok)return;
+   try{const r=await employeeFetch('/api/workflow-settings');if(!r.ok)return;
     const d=await r.json();if(version===sequence)setAppearance(petAppearance(d.businessSettings?.petAppearance));
    }catch{}
   }

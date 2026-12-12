@@ -14,12 +14,17 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 
 async function saveAssets(addresses) {
   const cache = await caches.open(cacheName);
-  await Promise.allSettled(addresses.map(async address => {
-    const url = new URL(address, self.location.origin);
+  // The page and its resource timing entries often name the same scripts.
+  // Save missing assets at low priority without filling the connection pool.
+  const urls = [...new Set(addresses.map(address=>new URL(address,self.location.origin).href))];
+  async function save(address) {
+    const url=new URL(address);
     if (!staticAsset(url)) return;
-    const response = await fetch(url);
-    if (response.ok) await cache.put(url, response);
-  }));
+    if (url.pathname.startsWith('/_next/static/') && /[a-f0-9]{8,}/.test(url.pathname) && await cache.match(url)) return;
+    const response = await fetch(url,{priority:'low'});
+    if (response.ok && !response.redirected && !response.headers.get('content-type')?.includes('text/html')) await cache.put(url, response);
+  }
+  for(let i=0;i<urls.length;i+=2)await Promise.allSettled(urls.slice(i,i+2).map(save));
 }
 
 self.addEventListener('message', event => {

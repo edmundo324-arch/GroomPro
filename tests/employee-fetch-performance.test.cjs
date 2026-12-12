@@ -22,3 +22,27 @@ test('an uncertain payment is not retried and a failed request releases its reco
  await tick();assert.equal(calls.length,1);rejectFirst(Error('network uncertain'));await rejected;await next;
  assert.deepEqual(calls,['/api/pos-operation','/api/tickets']);
 });
+
+test('Reference data survives navigation, but never a write or identity change',async()=>{
+ const calls=[];
+ const ctx={exports:{},Response,Headers,URL,window:{dispatchEvent(){}},CustomEvent:class{},
+   require:()=>({deviceFetch:async url=>{calls.push(url);return Response.json({number:calls.length})}})};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/employee-fetch.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,ctx);
+ const {employeeFetch:read,clearEmployeeReads:clear}=ctx.exports;
+ const catalog=async()=> (await (await read('/api/catalog')).json()).number;
+ assert.equal(await catalog(),1);
+ assert.equal(await catalog(),1);
+ await read('/api/products',{method:'PATCH'});
+ assert.equal(await catalog(),3);
+ clear();
+ assert.equal(await catalog(),4);
+ await read('/api/tickets/123');await read('/api/tickets/123');
+ assert.equal(calls.length,6);
+});
+test('A write retires an in-flight read before notifying views',async()=>{
+ const f=fixture(),old=f.fetch('/api/catalog');
+ const save=f.fetch('/api/products',{method:'PATCH'});
+ await Promise.resolve();f.gates[1]();await save;
+ const fresh=f.fetch('/api/catalog');assert.equal(f.calls.length,3);
+ f.gates[2]();f.gates[0]();await Promise.all([old,fresh]);
+});
